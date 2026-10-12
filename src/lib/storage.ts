@@ -11,6 +11,7 @@
  *
  * Layout (UPLOAD_DIR, default `<cwd>/uploads`, `/data/uploads` in prod):
  *   uploads/portfolio/<32-hex>.<ext>   — public content
+ *   uploads/listing/<32-hex>.<ext>     — public content (service photos)
  *   uploads/kyc/<32-hex>.<ext>         — private, admin-only + signed URL
  *
  * Filenames are unguessable random hex; KYC reads additionally require
@@ -20,7 +21,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-export type UploadKind = "portfolio" | "kyc"
+export type UploadKind = "portfolio" | "listing" | "kyc"
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -40,11 +41,13 @@ const MAGIC: { mime: string; bytes: number[] }[] = [
 
 export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
   portfolio: ["image/jpeg", "image/png", "image/webp"],
+  listing: ["image/jpeg", "image/png", "image/webp"],
   kyc: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
 }
 
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   portfolio: 8 * 1024 * 1024,
+  listing: 8 * 1024 * 1024,
   kyc: 10 * 1024 * 1024,
 }
 

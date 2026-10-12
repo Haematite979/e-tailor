@@ -426,6 +426,7 @@ async function main() {
     tailorId: string,
     categoryId: string,
     data: {
+      slug: string
       title: string
       description: string
       baseNaira: number
@@ -440,6 +441,7 @@ async function main() {
       data: {
         tailorId,
         categoryId,
+        slug: data.slug,
         title: data.title,
         description: data.description,
         media: data.media,
@@ -465,12 +467,13 @@ async function main() {
   const listings = await Promise.all([
     // Amaka
     mkListing(amakaProfile.id, cat["dresses"], {
+      slug: "bespoke-ankara-midi-dress",
       title: "Bespoke Ankara midi dress",
       description:
         "A made-to-measure midi dress in premium ankara. Darted bodice, invisible zip, fully lined. Bring your fabric or choose from ours. One revision included, two fittings available on request.",
       baseNaira: 18500,
       turnaroundDays: 7,
-      media: ["/img/portfolio/ankara-dress.svg"],
+      media: ["/img/portfolio/ankara-dress.svg", "/img/portfolio/iro-buba.svg", "/img/portfolio/evening-gown.svg"],
       fulfilment: ["DROPOFF", "PICKUP", "TAILOR_DELIVERY"],
       packages: [
         {
@@ -499,12 +502,13 @@ async function main() {
       ],
     }),
     mkListing(amakaProfile.id, cat["traditional-wear"], {
+      slug: "two-piece-iro-buba-set",
       title: "Two-piece iro & buba set",
       description:
         "Classic iro and buba in silk or atiku, cut to your measurements. Matching gele included on request. Perfect for weddings and owambe.",
       baseNaira: 22000,
       turnaroundDays: 10,
-      media: ["/img/portfolio/iro-buba.svg"],
+      media: ["/img/portfolio/iro-buba.svg", "/img/portfolio/ankara-dress.svg"],
       fulfilment: ["DROPOFF", "PICKUP", "TAILOR_DELIVERY"],
       addons: [
         { name: "Matching gele (stiffened)", priceNaira: 4500 },
@@ -513,12 +517,13 @@ async function main() {
     }),
     // Chinedu
     mkListing(chineduProfile.id, cat["suits"], {
+      slug: "two-piece-suit-fully-canvassed",
       title: "Two-piece suit, fully canvassed",
       description:
         "A proper bespoke two-piece: chest canvas, working cuff buttons, hand-finished buttonholes, trousers with side adjusters. Comes with a fitting appointment before cutting. Allow one week after fabric arrival.",
       baseNaira: 85000,
       turnaroundDays: 21,
-      media: ["/img/portfolio/suit.svg"],
+      media: ["/img/portfolio/suit.svg", "/img/portfolio/senator.svg", "/img/portfolio/alteration.svg"],
       fulfilment: ["DROPOFF", "PICKUP"],
       packages: [
         {
@@ -541,12 +546,13 @@ async function main() {
       ],
     }),
     mkListing(chineduProfile.id, cat["traditional-wear"], {
+      slug: "senator-style-precision-cut",
       title: "Senator style, precision cut",
       description:
         "Sharp senator suit with clean seams and reinforced neck. In sinator cashmere or your own fabric. The cut that made Eze & Sons famous in Yaba.",
       baseNaira: 25000,
       turnaroundDays: 7,
-      media: ["/img/portfolio/senator.svg"],
+      media: ["/img/portfolio/senator.svg", "/img/portfolio/suit.svg"],
       fulfilment: ["DROPOFF", "PICKUP", "TAILOR_DELIVERY"],
       addons: [
         { name: "Embroidery (neck)", priceNaira: 8000 },
@@ -554,12 +560,13 @@ async function main() {
       ],
     }),
     mkListing(chineduProfile.id, cat["alterations"], {
+      slug: "suit-trouser-alterations",
       title: "Suit & trouser alterations",
       description:
         "Tapering, hemming, waist adjustment, sleeve shortening, lining repairs. Bring the garment to the workshop in Yaba and get it back within 3 days. Price covers one standard alteration.",
       baseNaira: 3500,
       turnaroundDays: 3,
-      media: ["/img/portfolio/alteration.svg"],
+      media: ["/img/portfolio/alteration.svg", "/img/portfolio/suit.svg"],
       fulfilment: ["DROPOFF", "PICKUP"],
       addons: [
         { name: "Each additional alteration", priceNaira: 2000 },
@@ -568,12 +575,13 @@ async function main() {
     }),
     // Fatima
     mkListing(fatimaProfile.id, cat["bridal"], {
+      slug: "custom-wedding-gown",
       title: "Custom wedding gown",
       description:
         "Your dream gown, drawn and cut for you alone. Includes design consultation, muslin toile, two fittings, and hand-finished beadwork. French lace and mikado silk sourced from our trusted suppliers.",
       baseNaira: 150000,
       turnaroundDays: 60,
-      media: ["/img/portfolio/bridal-gown.svg"],
+      media: ["/img/portfolio/bridal-gown.svg", "/img/portfolio/evening-gown.svg", "/img/portfolio/ankara-dress.svg"],
       fulfilment: ["DROPOFF", "PICKUP"],
       packages: [
         {
@@ -596,12 +604,13 @@ async function main() {
       ],
     }),
     mkListing(fatimaProfile.id, cat["dresses"], {
+      slug: "evening-occasion-gown",
       title: "Evening / occasion gown",
       description:
         "Red-carpet-ready evening gowns in crepe, satin or mikado. Corseted or draped, your choice. Perfect for galas, award nights and asoebi slay.",
       baseNaira: 65000,
       turnaroundDays: 30,
-      media: ["/img/portfolio/evening-gown.svg"],
+      media: ["/img/portfolio/evening-gown.svg", "/img/portfolio/bridal-gown.svg"],
       fulfilment: ["DROPOFF", "PICKUP"],
       addons: [
         { name: "Built-in corset", priceNaira: 15000 },

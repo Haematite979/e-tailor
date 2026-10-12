@@ -45,7 +45,7 @@ export function TailorCard({
 
       {/* Stretched link: the whole card is the target */}
       <Link
-        href="#tailors"
+        href={`/tailors/${tailor.slug}`}
         className="absolute inset-0 z-10 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <span className="sr-only">

@@ -54,9 +54,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  variant = "default",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** "lightbox" drops the wrapper scale so an inner FLIP owns the motion. */
+  variant?: "default" | "lightbox"
 }) {
   return (
     <DialogPortal>
@@ -65,6 +68,7 @@ function DialogContent({
         data-slot="dialog-content"
         role="dialog"
         aria-modal="true"
+        data-variant={variant}
         className={cn(
           "ui-dialog-content",
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2",

@@ -28,6 +28,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXTAUTH_URL ?? "http://localhost:3000"),
   title: {
     default: "E-Tailor — Trusted tailors, made to measure",
     template: "%s · E-Tailor",

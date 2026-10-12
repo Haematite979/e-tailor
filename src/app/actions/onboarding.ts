@@ -25,6 +25,7 @@ import { getCurrentUser, type SessionUser } from "@/lib/rbac"
 import type { Role } from "@/lib/types"
 import { NG_BANKS } from "@/lib/banks"
 import { deleteStored, FILENAME_RE } from "@/lib/storage"
+import { slugify, uniqueSlug } from "@/lib/slug"
 
 type ActionResult = { ok: true } | { ok: false; error: string; field?: string }
 type AddItemResult = { ok: true; id: string } | { ok: false; error: string }
@@ -54,26 +55,6 @@ async function myTailor(userId: string) {
 /** Wizard-editable statuses: not yet reviewed, or rejected (resubmit). */
 function wizardEditable(status: string): boolean {
   return status === "DRAFT" || status === "REJECTED"
-}
-
-function slugify(name: string): string {
-  const base = name
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-  return base || "studio"
-}
-
-async function uniqueSlug(base: string): Promise<string> {
-  let candidate = base
-  for (let i = 2; i < 50; i++) {
-    const clash = await db.tailorProfile.findUnique({ where: { slug: candidate } })
-    if (!clash) return candidate
-    candidate = `${base}-${i}`
-  }
-  return `${base}-${Date.now().toString(36)}`
 }
 
 /** Grant the TAILOR role (idempotent) — roles live in the DB, not the JWT. */
@@ -136,7 +117,10 @@ export async function saveBasicsAction(input: unknown): Promise<ActionResult> {
       data: { businessName, bio, categoryIds },
     })
   } else {
-    const slug = await uniqueSlug(slugify(businessName))
+    const slug = await uniqueSlug(slugify(businessName, 40), async (candidate) => {
+      const clash = await db.tailorProfile.findUnique({ where: { slug: candidate } })
+      return clash !== null
+    })
     await db.tailorProfile.create({
       data: {
         userId: user.id,

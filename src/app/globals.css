@@ -431,6 +431,24 @@
     }
   }
 
+  /* Lightbox dialog — the wrapper never scales; the image itself FLIPs
+     from the clicked thumbnail's rect (WAAPI in the component). The
+     wrapper only fades, 200ms in / 150ms out. */
+  .ui-dialog-content[data-variant="lightbox"] {
+    transition: opacity 200ms var(--ease-out);
+  }
+  .ui-dialog-content[data-variant="lightbox"][data-state="closed"],
+  .ui-dialog-content[data-variant="lightbox"][data-starting-style] {
+    transform: none;
+    opacity: 0;
+    transition-duration: 150ms;
+  }
+  @starting-style {
+    .ui-dialog-content[data-variant="lightbox"][data-state="open"] {
+      opacity: 0;
+    }
+  }
+
   /* Popover — origin-aware, 150ms in / 125ms out (Sections 8–9) */
   .ui-popover {
     transform-origin: var(--radix-popover-content-transform-origin);

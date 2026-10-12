@@ -60,17 +60,28 @@ src/
     admin/                # admin console (RBAC: ADMIN)
     studio/
       (dashboard)/        # tailor dashboard (RBAC: TAILOR)
-      onboarding/         # become-a-tailor preview (any signed-in user)
+      onboarding/         # become-a-tailor wizard (any signed-in user)
+      listings/           # service manager + new/[id]/edit wizard
+    tailors/[slug]/       # public storefront (ISR, JSON-LD, tabs)
+    services/[slug]/      # public service page (ISR, JSON-LD, order panel)
     signin/               # 2-step phone-OTP form
     after-signin/         # role-aware post-login bounce
-    actions/auth.ts       # switchRoleAction (server action)
+    actions/              # server actions: auth, onboarding, admin-kyc, listings
     api/auth/             # NextAuth handler + OTP request endpoint
+    api/uploads/          # multipart upload (portfolio | listing | kyc)
+    api/files/            # public assets + signed private KYC reads
+    api/geocode/          # Nominatim proxy (rate-limited, cached)
   components/
     auth/signin-form.tsx  # phone → code steps, dev-code display
     header/               # account menu (role switcher) + mobile drawer
+    onboarding/           # wizard, map picker, upload slots
+    listings/             # manager, listing wizard, public card, order panel
+    storefront/           # gallery, lightbox (FLIP), before/after slider
+    admin/                # KYC review panel
     demo/                 # UI kit verification playground (Step 2)
     ui/                   # the kit: button, input, field, dialog, drawer,
                           # popover, tooltip, tabs, card, skeleton, sonner…
+    hold-confirm-button.tsx  # 2s clip-path hold-to-confirm (Section 8)
     site-header.tsx       # session-aware marketplace header (server)
     site-footer.tsx       # footer with escrow trust line
     tailor-card.tsx       # photo-first tailor card
@@ -84,6 +95,11 @@ src/
     rate-limit.ts         # in-memory fixed-window limiter
     db.ts                 # Prisma client singleton
     format.ts             # money (integer minor units → display), ratings
+    listings.ts           # public storefront/service queries (cacheable)
+    catalog.ts            # measurement-field labels, fulfilment options
+    slug.ts               # slugify + unique-suffix helpers
+    storage.ts            # local-FS provider, magic bytes, signed KYC URLs
+    serve-file.ts         # shared public-asset responder
     queries.ts            # homepage data (ACTIVE tailors, categories)
     types.ts              # TS unions for sketch-typed string fields
   proxy.ts                # Next 16 middleware: coarse auth gate
@@ -147,6 +163,42 @@ scripts/
   Admin → review & approve → Ngozi's studio is live. Tunde
   (`0800000005`) starts PENDING_REVIEW in the queue.
 
+## Listings & public storefronts (Step 6)
+
+- **Studio manager** at `/studio/listings`: every service with cover,
+  from-price, status, live/pause switch, edit + public view links, and
+  hold-to-confirm delete (2s clip-path fill, instant on keyboard —
+  Section 8). Deletion is blocked for services with orders attached
+  (pause instead).
+- **Four-step wizard** (`/studio/listings/new`, `[id]/edit`): basics
+  (title, category within the studio's categories, description, price,
+  turnaround, revisions) → photos (up to 8, cover first, reorder) →
+  packages & add-ons → fulfilment + publish. Drafts persist per step and
+  resume after refresh; the URL moves to the edit route on first save.
+- **Lifecycle (D-028)**: step 1 creates an inactive draft; publishing
+  requires ≥1 photo and ≥1 fulfilment method; a service is public only
+  when `listing.active && studio ACTIVE`.
+- **Storefronts** at `/tailors/[slug]`: header (badges, rating, response
+  time, location), Services / Portfolio / Reviews tabs (clip-path
+  transition), portfolio grid with **before/after comparison sliders**
+  (drag + keyboard `role="slider"`), JSON-LD `LocalBusiness` +
+  `AggregateRating`, ISR with on-demand revalidation from studio
+  actions.
+- **Service pages** at `/services/[slug]`: photo gallery with
+  **origin-aware lightbox** (FLIP transform from the clicked thumbnail
+  via WAAPI, instant arrow-key swaps, swipe, ESC), packages/add-ons
+  order panel with integer-kobo totals, category-driven measurement
+  requirements, escrow trust copy, mobile sticky order bar, tailor
+  mini-card, `Service` JSON-LD.
+- **Order CTA today (D-030)**: anonymous users bounce to
+  `/signin?callbackUrl=…`; signed-in users get the escrow explainer
+  dialog. Checkout (measurements → payment) is Step 8 and will replace
+  it.
+- **Demo flow**: browse `/tailors/amaka-stitches` → pick a service →
+  choose a package + add-ons → sign in as Amaka (`0800000002`) →
+  `/studio/listings` → create/pause/delete a service and watch the
+  public pages update.
+
 ## Motion & accessibility rules (enforced)
 
 - No `transition: all` anywhere in `src/` — exact properties only.
@@ -170,5 +222,6 @@ scripts/
 2. ✅ UI kit (verified against Sections 7–12 on the homepage playground)
 3. ✅ Prisma schema + seed
 4. ✅ Auth, roles, role switching, RBAC helpers (phone OTP, dev delivery)
-5. ⏳ Tailor onboarding + KYC + admin verification queue
+5. ✅ Tailor onboarding + KYC + admin verification queue
+6. ✅ Listings CRUD + public storefront + listing pages
 …(see the spec for the full ladder; each step lands with its own review)

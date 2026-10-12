@@ -22,7 +22,7 @@ import {
   type UploadKind,
 } from "@/lib/storage"
 
-const KINDS: UploadKind[] = ["portfolio", "kyc"]
+const KINDS: UploadKind[] = ["portfolio", "listing", "kyc"]
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()

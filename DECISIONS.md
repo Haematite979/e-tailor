@@ -340,11 +340,82 @@ review in Step 9 before any money-adjacent code ships.
 
 ---
 
+## D-026 · Step 6 · `Listing.slug` column (additive; flagged per rule 3)
+**Decision:** added `slug String @unique` to Listing. Spec Section 2
+routes public service pages as `/services/[slug]`, but the Section 4
+sketch omitted the column. Slugs are generated once at creation from the
+title (`slugify` + `-2/-3` clash suffix, globally unique) and never
+re-rolled on edits, so external links stay stable. `db push --force-reset`
+was used (dev DB only — the seed recreates all data; production will use
+`prisma migrate`).
+**Why:** additive, nullable-free column required to build the spec's own
+URL shape; flagged here per rule 3 (data-model changes get reported).
+
+## D-027 · Step 6 · Listing photos as a third upload kind
+**Decision:** extended the storage layer with a `listing` kind
+(`uploads/listing/`, public, images only, 8MB) alongside `portfolio`;
+added `/api/files/listing/[name]` and extracted the shared public-asset
+responder into `src/lib/serve-file.ts` (portfolio route now uses it too).
+**Why:** service photos are public content like portfolio (same
+immutable-asset semantics, CSP sandbox, nosniff), but a distinct kind
+keeps audit actions (`upload.listing`) and future size/type policies
+separable from portfolio uploads.
+
+## D-028 · Step 6 · Draft→publish lifecycle on `Listing.active`
+**Decision:** the wizard's step 1 creates the row with `active: false`
+(draft); only the final step or the manager toggle can set it live, and
+publishing requires ≥1 photo and ≥1 fulfilment method (enforced
+server-side in `setListingActive`). Public pages render a service only
+when `listing.active && tailor.status === "ACTIVE"`. The manager labels
+every inactive row "Paused" (no separate draft/paused distinction —
+nothing in the sketch tracks "ever published", and the distinction
+carries no customer-facing meaning).
+**Why:** mirrors the onboarding draft lifecycle (D-023) so a half-filled
+listing can never be bought; the studio-status gate means a pending
+studio's "live" listings stay invisible until approval, matching
+spec 3.1's "only ACTIVE tailors appear in search".
+
+## D-029 · Step 6 · Listing categories constrained to the studio's categories
+**Decision:** `saveListingBasicsAction` rejects a category outside the
+tailor's declared `categoryIds` (edge case: a tailor with no categories —
+role granted outside the wizard — may pick any). The edit page always
+includes the listing's current category even if the studio's list has
+moved on. Measurement requirements are NOT stored on the listing: they
+come from the category (`measurementFields`), displayed via the shared
+label map in `src/lib/catalog.ts` (also the foundation for Step 8's
+checkout forms).
+**Why:** keeps storefronts coherent (a suit shop doesn't list bridal
+gowns) and avoids duplicating platform-controlled schema per listing —
+spec 3.2 says the *platform category schema* defines measurement fields.
+
+## D-030 · Step 6 · Interim order CTA on service pages
+**Decision:** the order panel is fully real today (package/add-on
+selection, integer-kobo totals, mobile sticky bar per Section 6), but
+"Order now" does not start checkout — checkout is Step 8 of the build
+order. Anonymous users are bounced to
+`/signin?callbackUrl=/services/[slug]` (spec 3.1: browse now, account at
+checkout); signed-in users get the "How ordering works" dialog carrying
+the escrow trust copy, with an honest note that online checkout is being
+connected. Step 8 replaces the dialog with the real flow.
+**Why:** no 404s, no dead buttons, no fake checkout; the trust copy is
+spec-mandated anyway (Section 6), and the session probe is client-side so
+the page stays ISR-cacheable.
+
+---
+
 ### Open questions for later steps
 - **Orphaned upload cleanup (launch hardening):** files uploaded but never
-  submitted (abandoned wizard sessions) accumulate in `uploads/`. Queue a
-  sweeper that deletes files older than N days not referenced by any
-  PortfolioItem/KycSubmission row.
+  submitted (abandoned wizard sessions) accumulate in `uploads/`
+  (portfolio, listing, kyc). Queue a sweeper that deletes files older
+  than N days not referenced by any PortfolioItem/Listing.media/
+  KycSubmission row.
+- **Listing blackout dates (spec 3.2):** capacity control is split —
+  `maxConcurrentJobs` lives on TailorProfile and the auto-pause-at-
+  capacity rule is order-time behaviour (Step 10). Blackout dates have no
+  UI yet; natural home is the `/studio/calendar` route ("workload,
+  capacity, days off"), which the build order doesn't assign to a
+  numbered step — fold it into Step 10 or a later hardening pass, stored
+  as a Json date-list on TailorProfile.
 - **Production SMS provider (Step 4 → launch):** Termii is wired behind
   `SmsProvider` and dev-mode delivery is active. Before launch: create the
   account, set `SMS_PROVIDER=termii` + `TERMII_API_KEY` (+ sender ID), and
