@@ -303,6 +303,33 @@
     }
   }
 
+  /* Map picker (onboarding) — pin + leaflet containment */
+  .map-picker-frame {
+    z-index: 0; /* keep leaflet panes below the sticky header */
+  }
+  .map-picker-frame .leaflet-container {
+    background: var(--surface-2);
+    font-family: inherit;
+  }
+  .etailor-pin-dot {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px 9999px 9999px 0;
+    background: var(--primary);
+    border: 2px solid var(--background);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    transform: rotate(-45deg);
+    transform-origin: center;
+  }
+  .etailor-pin-dot::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 9999px;
+    background: var(--background);
+  }
+
   /* Skeleton — subtle shimmer, reduced-motion safe (Section 9) */
   .skeleton {
     position: relative;

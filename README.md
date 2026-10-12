@@ -117,6 +117,36 @@ scripts/
   "Viewing as…" switcher in the header menu; the choice persists and
   drives the post-sign-in landing.
 
+## Tailor onboarding + KYC (Step 5)
+
+- **Six-step wizard** at `/studio/onboarding` (any signed-in user):
+  shop identity → location & working hours → portfolio (min 5 photos) →
+  ID verification → payout bank → review & Tailor Agreement. Every step
+  saves server-side, so the wizard resumes exactly where it stopped;
+  uploads persist the moment they land (refresh-safe).
+- **Status flow**: `DRAFT → PENDING_REVIEW → ACTIVE` (or `REJECTED`,
+  with a reason code the tailor sees and a resubmit path). Only ACTIVE
+  tailors are public; the Verified badge appears only after KYC
+  approval (spec 3.8).
+- **Files**: uploads land in `UPLOAD_DIR` (default `uploads/`, set
+  `/data/uploads` on a server) via `POST /api/uploads` — session-gated,
+  rate-limited, size-capped, magic-byte sniffed. Portfolio photos serve
+  publicly at `/api/files/portfolio/…`; KYC documents are private:
+  `/api/files/kyc/…?exp&sig` requires an ADMIN session **and** a valid
+  10-minute HMAC signature, and every view writes an audit row
+  (spec 13).
+- **Maps**: Leaflet + OpenStreetMap (keyless). Address search runs
+  through our rate-limited `/api/geocode` proxy (Nominatim, cached);
+  dropping the pin by click/drag always works.
+- **Bank details**: NUBAN-validated, stored as bank code + last 4 only;
+  the payment-provider recipient is created in Step 9.
+- **Admin queue** at `/admin/kyc`: pending applications oldest-first,
+  side-by-side ID/selfie review, approve (→ ACTIVE + Verified) or
+  reject with a reason code + note. Both rulings are audit-logged.
+- **Demo flow**: sign in as Ngozi → complete the wizard → sign in as
+  Admin → review & approve → Ngozi's studio is live. Tunde
+  (`0800000005`) starts PENDING_REVIEW in the queue.
+
 ## Motion & accessibility rules (enforced)
 
 - No `transition: all` anywhere in `src/` — exact properties only.

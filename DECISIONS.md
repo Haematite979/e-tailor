@@ -256,9 +256,95 @@ foreign preview subdomain still get 403.
 public domain — no env change needed. `NEXTAUTH_URL` must be set to the
 public origin at deploy time.
 
+## D-021 · Step 5 · TailorProfile gains `categoryIds` + `workingHours` (Json)
+**Context:** Spec 3.1's onboarding wizard requires "categories" and
+"working hours" as inputs, but the Section 4 data-model sketch's
+TailorProfile has neither. Additive, nullable columns — flagged per your
+rule 3 (data-model changes get reported).
+**Decision:** `categoryIds Json?` (array of category ids) and
+`workingHours Json?` ({ mon…sun: {open, close} | null }). At launch
+scale, category filtering reads ACTIVE tailors and filters in app code
+(same pragmatic tier as the LIKE search); the Postgres-scale upgrade is
+a join table + proper indexes. db push applied; no data loss possible
+(both columns nullable).
+**Alternatives rejected:** a TailorCategory join table now (more
+"correct" but another model for launch-scale reads that don't need it);
+skipping the fields (the spec mandates them in the wizard).
+
+## D-022 · Step 5 · Local-filesystem storage with S3-shaped interface
+**Context:** Spec 2 wants S3-compatible storage — public bucket for
+portfolio, PRIVATE bucket for KYC with short-lived signed URLs and
+access logging (Section 13). Launch target is a self-hosted persistent
+disk (D-001); no S3 credentials exist in dev.
+**Decision:** `src/lib/storage.ts` writes to `UPLOAD_DIR`
+(default `<cwd>/uploads`, `/data/uploads` on a server) behind a
+provider-shaped API (`saveBuffer`/`readStored`/`deleteStored` +
+`signKycUrl`). Portfolio files serve publicly via
+`/api/files/portfolio/[name]` (immutable cache, fixed content types,
+filename regex blocks traversal); KYC files serve via
+`/api/files/kyc/[name]?exp&sig` which requires (1) an ADMIN session,
+(2) a valid unexpired HMAC signature (key derived from NEXTAUTH_SECRET
+with a domain label, 10-minute TTL), and (3) writes a `kyc.view` audit
+row on every access. Uploads (`POST /api/uploads`) are session-gated,
+rate-limited (20/user/10min, 40/IP/10min), size-capped (8MB portfolio /
+10MB KYC), and magic-byte sniffed — the declared content type is never
+trusted; SVG is never accepted.
+**Why:** matches the private-bucket + signed-URL + access-logging
+requirements on a disk host; swapping to S3 later only reimplements
+this one module. Verified by curl matrix: no-sig → 403, tampered → 403,
+non-admin → 403, admin+valid → 200 (and each 200 audit-logged).
+**Note:** orphaned files (uploaded but never submitted) are an accepted
+dev artifact; a cleanup job is queued for launch hardening.
+
+## D-023 · Step 5 · KYC draft lifecycle via the String status column
+**Decision:** KycSubmission.status (String per the spec sketch) holds
+the documented union DRAFT | PENDING | APPROVED | REJECTED. The wizard
+upserts a DRAFT row the moment KYC files land (so refreshes never lose
+uploads — Section 10 persistence), and `submitForReview` flips it to
+PENDING in the same transaction that sets TailorProfile to
+PENDING_REVIEW. Rejection stores `"<CODE> — <note>"` in the single
+`reason` column (codes in `src/lib/kyc.ts`); the wizard re-opens for
+DRAFT/REJECTED studios only — PENDING is frozen, ACTIVE/SUSPENDED are
+Studio-settings territory. No schema change.
+**Why:** keeps the sketch's one-status-one-reason shape while getting
+full draft/resubmit semantics; `reviewedBy`/`reviewedAt` also get reset
+on resubmission so stale review metadata can't leak.
+
+## D-024 · Step 5 · Keyless maps: Leaflet + OSM tiles + Nominatim proxy
+**Context:** Spec 3.1 wants "address + map pin"; Google Maps needs a
+billed API key.
+**Decision:** Leaflet (imperative, dynamically imported — no SSR
+issues) with OpenStreetMap raster tiles (light) and CartoDB dark tiles
+when the app theme is dark. Address search goes through
+`/api/geocode`, our rate-limited (10/IP/min) + 1-hour-cached proxy to
+Nominatim with an identifying User-Agent (their usage policy); results
+are Nigeria-bounded. Reduced motion disables Leaflet's zoom/fade
+animations (Section 8). Pin also works by click/drag without any
+search — a Nominatim outage degrades gracefully.
+**Why:** zero keys, zero cost, self-host friendly (D-001 aligned).
+Upgrade path: swap the tile URL + geocode proxy if a paid provider is
+ever wanted.
+
+## D-025 · Step 5 · Static NG bank list; provider verification at Step 9
+**Decision:** `src/lib/banks.ts` ships the ~21 major Nigerian banks
+with CBN/Paystack-convention codes; the wizard validates NUBAN format
+(10 digits) client + server side and stores bankCode + last4 only
+(full numbers are never persisted — matching the spec sketch's
+`accountNumberLast4`). `providerRecipientCode` stays "" until Step 9
+creates real Paystack transfer recipients, at which point the code list
+should be verified against Paystack's live /bank endpoint.
+**Why:** collecting payout details is required to complete a full
+application, but name-verification belongs to the payment provider —
+per your rule 3, the actual provider integration design comes back for
+review in Step 9 before any money-adjacent code ships.
+
 ---
 
 ### Open questions for later steps
+- **Orphaned upload cleanup (launch hardening):** files uploaded but never
+  submitted (abandoned wizard sessions) accumulate in `uploads/`. Queue a
+  sweeper that deletes files older than N days not referenced by any
+  PortfolioItem/KycSubmission row.
 - **Production SMS provider (Step 4 → launch):** Termii is wired behind
   `SmsProvider` and dev-mode delivery is active. Before launch: create the
   account, set `SMS_PROVIDER=termii` + `TERMII_API_KEY` (+ sender ID), and
@@ -268,7 +354,8 @@ public origin at deploy time.
 - **Step 9 (payments):** where the platform-default commission lives
   (`PlatformSetting` table vs env var vs config file), and Paystack test
   keys. Escrow ledger + webhook idempotency design will be presented for
-  review before implementation, per your rule 3.
+  review before implementation, per your rule 3. Step 5's bank list codes
+  should also be verified against Paystack's live /bank endpoint then.
 - **Search step:** spec assumes Postgres full-text + trigram; on SQLite the
   launch implementation is `LIKE`-based search (fine up to a few thousand
   listings; Prisma does not expose SQLite FTS5 virtual tables). Revisit

@@ -63,3 +63,5 @@ server.log
 
 # Skills directory
 /skills/
+# runtime uploads (portfolio + private KYC docs)
+/uploads/

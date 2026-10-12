@@ -1,9 +1,20 @@
 import type { Metadata } from "next"
-import { BadgeCheckIcon, MapPinIcon, ScissorsIcon, StarIcon, TimerIcon } from "lucide-react"
+import Link from "next/link"
+import {
+  AlertTriangleIcon,
+  BadgeCheckIcon,
+  ClockIcon,
+  MapPinIcon,
+  ScissorsIcon,
+  StarIcon,
+  TimerIcon,
+} from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
+import { parseRejection } from "@/lib/kyc"
 import { requireUser } from "@/lib/rbac"
 
 export const metadata: Metadata = { title: "My studio" }
@@ -20,8 +31,10 @@ const STATUS_BADGE: Record<
 }
 
 /**
- * Tailor studio overview (Step 4 shell) — real DB data only. Listings CRUD,
- * the order board, calendar and earnings arrive with Steps 5–13.
+ * Tailor studio overview. Real DB data only; status-aware banners point
+ * DRAFT/REJECTED tailors back into the onboarding wizard and PENDING ones
+ * to the wait state. Listings CRUD, the order board, calendar and earnings
+ * arrive with Steps 6–13.
  */
 export default async function StudioPage() {
   const user = await requireUser("/studio")
@@ -39,6 +52,7 @@ export default async function StudioPage() {
       responseMinutesAvg: true,
       onTimeRate: true,
       verifiedAt: true,
+      kyc: { select: { reason: true } },
       _count: {
         select: {
           listings: { where: { active: true } },
@@ -74,6 +88,40 @@ export default async function StudioPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-10 sm:px-6">
+      {tailor.status === "PENDING_REVIEW" ? (
+        <div className="flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 p-4" role="status">
+          <ClockIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+          <div className="text-small">
+            <p className="font-semibold text-foreground">Application under review</p>
+            <p className="text-muted-foreground">
+              An admin is checking your documents — usually under 24 hours. Your
+              studio goes live the moment you&apos;re approved.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {tailor.status === "REJECTED" ? (
+        <div
+          className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 p-4"
+          role="alert"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
+            <div className="text-small">
+              <p className="font-semibold text-foreground">Application rejected</p>
+              <p className="text-muted-foreground">
+                {parseRejection(tailor.kyc?.reason).note ||
+                  "Update your application and submit it again."}
+              </p>
+            </div>
+          </div>
+          <Button asChild size="sm" variant="secondary">
+            <Link href="/studio/onboarding">Fix &amp; resubmit</Link>
+          </Button>
+        </div>
+      ) : null}
+
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-h2">{tailor.businessName}</h1>

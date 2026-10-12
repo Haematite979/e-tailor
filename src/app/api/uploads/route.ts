@@ -1,0 +1,94 @@
+/**
+ * POST /api/uploads — authenticated file upload (Step 5).
+ *
+ * Spec Section 13: rate-limit uploads; RBAC on every mutation; content
+ * moderation hygiene (magic-byte sniffing, size caps). Portfolio images
+ * are public content; KYC documents land in the private store.
+ *
+ * multipart/form-data:
+ *   file  — the binary
+ *   kind  — "portfolio" | "kyc"
+ */
+import { NextResponse } from "next/server"
+
+import { db } from "@/lib/db"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { getCurrentUser } from "@/lib/rbac"
+import {
+  ALLOWED_MIME,
+  MAX_UPLOAD_BYTES,
+  saveBuffer,
+  sniffMime,
+  type UploadKind,
+} from "@/lib/storage"
+
+const KINDS: UploadKind[] = ["portfolio", "kyc"]
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser()
+  if (!user) {
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 })
+  }
+
+  const ip = clientIp(request.headers)
+  const perUser = rateLimit(`upload:user:${user.id}`, 20, 10 * 60_000)
+  const perIp = rateLimit(`upload:ip:${ip}`, 40, 10 * 60_000)
+  const limited = [perUser, perIp].find((r) => !r.ok)
+  if (limited && !limited.ok) {
+    return NextResponse.json(
+      { error: `Too many uploads. Try again in ${limited.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } },
+    )
+  }
+
+  let form: FormData
+  try {
+    form = await request.formData()
+  } catch {
+    return NextResponse.json({ error: "Expected multipart form data." }, { status: 400 })
+  }
+
+  const kind = String(form.get("kind") ?? "")
+  if (!KINDS.includes(kind as UploadKind)) {
+    return NextResponse.json({ error: "Unknown upload kind." }, { status: 400 })
+  }
+
+  const file = form.get("file")
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "No file received." }, { status: 400 })
+  }
+  if (file.size === 0) {
+    return NextResponse.json({ error: "That file is empty." }, { status: 400 })
+  }
+  if (file.size > MAX_UPLOAD_BYTES[kind as UploadKind]) {
+    const mb = Math.round(MAX_UPLOAD_BYTES[kind as UploadKind] / 1024 / 1024)
+    return NextResponse.json({ error: `Files must be under ${mb}MB.` }, { status: 413 })
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer())
+  const mime = sniffMime(buffer)
+  if (!mime || !ALLOWED_MIME[kind as UploadKind].includes(mime)) {
+    return NextResponse.json(
+      {
+        error:
+          kind === "kyc"
+            ? "Unsupported file. Upload a clear photo (JPG, PNG, WebP) or a PDF document."
+            : "Unsupported file. Photos must be JPG, PNG or WebP.",
+      },
+      { status: 415 },
+    )
+  }
+
+  const stored = await saveBuffer(kind as UploadKind, buffer, mime)
+
+  await db.auditLog.create({
+    data: {
+      actorId: user.id,
+      action: `upload.${kind}`,
+      target: stored.url,
+      meta: { mime, bytes: stored.bytes },
+    },
+  })
+
+  return NextResponse.json({ ok: true, url: stored.url, mime, bytes: stored.bytes })
+}

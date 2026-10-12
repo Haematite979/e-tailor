@@ -1,0 +1,156 @@
+/**
+ * File storage (Step 5).
+ *
+ * Spec Section 2 calls for S3-compatible storage: a public bucket for
+ * portfolio photos and a PRIVATE bucket for KYC documents with
+ * short-lived signed URLs and access logging. The launch target is a
+ * self-hosted persistent disk (D-001), so the v1 provider writes to the
+ * local filesystem behind the same shape an S3 provider would expose.
+ * Swapping in S3 later means implementing `saveBuffer` + URL signing for
+ * that backend only — call sites don't change (D-022).
+ *
+ * Layout (UPLOAD_DIR, default `<cwd>/uploads`, `/data/uploads` in prod):
+ *   uploads/portfolio/<32-hex>.<ext>   — public content
+ *   uploads/kyc/<32-hex>.<ext>         — private, admin-only + signed URL
+ *
+ * Filenames are unguessable random hex; KYC reads additionally require
+ * an HMAC signature derived from NEXTAUTH_SECRET with a short expiry.
+ */
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
+import path from "node:path"
+
+export type UploadKind = "portfolio" | "kyc"
+
+const EXT_BY_MIME: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+}
+
+/** Bytes every supported format starts with (sniffed — never trust the
+ *  declared content type; Section 13 content-mod hygiene). */
+const MAGIC: { mime: string; bytes: number[] }[] = [
+  { mime: "image/jpeg", bytes: [0xff, 0xd8, 0xff] },
+  { mime: "image/png", bytes: [0x89, 0x50, 0x4e, 0x47] },
+  { mime: "image/webp", bytes: [0x52, 0x49, 0x46, 0x46] }, // RIFF…WEBP
+  { mime: "application/pdf", bytes: [0x25, 0x50, 0x44, 0x46] }, // %PDF
+]
+
+export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
+  portfolio: ["image/jpeg", "image/png", "image/webp"],
+  kyc: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+}
+
+export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
+  portfolio: 8 * 1024 * 1024,
+  kyc: 10 * 1024 * 1024,
+}
+
+export function uploadRoot(): string {
+  return process.env.UPLOAD_DIR
+    ? path.resolve(process.env.UPLOAD_DIR)
+    : path.join(process.cwd(), "uploads")
+}
+
+function kindDir(kind: UploadKind): string {
+  return path.join(uploadRoot(), kind)
+}
+
+export const FILENAME_RE = /^[a-f0-9]{32}\.(jpg|png|webp|pdf)$/
+
+/** Detect the real content type from magic bytes; null = unsupported. */
+export function sniffMime(buffer: Buffer): string | null {
+  for (const { mime, bytes } of MAGIC) {
+    if (bytes.every((b, i) => buffer[i] === b)) {
+      // RIFF container must actually be WEBP (bytes 8..11 = "WEBP")
+      if (mime === "image/webp") {
+        const tag = buffer.subarray(8, 12).toString("ascii")
+        if (tag !== "WEBP") continue
+      }
+      return mime
+    }
+  }
+  return null
+}
+
+export type StoredFile = {
+  /** Bare filename, e.g. `ab12….png` */
+  name: string
+  /** Storable URL path, e.g. `/api/files/kyc/ab12….png` */
+  url: string
+  mime: string
+  bytes: number
+}
+
+export async function saveBuffer(
+  kind: UploadKind,
+  buffer: Buffer,
+  mime: string,
+): Promise<StoredFile> {
+  if (!ALLOWED_MIME[kind].includes(mime)) {
+    throw new Error(`Unsupported content type for ${kind}: ${mime}`)
+  }
+  const dir = kindDir(kind)
+  await mkdir(dir, { recursive: true, mode: 0o755 })
+  const name = `${randomBytes(16).toString("hex")}.${EXT_BY_MIME[mime]}`
+  // Private docs: no group/other access (best effort on shared hosting).
+  await writeFile(path.join(dir, name), buffer, { mode: kind === "kyc" ? 0o600 : 0o644 })
+  return { name, url: `/api/files/${kind}/${name}`, mime, bytes: buffer.byteLength }
+}
+
+export async function readStored(kind: UploadKind, name: string): Promise<Buffer | null> {
+  if (!FILENAME_RE.test(name)) return null // also blocks path traversal
+  try {
+    return await readFile(path.join(kindDir(kind), name))
+  } catch {
+    return null
+  }
+}
+
+export async function deleteStored(kind: UploadKind, name: string): Promise<void> {
+  if (!FILENAME_RE.test(name)) return
+  try {
+    await unlink(path.join(kindDir(kind), name))
+  } catch {
+    // already gone — fine
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Signed URLs (KYC) — HMAC key derived from NEXTAUTH_SECRET with a domain
+// label so the same secret never signs two different things.
+// ---------------------------------------------------------------------------
+
+function signingKey(): string {
+  return createHmac("sha256", process.env.NEXTAUTH_SECRET ?? "dev-only-insecure-key")
+    .update("upload-url-signing:v1")
+    .digest("hex")
+}
+
+const SIGN_TTL_SEC = 600 // 10 minutes
+
+export function signKycUrl(url: string, ttlSec = SIGN_TTL_SEC): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec
+  const sig = createHmac("sha256", signingKey()).update(`${url}:${exp}`).digest("hex")
+  return `${url}?exp=${exp}&sig=${sig}`
+}
+
+export function verifyKycSignature(url: string, exp: string | null, sig: string | null): boolean {
+  if (!exp || !sig) return false
+  const expNum = Number(exp)
+  if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
+  const expected = createHmac("sha256", signingKey()).update(`${url}:${exp}`).digest("hex")
+  if (!/^[a-f0-9]{64}$/.test(sig)) return false
+  const a = Buffer.from(expected, "hex")
+  const b = Buffer.from(sig, "hex")
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+export const CONTENT_TYPE_BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  pdf: "application/pdf",
+}

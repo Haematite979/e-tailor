@@ -83,3 +83,47 @@ Work Log:
 Stage Summary:
 - "Bad origin" explained and eliminated for all legitimate access paths (preview gateway, localhost, future Caddy production) while keeping the CSRF check strict against foreign origins and cross-preview attackers.
 - Step 5 (tailor onboarding wizard + KYC + admin verification queue) remains pending user "continue".
+
+---
+Task ID: 5
+Agent: Super Z (main agent)
+Task: Create GitHub repo for the project and upload the current codebase.
+
+Work Log:
+- Validated the provided PAT (account Haematite979).
+- Security sweep before push: discovered .env (with real NEXTAUTH_SECRET/OTP_PEPPER) and db/custom.db were tracked in the old git history — discarded that history entirely (old commits were only template scaffolding with UUID messages) and re-initialized a fresh single-commit history.
+- .gitignore hardened: /db/*.db(+journal), /tool-results/, /.zscripts/, /download/ excluded; !.env.example exception added (Step 4's .env.example had been silently swallowed by the .env* pattern — recreated it with full documented variable list: DATABASE_URL, NEXTAUTH_*, OTP_*, SMS_PROVIDER, TERMII_*, ALLOWED_ORIGIN_HOSTS).
+- Verified: staged file list contains no .env / custom.db / internal dirs; staged content grep for token string and secret patterns clean.
+- Committed as Haematite979 (noreply email), created private repo Haematite979/e-tailor via API, pushed main. Verified remotely: latest commit matches, 22 top-level tree entries, .env.example present, no .env, no db file.
+- Advised user to rotate the PAT after use (it was pasted in plain text in chat).
+
+Stage Summary:
+- Repo: https://github.com/Haematite979/e-tailor (private) — Steps 1-4 codebase, clean single-commit history, secrets never uploaded.
+- Proceeding to Step 5 (tailor onboarding wizard + KYC + admin verification queue) per the user's "continue with building".
+
+---
+Task ID: 6
+Agent: Super Z (main agent)
+Task: Step 5 of the build spec — tailor onboarding wizard + KYC + admin verification queue — followed by the Section 15 self-review. (Also: uploaded Steps 1-4 to the new GitHub repo earlier in this session, see Task 5.)
+
+Work Log:
+- Re-read spec sections 3.1/3.8/3.12/13/14 + the Section 4 sketch; identified the sketch gap (no workingHours/categoryIds on TailorProfile despite 3.1 mandating them in the wizard).
+- Schema (D-021): added nullable `categoryIds Json?` + `workingHours Json?` to TailorProfile; db push (additive, flagged per rule 3).
+- Storage (D-022): src/lib/storage.ts — local-FS provider (UPLOAD_DIR), magic-byte sniffing, size caps, unguessable 32-hex names, HMAC-signed KYC URLs (key derived from NEXTAUTH_SECRET, 10-min TTL, hex-decode verified with timingSafeEqual).
+- APIs: POST /api/uploads (session + rate limits + audit), GET /api/files/portfolio/[name] (public, immutable, CSP sandbox), GET /api/files/kyc/[name] (ADMIN + valid sig + kyc.view audit row per access), GET /api/geocode (Nominatim proxy, 10/IP/min, 1h cache, NG-bounded, graceful degradation).
+- Libs: banks.ts (21 NG banks, CBN/Paystack codes — verify at Step 9), kyc.ts (reject reason codes, working-hours formatting), audit.ts helper.
+- Seed: real KYC files for Tunde via the storage layer (PNG generator for ID/selfie placeholders); categoryIds + workingHours + bank + 5 portfolio items for Tunde; categories/hours for all tailors. Reseeded after E2E to restore demo state.
+- Wizard: 6 steps (basics → location+hours → portfolio → KYC → bank → review+terms), .form-step 200ms ease-out slides, progress bar, per-step server actions (zod, ownership via userId, wizard-editable status guard DRAFT/REJECTED only), TAILOR role granted on first save, resume-from-draft, uploads persist immediately (KYC refs saved on upload, portfolio rows created per photo), terms summary Dialog, rejection banner with parsed reason.
+- MapPicker: Leaflet dynamic import, OSM light/CartoDB dark tiles, divIcon pin, click/drag to set, Nominatim search via proxy, reduced-motion disables zoom/fade animations, ResizeObserver invalidateSize.
+- Admin queue: /admin/kyc (PENDING only, oldest first) + /admin/kyc/[id] (side-by-side docs via signed URLs, application context incl. bank + categories, approve confirm dialog, reject dialog with 6 reason codes + note); approveKyc/rejectKyc actions (ADMIN re-check, transactions, audit, revalidate).
+- Studio dashboard: PENDING_REVIEW banner, REJECTED banner with parsed reason + "Fix & resubmit" CTA.
+- Environment incident: .env had silently reverted to the bare template (only DATABASE_URL) after the session continuation — restored the secrets and restarted the dev server; documented in this log so a recurrence is recognizable.
+- Bugs found & fixed during verification: (1) React "key in spread" warning — stepProps spread replaced with explicit key/data-dir/className; (2) signed-URL verification always failed — sig was compared as utf8 bytes vs hex digest buffer (32 vs 64 length); fixed with hex decode + format pre-check; (3) KYC uploads lost on refresh — saveKycAction now accepts partial saves and the wizard persists on upload; (4) agent-browser file uploads need the hidden input revealed via eval (test tooling, not app code).
+- Browser-verified E2E: Ngozi (DRAFT dual-role) completes all 6 wizard steps — categories picked, address + map pin set by clicking the Leaflet map, 5 portfolio photos uploaded (5/5 counter, captions), ID + selfie uploaded, GTBank account saved, terms agreed, submitted → studio shows "under review" + Pending badge. Admin queue lists Tunde + Ngozi oldest-first; review page shows both documents (loaded:true); security matrix via curl with admin cookie: valid 200, no-sig 403, tampered 403, anonymous 403; audit log shows 5 kyc.view + all step/upload/ruling entries. Approve Ngozi → queue drops to 1; sign back in as Ngozi → studio ACTIVE + "Verified" badge + wizard data live. Reject Tunde with BLURRY + note → queue empty, DB shows REJECTED + "BLURRY — note" reason, audit row with code+note. Mobile 390px: wizard step 1 renders, no horizontal scroll, all buttons ≥44px, hamburger nav. Zero console errors after fixes; zero page errors. Reseeded for demo state.
+- Docs: DECISIONS.md D-021…D-025 + orphan-cleanup open question; README Step 5 section; .env.example UPLOAD_DIR; screenshots verify-11…16.
+
+Stage Summary:
+- Deliverables: full onboarding wizard with persistent drafts, private KYC storage with signed URLs + access logging, keyless map pin picker, NUBAN bank collection, admin verification queue with approve/reject reason codes, status-aware studio banners.
+- Key decisions: D-021 Json columns (flagged), D-022 local-FS S3-shaped storage, D-023 KYC DRAFT lifecycle, D-024 keyless maps, D-025 static bank list (provider verification at Step 9).
+- Verification artifacts: scripts/verify-11…16 screenshots; curl security matrix; audit-log inspection; tsc clean for Step 5 code; eslint src/ exit 0; motion audit clean.
+- Next: Step 6 (listings CRUD + public storefront + listing pages) pending user "continue".

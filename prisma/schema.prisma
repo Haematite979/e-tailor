@@ -101,6 +101,11 @@ model TailorProfile {
   lng                 Float?
   address             String?
   serviceRadiusKm     Int?
+  // Wizard inputs mandated by spec 3.1 but absent from the Section 4 sketch
+  // (D-021): categories the tailor serves (categoryId[] as Json — join table
+  // is the Postgres-scale upgrade) and weekly working hours.
+  categoryIds         Json?
+  workingHours        Json?
   maxConcurrentJobs   Int          @default(5)
   commissionBps       Int? // per-tailor override of the platform default (basis points)
   ratingAvg           Float        @default(0)

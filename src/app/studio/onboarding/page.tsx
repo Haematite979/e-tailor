@@ -1,121 +1,92 @@
 import type { Metadata } from "next"
-import Link from "next/link"
-import {
-  BanknoteIcon,
-  BadgeCheckIcon,
-  CameraIcon,
-  FileCheckIcon,
-  MapPinIcon,
-  ScissorsIcon,
-} from "lucide-react"
+import { redirect } from "next/navigation"
+import { CheckCircle2Icon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { OnboardingWizard, type WizardInitial } from "@/components/onboarding/wizard"
+import { db } from "@/lib/db"
 import { requireUser } from "@/lib/rbac"
+import type { WorkingHours } from "@/lib/kyc"
 
 export const metadata: Metadata = { title: "Become a tailor" }
 
-/** What the Step 5 onboarding wizard will collect (spec Section 3.1). */
-const WIZARD_STEPS = [
-  {
-    icon: ScissorsIcon,
-    title: "Your shop identity",
-    body: "Business name, a short bio, and the categories you sew — suits, dresses, traditional wear, alterations and more.",
-  },
-  {
-    icon: MapPinIcon,
-    title: "Location & service area",
-    body: "Workshop address with a map pin and how far you deliver or pick up.",
-  },
-  {
-    icon: CameraIcon,
-    title: "Portfolio",
-    body: "At least 5 photos of your best work. Before-and-after pairs are perfect for alterations.",
-  },
-  {
-    icon: FileCheckIcon,
-    title: "ID verification (KYC)",
-    body: "A government ID and a selfie. Documents are stored privately; only admins reviewing your application see them.",
-  },
-  {
-    icon: BanknoteIcon,
-    title: "Payout bank account",
-    body: "Where your earnings go after customers confirm delivery. The account is name-verified through our payment provider.",
-  },
-] as const
-
 /**
- * Tailor onboarding preview (Step 4 shell). Any signed-in user can start
- * becoming a tailor; the wizard itself is the next build step (Section 14
- * order — no stub forms, just an honest preview of what's coming).
+ * Tailor onboarding wizard (Step 5, spec 3.1). Loads the signed-in
+ * user's draft (or rejected) application and the category list; every
+ * step persists server-side so the wizard resumes where it stopped.
+ *
+ * Tailors who are already ACTIVE are sent to their studio; applications
+ * under review see the frozen state instead of the form.
  */
 export default async function StudioOnboardingPage() {
   const user = await requireUser("/studio/onboarding")
-  const isTailor = user.roles.includes("TAILOR")
+
+  const [tailor, categories] = await Promise.all([
+    db.tailorProfile.findUnique({
+      where: { userId: user.id },
+      include: {
+        kyc: true,
+        bank: true,
+        portfolio: { orderBy: { createdAt: "asc" } },
+      },
+    }),
+    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } }),
+  ])
+
+  if (tailor?.status === "ACTIVE" || tailor?.status === "SUSPENDED") {
+    redirect("/studio")
+  }
+
+  if (tailor?.status === "PENDING_REVIEW") {
+    return (
+      <div className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-4 px-4 py-16 text-center sm:px-6">
+        <CheckCircle2Icon className="size-12 text-success" aria-hidden="true" />
+        <h1 className="font-display text-h2">Your application is under review</h1>
+        <p className="text-body text-muted-foreground">
+          An admin is checking your documents now. This usually takes less
+          than 24 hours — we&apos;ll text you the moment it&apos;s decided.
+          You can keep browsing in the meantime.
+        </p>
+      </div>
+    )
+  }
+
+  const initial: WizardInitial = {
+    businessName: tailor?.businessName ?? "",
+    bio: tailor?.bio ?? "",
+    categoryIds: Array.isArray(tailor?.categoryIds) ? (tailor!.categoryIds as string[]) : [],
+    address: tailor?.address ?? "",
+    pin: tailor?.lat != null && tailor?.lng != null ? { lat: tailor.lat, lng: tailor.lng } : null,
+    radiusKm: tailor?.serviceRadiusKm ?? null,
+    workingHours: (tailor?.workingHours as WorkingHours | null) ?? {},
+    portfolio: (tailor?.portfolio ?? []).map((p) => ({
+      id: p.id,
+      image: p.image,
+      caption: p.caption ?? "",
+    })),
+    kycIdDocUrl: tailor?.kyc?.idDocUrl ?? null,
+    kycSelfieUrl: tailor?.kyc?.selfieUrl ?? null,
+    kycStatus: (tailor?.kyc?.status as WizardInitial["kycStatus"]) ?? null,
+    kycRejection: tailor?.status === "REJECTED" ? (tailor?.kyc?.reason ?? null) : null,
+    bank: tailor?.bank
+      ? { bankCode: tailor.bank.bankCode, accountNumberLast4: tailor.bank.accountNumberLast4 }
+      : null,
+    status: tailor?.status ?? "DRAFT",
+  }
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-10 sm:px-6">
-      <header className="flex flex-col gap-2 text-center">
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+      <header className="flex flex-col gap-2">
         <h1 className="font-display text-h2">
-          {isTailor ? "Your studio is waiting" : "Sell your craft on E-Tailor"}
+          {tailor ? "Finish your studio setup" : "Sell your craft on E-Tailor"}
         </h1>
         <p className="text-body text-muted-foreground">
-          {isTailor
-            ? "You already have the tailor role — the full onboarding wizard arrives in the next build step."
-            : "Reach customers across Nigeria, get paid safely through escrow, and keep your calendar full. Here's what setting up your studio involves."}
+          {tailor
+            ? "Pick up right where you stopped — every step is saved as you go."
+            : "Six quick steps. Everything saves as you go, so you can stop and continue anytime."}
         </p>
       </header>
 
-      <div className="flex flex-col gap-4">
-        {WIZARD_STEPS.map((step) => (
-          <Card key={step.title}>
-            <CardContent className="flex items-start gap-4 p-5">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-surface-2">
-                <step.icon className="size-5 text-foreground" aria-hidden="true" />
-              </span>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-body font-semibold">{step.title}</h2>
-                <p className="text-small text-muted-foreground">{step.body}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>How you get paid</CardTitle>
-          <CardDescription>The escrow promise, both ways.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2 text-small text-muted-foreground">
-          <p className="flex items-start gap-2">
-            <BadgeCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            Customers pay into escrow before you cut a thread — no chasing
-            payments.
-          </p>
-          <p className="flex items-start gap-2">
-            <BadgeCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            After delivery is confirmed (or the auto-release window passes),
-            your earnings minus the platform commission go to your available
-            balance.
-          </p>
-        </CardContent>
-      </Card>
-
-      {isTailor ? (
-        <Button asChild size="lg" className="self-center">
-          <Link href="/studio">Go to my studio</Link>
-        </Button>
-      ) : (
-        <div className="flex flex-col items-center gap-2">
-          <Button size="lg" disabled aria-describedby="onboarding-next-step">
-            Start onboarding
-          </Button>
-          <p id="onboarding-next-step" className="text-small text-muted-foreground">
-            The wizard opens in the next build step — nothing to fill in yet.
-          </p>
-        </div>
-      )}
+      <OnboardingWizard categories={categories} initial={initial} userName={user.name} />
     </div>
   )
 }

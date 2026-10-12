@@ -1,12 +1,16 @@
 /**
- * E-Tailoring seed data (build spec Step 3):
- * categories, sample tailors (one PENDING_REVIEW for the admin queue),
- * listings with packages/add-ons, portfolio items, a customer with a
- * measurement profile and address, and one coupon.
+ * E-Tailoring seed data (build spec Step 3, extended in Step 5):
+ * categories, sample tailors (one PENDING_REVIEW for the admin queue,
+ * with REAL stored KYC files so the review UI works), listings with
+ * packages/add-ons, portfolio items, a customer with a measurement
+ * profile and address, and one coupon.
  *
  * Run with: bun prisma/seed.ts   (or: bun run db:seed)
  */
+import { deflateSync } from "node:zlib"
 import { PrismaClient } from "@prisma/client"
+
+import { saveBuffer } from "../src/lib/storage"
 
 const prisma = new PrismaClient()
 
@@ -14,6 +18,91 @@ const NGN = "NGN"
 
 /** Prices in kobo (integer minor units) — never floats. */
 const price = (naira: number) => naira * 100
+
+// --- Minimal PNG encoder (placeholders for KYC docs) ----------------------
+// Produces real PNG bytes so the admin review UI exercises the actual
+// private-file route end to end.
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    t[n] = c >>> 0
+  }
+  return t
+})()
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff
+  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function chunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4)
+  len.writeUInt32BE(data.length)
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data])
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(body))
+  return Buffer.concat([len, body, crc])
+}
+
+function png(width: number, height: number, paint: (x: number, y: number) => [number, number, number]): Buffer {
+  const raw = Buffer.alloc(height * (1 + width * 3))
+  for (let y = 0; y < height; y++) {
+    const row = y * (1 + width * 3)
+    raw[row] = 0 // no filter
+    for (let x = 0; x < width; x++) {
+      const [r, g, b] = paint(x, y)
+      raw.writeUInt8(r, row + 1 + x * 3)
+      raw.writeUInt8(g, row + 2 + x * 3)
+      raw.writeUInt8(b, row + 3 + x * 3)
+    }
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 2 // color type RGB
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ])
+}
+
+/** Muted-blue "national ID card" placeholder. */
+function idCardPng(): Buffer {
+  const W = 640
+  const H = 400
+  return png(W, H, (x, y) => {
+    const card = x > 60 && x < W - 60 && y > 50 && y < H - 50
+    if (!card) return [26, 58, 82]
+    // photo box on the left
+    if (x > 90 && x < 250 && y > 110 && y < 320) return [120, 134, 150]
+    // header band
+    if (y > 70 && y < 100) return [214, 226, 235]
+    // text lines
+    const lines = [150, 190, 230, 270]
+    if (x > 280 && x < 560 && lines.some((ly) => y > ly && y < ly + 18)) return [90, 106, 120]
+    return [240, 246, 250]
+  })
+}
+
+/** Warm "selfie" placeholder with a head silhouette. */
+function selfiePng(): Buffer {
+  const W = 480
+  const H = 480
+  const cx = W / 2
+  return png(W, H, (x, y) => {
+    const inHead = (x - cx) ** 2 / (110 * 110) + (y - 190) ** 2 / (130 * 130) < 1
+    const inBody = (x - cx) ** 2 / (190 * 190) + (y - 430) ** 2 / (120 * 120) < 1
+    if (inHead) return [122, 90, 68]
+    if (inBody) return [58, 74, 96]
+    return [206, 186, 168]
+  })
+}
 
 async function main() {
   console.log("Seeding E-Tailoring…")
@@ -152,6 +241,18 @@ async function main() {
         lng: 3.521,
         address: "12 Admiralty Way, Lekki Phase 1, Lagos",
         serviceRadiusKm: 15,
+        categoryIds: ["dresses", "traditional-wear", "uniforms"].map(
+          (slug) => categories.find((c) => c.slug === slug)!.id,
+        ),
+        workingHours: {
+          mon: { open: "08:30", close: "18:00" },
+          tue: { open: "08:30", close: "18:00" },
+          wed: { open: "08:30", close: "18:00" },
+          thu: { open: "08:30", close: "18:00" },
+          fri: { open: "08:30", close: "18:00" },
+          sat: { open: "10:00", close: "16:00" },
+          sun: null,
+        },
         maxConcurrentJobs: 6,
         ratingAvg: 4.9,
         ratingCount: 47,
@@ -187,6 +288,18 @@ async function main() {
         lng: 3.3711,
         address: "5 Herbert Macaulay Way, Yaba, Lagos",
         serviceRadiusKm: 25,
+        categoryIds: ["suits", "traditional-wear", "alterations"].map(
+          (slug) => categories.find((c) => c.slug === slug)!.id,
+        ),
+        workingHours: {
+          mon: { open: "09:00", close: "19:00" },
+          tue: { open: "09:00", close: "19:00" },
+          wed: { open: "09:00", close: "19:00" },
+          thu: { open: "09:00", close: "19:00" },
+          fri: { open: "09:00", close: "19:00" },
+          sat: { open: "10:00", close: "17:00" },
+          sun: null,
+        },
         maxConcurrentJobs: 8,
         ratingAvg: 4.8,
         ratingCount: 63,
@@ -222,6 +335,18 @@ async function main() {
         lng: 3.3515,
         address: "23 Opebi Road, Ikeja, Lagos",
         serviceRadiusKm: 30,
+        categoryIds: ["bridal", "dresses"].map(
+          (slug) => categories.find((c) => c.slug === slug)!.id,
+        ),
+        workingHours: {
+          mon: { open: "09:00", close: "17:00" },
+          tue: { open: "09:00", close: "17:00" },
+          wed: { open: "09:00", close: "17:00" },
+          thu: { open: "09:00", close: "17:00" },
+          fri: { open: "09:00", close: "17:00" },
+          sat: { open: "11:00", close: "15:00" },
+          sun: null,
+        },
         maxConcurrentJobs: 3,
         commissionBps: 1200, // 12% — premium category tier
         ratingAvg: 4.95,
@@ -249,8 +374,13 @@ async function main() {
     }),
   ])
 
-  // PENDING_REVIEW — for the admin verification queue
-  await prisma.tailorProfile.create({
+  // PENDING_REVIEW — for the admin verification queue. KYC files are
+  // written through the real storage layer so the review page exercises
+  // the signed private-file route end to end. (Old files from previous
+  // seed runs remain on disk as harmless orphans in dev.)
+  const tundeIdDoc = await saveBuffer("kyc", idCardPng(), "image/png")
+  const tundeSelfie = await saveBuffer("kyc", selfiePng(), "image/png")
+  const tundeProfile = await prisma.tailorProfile.create({
     data: {
       userId: tunde.id,
       slug: "tunde-classic-cuts",
@@ -260,11 +390,31 @@ async function main() {
       lat: 6.5,
       lng: 3.35,
       address: "9 Bode Thomas Street, Surulere, Lagos",
+      serviceRadiusKm: 10,
+      categoryIds: ["suits", "traditional-wear", "alterations"].map(
+        (slug) => categories.find((c) => c.slug === slug)!.id,
+      ),
+      workingHours: {
+        mon: { open: "09:00", close: "18:00" },
+        tue: { open: "09:00", close: "18:00" },
+        wed: { open: "09:00", close: "18:00" },
+        thu: { open: "09:00", close: "18:00" },
+        fri: { open: "09:00", close: "18:00" },
+        sat: { open: "10:00", close: "15:00" },
+        sun: null,
+      },
       maxConcurrentJobs: 4,
+      bank: {
+        create: {
+          bankCode: "033",
+          accountNumberLast4: "9054",
+          providerRecipientCode: "", // created by the payment provider in Step 9
+        },
+      },
       kyc: {
         create: {
-          idDocUrl: "kyc/tunde/id-doc.pdf",
-          selfieUrl: "kyc/tunde/selfie.jpg",
+          idDocUrl: tundeIdDoc.url,
+          selfieUrl: tundeSelfie.url,
           status: "PENDING",
         },
       },
@@ -471,6 +621,13 @@ async function main() {
     { tailorId: fatimaProfile.id, image: "/img/portfolio/bridal-gown.svg", caption: "Lace-over-mikado gown, Ikeja church wedding" },
     { tailorId: fatimaProfile.id, image: "/img/portfolio/evening-gown.svg", caption: "Corseted crepe gown with beaded belt" },
     { tailorId: fatimaProfile.id, image: "/img/portfolio/ankara-dress.svg", caption: "Bespoke ankara for the bridal train" },
+    // Tunde (PENDING_REVIEW) — 5 items so his application reflects the
+    // wizard's minimum portfolio requirement.
+    { tailorId: tundeProfile.id, image: "/img/portfolio/suit.svg", caption: "Charcoal three-piece, Surulere wedding guest" },
+    { tailorId: tundeProfile.id, image: "/img/portfolio/senator.svg", caption: "Navy senator with tonal embroidery" },
+    { tailorId: tundeProfile.id, image: "/img/portfolio/iro-buba.svg", caption: "Agbada set for an engagement ceremony" },
+    { tailorId: tundeProfile.id, image: "/img/portfolio/alteration.svg", caption: "Suit re-canvassing — before & after", before: "/img/portfolio/suit.svg" },
+    { tailorId: tundeProfile.id, image: "/img/portfolio/ankara-dress.svg", caption: "Kaftan, weekend cut" },
   ]
   await prisma.portfolioItem.createMany({
     data: portfolio.map((p) => ({
