@@ -1,0 +1,565 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Dark mode is driven by [data-theme="dark"] (set on <html> by next-themes). */
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+/* Hover styles are gated to hover-capable devices (Section 11). */
+@custom-variant hoverfine {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Design tokens (Section 6 of the build spec) are mapped into Tailwind's
+ * theme so utilities (bg-surface, text-muted-foreground, shadow-md, …)
+ * resolve to the spec values and switch automatically with dark mode.
+ */
+@theme inline {
+  /* Fonts */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+
+  /* Fluid type scale (clamp) — body never below 16px */
+  --text-display: clamp(2.25rem, 1.6rem + 2.8vw, 4rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
+  --text-h1: clamp(1.875rem, 1.45rem + 1.6vw, 2.75rem);
+  --text-h1--line-height: 1.1;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h2: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  --text-h2--line-height: 1.2;
+  --text-h3: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --text-h3--line-height: 1.3;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+
+  /* Color system — shadcn-style names bound to the spec palette */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-contrast);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--accent);
+
+  /* Direct spec token utilities (bg-surface, text-success, …) */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-accent-strong: var(--accent-strong);
+  --color-success: var(--success);
+  --color-success-foreground: #ffffff;
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-foreground: #ffffff;
+  --color-info: var(--info);
+
+  /* Sidebar + chart slots kept alive for library components */
+  --color-sidebar: var(--surface);
+  --color-sidebar-foreground: var(--text);
+  --color-sidebar-primary: var(--accent);
+  --color-sidebar-primary-foreground: var(--accent-contrast);
+  --color-sidebar-accent: var(--surface-2);
+  --color-sidebar-accent-foreground: var(--text);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--accent);
+  --color-chart-1: #8a3b2e;
+  --color-chart-2: #2f6f4e;
+  --color-chart-3: #b7791f;
+  --color-chart-4: #1f5f8b;
+  --color-chart-5: #6b655c;
+
+  /* Radii, shadows (spec Section 6) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --shadow-sm: 0 1px 2px rgb(28 26 23 / 0.06);
+  --shadow-md: 0 4px 12px rgb(28 26 23 / 0.08), 0 1px 2px rgb(28 26 23 / 0.06);
+  --shadow-lg: 0 16px 40px rgb(28 26 23 / 0.12);
+
+  /* Easings — ease-out/ease-in-out utilities use the spec curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Spec design tokens (Section 6) — verbatim                            */
+/* ------------------------------------------------------------------ */
+:root {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --surface-2: #f3efe9;
+  --border: #e6e0d6;
+  --text: #1c1a17;
+  --text-muted: #6b655c;
+  --accent: #8a3b2e;
+  --accent-strong: #7a3226;
+  --accent-contrast: #ffffff;
+  --success: #2f6f4e;
+  --warning: #b7791f;
+  --danger: #b42318;
+  --info: #1f5f8b;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(28 26 23 / 0.06);
+  --shadow-md: 0 4px 12px rgb(28 26 23 / 0.08), 0 1px 2px rgb(28 26 23 / 0.06);
+  --shadow-lg: 0 16px 40px rgb(28 26 23 / 0.12);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --skeleton-sheen: rgb(28 26 23 / 0.04);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #14120f;
+  --surface: #1c1a17;
+  --surface-2: #25221e;
+  --border: #34302a;
+  --text: #f3efe9;
+  --text-muted: #a39b8f;
+  --accent: #d98370;
+  --accent-strong: #e3917e;
+  --accent-contrast: #14120f;
+
+  --skeleton-sheen: rgb(243 239 233 / 0.05);
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                 */
+/* ------------------------------------------------------------------ */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  /* Visible focus rings for keyboard users (inputs style their own) */
+  :where(a, button, [role="button"], [role="tab"], [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Tabular numerals for money, measurements and order numbers */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion primitives (Section 7) — exact properties, never `all`        */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Press feedback — 100–160ms, ease-out, scale 0.97 (7.4).
+     This class owns the transition list for elements that use it: listing
+     exact properties (transform + colours) so Tailwind transition
+     utilities are NOT added alongside it (they would override the layer
+     and drop the press feedback). */
+  .pressable {
+    transition: transform 160ms var(--ease-out),
+      background-color 150ms ease-out, color 150ms ease-out,
+      border-color 150ms ease-out;
+  }
+  .pressable:active {
+    transform: scale(0.97);
+  }
+
+  /* Hover lift — gated to hover-capable devices only (7.5 / 11) */
+  .hover-lift {
+    transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hover-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+  }
+
+  /* Enter rise via @starting-style (7.4) — 250ms, under the 300ms cap */
+  .rise {
+    transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+  }
+  @starting-style {
+    .rise {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* Stagger — decorative, 50ms steps, never blocks interaction (7.4) */
+  .stagger > * {
+    animation: rise-in 250ms var(--ease-out) backwards;
+  }
+  .stagger > *:nth-child(1) { animation-delay: 0ms; }
+  .stagger > *:nth-child(2) { animation-delay: 50ms; }
+  .stagger > *:nth-child(3) { animation-delay: 100ms; }
+  .stagger > *:nth-child(4) { animation-delay: 150ms; }
+  .stagger > *:nth-child(5) { animation-delay: 200ms; }
+  .stagger > *:nth-child(6) { animation-delay: 250ms; }
+  .stagger > *:nth-child(n + 7) { animation-delay: 280ms; }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* Skip link — keyboard-only, therefore no animation (7.2 rule 1) */
+  .skip-link {
+    position: fixed;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 100;
+    transform: translateY(calc(-100% - 16px));
+  }
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
+
+  /* Multi-step form step change (Section 9): slide ~200ms ease-out in the
+     direction of travel. Enter-only (the outgoing step unmounts instantly —
+     no exit delay on a form the user just acted on). Keyboard submission is
+     not animated differently: the step change itself is the state feedback.
+     Reduced-motion: fade only, no travel. */
+  .form-step {
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  }
+  .form-step[data-dir="forward"] {
+    @starting-style {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+  .form-step[data-dir="back"] {
+    @starting-style {
+      opacity: 0;
+      transform: translateX(-14px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .form-step {
+      transition: opacity 150ms ease-out;
+    }
+    .form-step[data-dir="forward"],
+    .form-step[data-dir="back"] {
+      @starting-style {
+        opacity: 0;
+        transform: none;
+      }
+    }
+  }
+
+  /* Skeleton — subtle shimmer, reduced-motion safe (Section 9) */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--surface-2);
+    border-radius: var(--radius-sm);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--skeleton-sheen) 50%,
+      transparent 100%
+    );
+    animation: skeleton-sweep 1.8s var(--ease-in-out) infinite;
+  }
+  @keyframes skeleton-sweep {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Button loading — spinner swaps with label via blur crossfade,
+     stacked grid keeps the width stable (Section 9, 12.3) */
+  .btn-stack {
+    display: inline-grid;
+    align-items: center;
+    justify-items: center;
+  }
+  .btn-stack > * {
+    grid-area: 1 / 1;
+  }
+  .btn-label,
+  .btn-spinner {
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out),
+      filter 150ms var(--ease-out);
+  }
+  .btn-spinner {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(3px);
+  }
+  [data-loading="true"] .btn-label {
+    opacity: 0;
+    transform: scale(0.98);
+    filter: blur(3px);
+  }
+  [data-loading="true"] .btn-spinner {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  .spinner {
+    width: 1em;
+    height: 1em;
+    border-radius: var(--radius-full);
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 700ms linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  /* Dialog — centered, enter 200ms / exit 150ms (Section 9) */
+  .ui-dialog-overlay {
+    transition: opacity 200ms var(--ease-out);
+  }
+  .ui-dialog-overlay[data-state="closed"],
+  .ui-dialog-overlay[data-starting-style] {
+    opacity: 0;
+  }
+  @starting-style {
+    .ui-dialog-overlay[data-state="open"] {
+      opacity: 0;
+    }
+  }
+  .ui-dialog-content {
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  }
+  .ui-dialog-content[data-state="closed"],
+  .ui-dialog-content[data-starting-style] {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  .ui-dialog-content[data-state="closed"] {
+    transition-duration: 150ms;
+  }
+  @starting-style {
+    .ui-dialog-content[data-state="open"] {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+  }
+
+  /* Popover — origin-aware, 150ms in / 125ms out (Sections 8–9) */
+  .ui-popover {
+    transform-origin: var(--radix-popover-content-transform-origin);
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
+  .ui-popover[data-state="closed"],
+  .ui-popover[data-starting-style] {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  .ui-popover[data-state="closed"] {
+    transition-duration: 125ms;
+  }
+  @starting-style {
+    .ui-popover[data-state="open"] {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+  }
+
+  /* Tooltip — 125ms, scale(0.97) + opacity (Section 9) */
+  .ui-tooltip {
+    transform-origin: var(--radix-tooltip-content-transform-origin);
+    transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+  }
+  .ui-tooltip[data-state="closed"],
+  .ui-tooltip[data-starting-style] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  @starting-style {
+    .ui-tooltip[data-state="open"] {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  /* Drawer (Vaul) — translateY(100%), ease-drawer, 300ms in / 250ms out.
+     Closed/enter transforms are direction-aware; Vaul writes transform
+     directly during drag. */
+  .ui-drawer-overlay {
+    transition: opacity 300ms var(--ease-out);
+  }
+  .ui-drawer-overlay[data-state="closed"],
+  .ui-drawer-overlay[data-starting-style] {
+    opacity: 0;
+  }
+  @starting-style {
+    .ui-drawer-overlay[data-state="open"] {
+      opacity: 0;
+    }
+  }
+  .ui-drawer-content {
+    transition: transform 300ms var(--ease-drawer);
+  }
+  .ui-drawer-content[data-state="closed"],
+  .ui-drawer-content[data-starting-style] {
+    transform: translateY(100%);
+  }
+  .ui-drawer-content[data-vaul-drawer-direction="top"][data-state="closed"],
+  .ui-drawer-content[data-vaul-drawer-direction="top"][data-starting-style] {
+    transform: translateY(-100%);
+  }
+  .ui-drawer-content[data-vaul-drawer-direction="right"][data-state="closed"],
+  .ui-drawer-content[data-vaul-drawer-direction="right"][data-starting-style] {
+    transform: translateX(100%);
+  }
+  .ui-drawer-content[data-vaul-drawer-direction="left"][data-state="closed"],
+  .ui-drawer-content[data-vaul-drawer-direction="left"][data-starting-style] {
+    transform: translateX(-100%);
+  }
+  .ui-drawer-content[data-state="closed"] {
+    transition-duration: 250ms;
+  }
+  @starting-style {
+    .ui-drawer-content[data-state="open"] {
+      transform: translateY(100%);
+    }
+    .ui-drawer-content[data-vaul-drawer-direction="top"][data-state="open"] {
+      transform: translateY(-100%);
+    }
+    .ui-drawer-content[data-vaul-drawer-direction="right"][data-state="open"] {
+      transform: translateX(100%);
+    }
+    .ui-drawer-content[data-vaul-drawer-direction="left"][data-state="open"] {
+      transform: translateX(-100%);
+    }
+  }
+
+  /* Tabs — active state revealed through an animated clip over a
+     duplicate "active-styled" tab list (Section 8). The clip transition
+     is disabled for keyboard-driven changes (Section 7.2 rule 1). */
+  .ui-tabs-list {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .ui-tabs-clip {
+    position: absolute;
+    inset: 0;
+    /* Mirrors the list layout (p-1 + gap-1) so copies sit exactly
+       over the real triggers */
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    pointer-events: none;
+    clip-path: inset(
+      0 calc(100% - var(--tab-right, 0px)) 0 var(--tab-left, 0px)
+        round var(--radius-full)
+    );
+    transition: clip-path 250ms var(--ease-in-out);
+  }
+  .ui-tabs-list[data-keyboard="true"] .ui-tabs-clip {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-tabs-clip {
+      transition: none;
+    }
+  }
+
+  /* Price/metric highlight — background fade, never movement (Section 9) */
+  .flash {
+    animation: flash-bg 600ms var(--ease-out);
+  }
+  @keyframes flash-bg {
+    from {
+      background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion — fewer and gentler, not zero (Section 11)            */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .stagger > *,
+  .rise {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .skeleton::after {
+    content: none;
+  }
+  .pressable,
+  .pressable:active {
+    transform: none;
+  }
+}

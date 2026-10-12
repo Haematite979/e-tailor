@@ -1,0 +1,277 @@
+# Decisions Log
+
+Every non-trivial decision made during the build that did **not** require a
+product-level call on payments, escrow, or the data model. Anything that
+touches those three areas is flagged here for review and confirmed before
+the step that depends on it.
+
+Format: `D-### | Step | Decision | Why | Alternatives considered`
+
+---
+
+## D-001 · Step 1 · Database is SQLite in this sandbox; PostgreSQL remains the production target
+**Decision:** The build spec (Section 1) targets PostgreSQL. This development
+sandbox has no Postgres server or Docker available, so the local database is
+SQLite behind the same Prisma schema and `DATABASE_URL`.
+**Why:** Keeps Steps 1–3 fully buildable and verifiable here; the schema is
+written to port cleanly.
+**Review needed:** No product impact. Before deploying, point
+`DATABASE_URL` at managed Postgres and run `prisma migrate`.
+
+**Update — user-confirmed: SQLite is the launch hosting target, not just a
+sandbox convenience.** The user intends to self-host on SQLite.
+Consequences:
+- Postgres remains the documented graduation path; the swap is still a
+  `provider` + `DATABASE_URL` change plus `prisma migrate` — no rewrite.
+- Spec Section 1's "Vercel + managed Postgres + Redis" stack assumption is
+  superseded by self-hosting. The build already emits a standalone server
+  (`next build` → `.next/standalone/server.js`, run with bun/node; a
+  Caddyfile sits in the repo root), which fits VPS / Fly.io volume /
+  Railway / Render-persistent-disk hosting. Classic serverless (Vercel
+  functions) is off the table for SQLite — ephemeral filesystem.
+- Production `DATABASE_URL` should be an **absolute path on the persistent
+  volume** (e.g. `file:/data/custom.db`), outside the app directory, so
+  redeploys never touch the database file.
+- Deployment hardening queued for the deploy step: `journal_mode=WAL` +
+  `busy_timeout` + `foreign_keys` pragmas, scheduled backups (Litestream or
+  `VACUUM INTO`), `prisma migrate deploy` instead of `db push`, and
+  watching for write contention (the single-writer graduation trigger).
+- Concurrency note: the escrow ledger is append-only, short transactions —
+  well within SQLite's capacity at launch volume.
+
+## D-002 · Step 3 · Spec's `String[]` fields stored as `Json` (dev), `String[]` on Postgres
+**Decision:** Fields the spec sketch declares as scalar lists
+(`roles`, `media`, `fulfilment`, `measurementFields`, `refImages`, `photos`,
+`evidence`, `attachments`) are `Json` columns in the local schema because
+Prisma does not support scalar lists on SQLite.
+**Why:** Same shape and values, one storage encoding difference. Type safety
+is preserved via the unions in `src/lib/types.ts` (`Role`,
+`FulfilmentMethod`, …).
+**Review needed:** ⚠️ This is a data-model representation choice. The
+Postgres migration is mechanical (`Json` → `String[]`, or keep `Json`).
+**Flagged for your confirmation before Step 4**, though nothing in the app
+layer changes either way.
+
+**Update — resolved by the SQLite hosting decision:** `Json` stays on both
+providers (Prisma 6.x supports `Json` on SQLite *and* PostgreSQL, verified
+empirically in this build), so no migration is needed in either direction.
+Scalar `String[]` remains unnecessary. Nothing in the app layer changes.
+
+## D-003 · Step 3 · Schema kept faithful to the Section 4 sketch; additions are engineering hygiene only
+**Decision:** Every model, field, enum and relation from the spec sketch is
+present with the same names. Additions limited to: `updatedAt` on mutable
+roots (User, TailorProfile, Listing, Order, Conversation, Message, Dispute,
+Payout), query indexes (order-by-customer/tailor/status, escrow
+auto-release scan, message/conversation timelines, notification unread),
+`onDelete` behaviours (financial records `Restrict`, order children
+`Cascade`, address on order `SetNull`), `submittedAt/reviewedAt` on
+KycSubmission, and `isDefault` on Address.
+**Why:** None of these change the product semantics; all serve correctness
+(listener jobs, admin lists) or integrity.
+**Not added on purpose:** a `PlatformSetting` model for the configurable
+commission — the sketch has `commissionBps` per tailor plus a "platform
+default". Where that default lives is a product/data-model question →
+**asked before Step 9 (payments)** rather than decided unilaterally.
+
+## D-004 · Step 3 · String-typed status fields per sketch, typed in TS
+**Decision:** `Payment.kind/status`, `Quote.status`, `KycSubmission.status`,
+`Dispute.resolution` stay `String` as in the sketch (the sketch only
+enumerates OrderStatus, TailorStatus, PayoutStatus, DisputeStatus).
+TypeScript unions in `src/lib/types.ts` keep app code safe.
+**Why:** Schema-faithful; avoids inventing enums the sketch deliberately
+left loose (payment provider states vary).
+**Review needed:** Tightening these to Prisma enums later is a
+straightforward migration if you prefer.
+
+## D-005 · Step 1 · Dark mode via `[data-theme="dark"]` + next-themes
+**Decision:** Exactly the selector from Section 6, driven by `next-themes`
+with `attribute="data-theme"`, system default, persisted choice,
+`disableTransitionOnChange`.
+**Why:** Spec verbatim; next-themes avoids the flash-of-wrong-theme without
+custom scripting.
+
+## D-006 · Step 2 · Drawer (Vaul) enter/exit runs at Vaul's native 500ms
+**Decision:** Vaul writes its own inline `transition: transform .5s
+cubic-bezier(0.32,0.72,0)` (the spec's `--ease-drawer` curve) during open,
+drag and close. My CSS sets 300ms in / 250ms out, but inline styles win.
+**Why:** Section 7.2's own table allows drawers 200–500ms and Section 9
+says 300–500ms; Vaul's physics (velocity dismiss ~threshold, damping past
+boundaries, direct transform writes) is exactly what Section 9 mandates and
+fighting it with `!important` would break drag-release behaviour.
+**Review needed:** If you want a hard <300ms drawer, say so and I'll force
+`transition-duration: 250ms !important` on `[data-state]` — it works, it
+just deviates from Vaul's tuned feel.
+
+## D-007 · Step 2 · Constant-motion exceptions to the 300ms cap
+**Decision:** Two loops exceed 300ms by design and stay: the button spinner
+(700ms `linear`) and the skeleton shimmer sweep (1.8s, paused under
+`prefers-reduced-motion`).
+**Why:** Section 7.3's easing table routes constant motion (progress,
+marquee) to `linear` and these are ambient indicators, not UI state
+transitions. The 300ms cap governs enter/exit/hover feedback.
+
+## D-008 · Step 2 · Tab indicator uses the Section 8 duplicate-list + clip-path technique
+**Decision:** `TabsList` renders the real Radix triggers plus an
+`aria-hidden` duplicate layer styled as active, revealed by an animated
+`inset()` clip. Keyboard interactions set `data-keyboard` which disables the
+clip transition (Section 7.2 rule 1: keyboard-driven actions never animate).
+**Why:** Spec-mandated pattern; text colour cross-fades seamlessly with the
+clip wipe.
+
+## D-009 · Step 2 · `.pressable` owns the transition list
+**Decision:** Elements using `.pressable` must not also carry Tailwind
+`transition-*` utilities (utilities layer beats components layer and would
+drop the 160ms transform press feedback — caught during browser
+verification).
+**Why:** One class owns press feedback exactly per spec: `transform 160ms
+var(--ease-out), background-color/color/border-color 150ms ease-out`.
+
+## D-010 · Step 2 · Local SVG placeholders instead of remote stock photos
+**Decision:** Portfolio/seed images are deterministic, fabric-textured SVGs
+generated by `scripts/gen-portfolio-placeholders.ts` and served from
+`/public/img/portfolio`.
+**Why:** Works offline and on slow networks (Section 0), no remote fetches,
+tiny payload. `next/image` is used with reserved aspect ratios and `sizes`
+so swapping in real photography later is a data change, not a code change.
+
+## D-011 · Steps 1–3 · Homepage doubles as the layout shell + UI kit verification page
+**Decision:** Since this sandbox exposes only `/`, the homepage hosts the
+marketplace shell (header, footer, hero, categories, seeded tailors,
+how-it-works) plus a "UI kit" section exercising every Step-2 component —
+including the Section 8 hold-to-confirm pattern.
+**Why:** Step 2 requires verifying each component against the motion rules;
+this makes that verification visible and clickable. Nav links are anchors
+for now; real routes arrive with Steps 4–7.
+
+## D-012 · Step 3 · `aria-modal="true"` added explicitly to Dialog/Drawer content
+**Decision:** This Radix version sets `role="dialog"` + focus trap + ESC but
+does not emit `aria-modal`; the kit adds it.
+**Why:** Section 11 lists `aria-modal` explicitly for dialogs and drawers.
+
+## D-013 · Step 2 · All `transition: all` removed from the entire `src/`
+**Decision:** Beyond the kit, the untouched shadcn inventory files that
+shipped with `transition-all` (switch, navigation-menu, input-otp, progress,
+accordion, sidebar handle) were re-scoped to exact properties.
+**Why:** Section 16 acceptance says no `transition: all` in the codebase —
+even for components not yet imported.
+
+## D-014 · Step 4 · Phone OTP is the sign-in method; email/Google deferred
+**Decision:** NextAuth v4 Credentials provider with id `phone-otp`
+implements the spec's primary auth ("sign-up by phone OTP"). The OTP
+request endpoint is `/api/auth/otp/request` (zod-validated, origin-checked,
+rate-limited). Delivery goes through a `SmsProvider` interface: a
+`DevSmsProvider` (logs + returns the code for on-screen display, clearly
+marked) and a wired `TermiiSmsProvider` (needs `TERMII_API_KEY`).
+Email and Google providers from Section 1 are **not** configured yet —
+no keys exist in this environment; adding them later only touches the
+`providers` array in `src/lib/auth.ts`.
+**Why:** Market reality (Section 0: mobile-first, phone-first users);
+no credentials to configure external providers; provider pattern keeps
+the swap mechanical.
+**Review needed:** pick the SMS provider (Termii vs Twilio) before
+production and set `SMS_PROVIDER` + keys; decide whether email/Google
+sign-in is wanted at launch.
+
+## D-015 · Step 4 · `OtpCode` table added — additive engineering table
+**Decision:** New Prisma model `OtpCode` (phone, codeHash, expiresAt,
+consumedAt, attempts) stores hashed 6-digit codes; single active code per
+phone; max 5 verify attempts; atomic consumption.
+**Why:** Phone OTP requires server-side code storage; hashing + pepper +
+attempt caps are the baseline protections. This is an implementation
+table like `AuditLog` — it stores no product data and doesn't alter any
+spec model. Flagged here since it is technically a data-model addition:
+veto now if you want codes stored differently (e.g. Redis).
+
+## D-016 · Step 4 · JWT sessions carry identity only; DB is the role source of truth
+**Decision:** NextAuth JWT strategy (no adapter/session tables — smaller
+data-model footprint). The token stores `id`/`name`/`phone`; **roles are
+never read from the token**. `src/lib/rbac.ts` re-reads roles from the DB
+on every guarded render, so grants/revocations apply immediately and a
+stale token can't grant access.
+**Why:** Section 13 mandates server-side authorization on every
+route/action; DB-as-truth is the only way to keep that true with stateless
+sessions.
+
+## D-017 · Step 4 · Role switch = `active_role` cookie + server action + `/after-signin` bounce
+**Decision:** Spec 3.1's "role switch in the header" is implemented as an
+`active_role` httpOnly cookie set by `switchRoleAction` (validated against
+the user's DB roles — forged values no-op). The header shows the switcher
+when a user holds >1 role. `/after-signin` reads the cookie post-login and
+redirects to the matching area home (customer → `/account`, tailor →
+`/studio`, admin → `/admin`); an explicit `callbackUrl` always wins.
+Seeded demo: Ngozi is CUSTOMER + TAILOR with a DRAFT studio.
+**Why:** Routes are already role-partitioned; the switch is a *view*
+preference, not a security state — security lives in the layouts/DB.
+Also removed: the header's fake "3 unread messages" button (dead UI;
+messages arrive with Step 11).
+
+## D-018 · Step 4 · In-memory rate limiting
+**Decision:** Fixed-window limiter (Map) in `src/lib/rate-limit.ts`:
+OTP — 1/phone/60s, 5/phone/hour, 10/IP/hour; codes — 5 verify attempts.
+**Why:** Matches the single-instance self-hosted SQLite target (D-001).
+If the app is ever scaled horizontally, swap the Map for Redis — the call
+sites don't change.
+**Review needed:** none for launch; revisit if scaling.
+
+## D-019 · Step 4 · Next 16 `proxy.ts` does the coarse gate; layouts enforce roles
+**Decision:** Next 16 renamed `middleware.ts` → `proxy.ts`. Ours only
+checks token presence for `/account|/studio|/admin` and bounces to
+`/signin?callbackUrl=…`. Role enforcement happens in the area layouts
+via `guardRole`/`requireUser` (DB-backed), so proxy bypass or stale JWT
+claims can't expose anything.
+**Why:** Edge/proxy can't reach SQLite; coarse-at-edge + strict-at-render
+is the correct split for this stack.
+
+## D-020 · Step 4 fix · Proxy-aware origin trust (dev preview)
+**Context:** Users browse the dev deployment through the platform preview
+gateway (`preview-chat-<session>.space-z.ai`), which proxies to
+localhost:3000 and rewrites `host`/`x-forwarded-host` to its internal
+host. The browser's `Origin` (preview domain) then matched nothing → the
+OTP endpoint's CSRF check returned 403 "Bad origin"; Next's dev origin
+guard warned on `/_next/*`; Server Actions (role switcher) would abort
+with "Invalid Server Actions request"; sign-out redirected to the
+unreachable absolute `NEXTAUTH_URL` host.
+**Decision:**
+1. `next.config.ts`: `allowedDevOrigins: ["*.space-z.ai"]` (wildcard —
+   the preview subdomain changes per chat session) +
+   `experimental.serverActions.allowedOrigins: ["*.space-z.ai"]`.
+   Note: defining `allowedDevOrigins` switches Next's dev guard from
+   warn-mode to block-mode — localhost stays auto-allowed.
+2. OTP `sameOrigin` now trusts an origin matching: the direct `host`,
+   `x-forwarded-host` (Caddy/production), the `NEXTAUTH_URL` host, the
+   preview gateway's `abc` header (the exact public subdomain of THIS
+   session — a page hosted on a different preview subdomain cannot match
+   it), `preview-<x-session-id>`, or an optional `ALLOWED_ORIGIN_HOSTS`
+   env list (`*.suffix` wildcards supported).
+3. Sign-out uses `signOut({ redirect: false })` + client-side
+   `window.location.assign("/")` — stays on the current origin instead of
+   next-auth resolving the relative callbackUrl against the absolute
+   `NEXTAUTH_URL`.
+**Why:** Browsers cannot forge host/forwarded/`abc` headers cross-site
+(custom headers need a CORS preflight we never grant; form posts can't
+set them), so the CSRF guarantee holds. Verified: preview sign-in,
+role-switch action, and sign-out all work; `evil.example.com` and a
+foreign preview subdomain still get 403.
+**Production note:** behind Caddy the `x-forwarded-host` path covers the
+public domain — no env change needed. `NEXTAUTH_URL` must be set to the
+public origin at deploy time.
+
+---
+
+### Open questions for later steps
+- **Production SMS provider (Step 4 → launch):** Termii is wired behind
+  `SmsProvider` and dev-mode delivery is active. Before launch: create the
+  account, set `SMS_PROVIDER=termii` + `TERMII_API_KEY` (+ sender ID), and
+  decide if email/Google sign-in is wanted (providers array is the only
+  touch point). Bot protection beyond rate limiting (e.g. captcha on the
+  OTP request) is also open — Section 13 mentions it.
+- **Step 9 (payments):** where the platform-default commission lives
+  (`PlatformSetting` table vs env var vs config file), and Paystack test
+  keys. Escrow ledger + webhook idempotency design will be presented for
+  review before implementation, per your rule 3.
+- **Search step:** spec assumes Postgres full-text + trigram; on SQLite the
+  launch implementation is `LIKE`-based search (fine up to a few thousand
+  listings; Prisma does not expose SQLite FTS5 virtual tables). Revisit
+  when graduating to Postgres or if the catalogue outgrows it. No
+  Redis-dependent feature has been built so far; any later step that
+  assumes Redis gets revisited when it lands.

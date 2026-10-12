@@ -1,0 +1,94 @@
+import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
+import { cva, type VariantProps } from "class-variance-authority"
+
+import { cn } from "@/lib/utils"
+
+/**
+ * Button — Section 9 spec:
+ * - variants: primary / secondary / ghost / destructive
+ * - sizes sm/md/lg with ≥44px tap targets (md default)
+ * - press feedback `scale(0.97)` via `.pressable` (160ms ease-out)
+ * - hover states gated to hover-capable devices (`hoverfine:`)
+ * - loading swaps spinner with label via blur crossfade — width never jumps
+ */
+
+const buttonVariants = cva(
+  [
+    "pressable shrink-0 select-none",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md",
+    "text-small font-semibold outline-none",
+    "disabled:pointer-events-none disabled:opacity-50",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "[&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+  ].join(" "),
+  {
+    variants: {
+      variant: {
+        primary: "bg-primary text-primary-foreground shadow-sm hoverfine:bg-accent-strong",
+        secondary:
+          "border border-border bg-surface text-foreground shadow-sm hoverfine:border-accent/40 hoverfine:bg-surface-2",
+        ghost: "text-foreground hoverfine:bg-accent",
+        destructive:
+          "bg-destructive text-destructive-foreground shadow-sm hoverfine:brightness-110",
+      },
+      size: {
+        sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5",
+        md: "h-11 px-5 has-[>svg]:px-4",
+        lg: "h-12 px-6 text-base has-[>svg]:px-5",
+        icon: "size-11",
+      },
+    },
+    defaultVariants: {
+      variant: "primary",
+      size: "md",
+    },
+  },
+)
+
+function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  loading = false,
+  disabled,
+  children,
+  ...props
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+    /** Shows a spinner in place of the label (blur crossfade, no width jump). */
+    loading?: boolean
+  }) {
+  const Comp = asChild ? Slot : "button"
+
+  return (
+    <Comp
+      data-slot="button"
+      data-loading={loading ? "true" : undefined}
+      aria-busy={loading || undefined}
+      disabled={asChild ? undefined : disabled || loading}
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    >
+      {loading ? (
+        <>
+          <span className="btn-stack">
+            <span className="btn-label" aria-hidden="true">
+              {children}
+            </span>
+            <span className="btn-spinner" role="status" aria-label="Loading">
+              <span className="spinner" />
+            </span>
+          </span>
+          <span className="sr-only">{children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
+  )
+}
+
+export { Button, buttonVariants }

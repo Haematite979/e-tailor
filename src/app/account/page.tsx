@@ -1,0 +1,118 @@
+import type { Metadata } from "next"
+import { BadgeCheckIcon, CalendarIcon, MailIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { db } from "@/lib/db"
+import { requireUser } from "@/lib/rbac"
+import { formatPhoneForDisplay } from "@/lib/phone"
+
+export const metadata: Metadata = { title: "My account" }
+
+/**
+ * Account overview (Step 4 shell). Everything shown is real DB data; the
+ * orders / measurements / addresses sections get their own routes in
+ * Steps 8 and 10.
+ */
+export default async function AccountPage() {
+  const sessionUser = await requireUser("/account")
+
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: sessionUser.id },
+    select: {
+      name: true,
+      email: true,
+      phone: true,
+      roles: true,
+      createdAt: true,
+      _count: {
+        select: {
+          ordersAsCustomer: true,
+          measurements: true,
+          addresses: true,
+        },
+      },
+    },
+  })
+
+  const joined = new Intl.DateTimeFormat("en-NG", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(user.createdAt)
+
+  const stats = [
+    {
+      icon: ShoppingBagIcon,
+      label: "Orders placed",
+      value: String(user._count.ordersAsCustomer),
+    },
+    {
+      icon: RulerIcon,
+      label: "Measurement profiles",
+      value: String(user._count.measurements),
+    },
+    {
+      icon: CalendarIcon,
+      label: "Member since",
+      value: joined,
+    },
+  ]
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-10 sm:px-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-h2">
+          Hello{user.name ? `, ${user.name.split(" ")[0]}` : ""}
+        </h1>
+        <p className="text-body text-muted-foreground">
+          This is your customer home base. Orders and measurements land here as
+          the marketplace grows.
+        </p>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>How the platform sees you.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <p className="flex items-center gap-2 text-body">
+            <PhoneIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="tabular-nums">
+              {user.phone ? formatPhoneForDisplay(user.phone) : "No phone on file"}
+            </span>
+          </p>
+          <p className="flex items-center gap-2 text-body">
+            <MailIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {user.email ?? (
+              <span className="text-muted-foreground">
+                No email yet — you can add one in settings (coming with Step 8)
+              </span>
+            )}
+          </p>
+          <p className="flex items-center gap-2 text-body">
+            <BadgeCheckIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            Roles: {(user.roles as string[]).join(", ").toLowerCase()}
+          </p>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {stats.map((stat) => (
+          <Card key={stat.label}>
+            <CardContent className="flex flex-col gap-1 p-5">
+              <stat.icon className="size-4 text-muted-foreground" aria-hidden="true" />
+              <p className="text-h3 font-display tabular-nums">{stat.value}</p>
+              <p className="text-small text-muted-foreground">{stat.label}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <p className="text-small text-muted-foreground">
+        Order history, saved tailors, addresses and settings get their own
+        pages in the next build steps.
+      </p>
+    </div>
+  )
+}
