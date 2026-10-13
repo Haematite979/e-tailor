@@ -1,24 +1,24 @@
 "use client"
 
 /**
- * Order panel for the service page (Step 6, spec Sections 6/9/3.5).
+ * Order panel for the service page (Step 6 → reworked in Step 8).
  *
- * Real today: package + add-on selection with a live total computed in
- * integer kobo, and the mobile sticky bar ("From ₦X — Order now", spec
- * Section 6 layout rule). The "How ordering works" dialog carries the
- * escrow trust copy (Section 6: "Your money is held safely until you
- * approve"). Checkout itself (measurements, fulfilment, payment) is
- * Step 8 of the build order — until it lands, signed-in customers see
- * the dialog; anonymous ones are sent to sign-in first (spec 3.1:
- * browse now, account at checkout) and come straight back (D-030).
+ * Package + add-on selection with a live total in integer kobo, the
+ * fabric source (spec 3.2 "fabric supplied by customer vs by tailor")
+ * and an optional note. "Add to cart" writes the line through the cart
+ * action; "Order now" adds and jumps straight to that tailor's checkout
+ * (spec 6: sticky bottom bar primary action on mobile). Anonymous
+ * visitors can fill the cart — they're prompted to sign in at checkout
+ * (spec 3.1), replacing the D-030 interim dialog.
  *
- * The page stays static/ISR: the session is probed client-side from the
- * NextAuth endpoint instead of reading cookies server-side.
+ * The page stays static/ISR: no cookies or session are read here.
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { CheckIcon, InfoIcon, ShieldCheckIcon } from "lucide-react"
+import { toast } from "sonner"
 
+import { addToCartAction } from "@/app/actions/cart"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -28,13 +28,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
 import { formatMoney, formatTurnaround } from "@/lib/format"
+import { useCartCount } from "@/lib/cart-store"
+import type { FabricSource } from "@/lib/types"
 import type { ServiceAddon, ServicePackage } from "@/lib/listings"
 
 type Choice = { packageId: string | null; addonIds: string[] }
 
 export function OrderPanel({
+  listingId,
   slug,
+  tailorSlug,
+  tailorName,
   title,
   basePriceMinor,
   turnaroundDays,
@@ -42,7 +48,10 @@ export function OrderPanel({
   packages,
   addons,
 }: {
+  listingId: string
   slug: string
+  tailorSlug: string
+  tailorName: string
   title: string
   basePriceMinor: number
   turnaroundDays: number
@@ -51,23 +60,14 @@ export function OrderPanel({
   addons: ServiceAddon[]
 }) {
   const router = useRouter()
+  const setCartCount = useCartCount((s) => s.setCount)
+
   const [packageId, setPackageId] = React.useState<string | null>(packages[0]?.id ?? null)
   const [addonIds, setAddonIds] = React.useState<Set<string>>(new Set())
+  const [fabricSource, setFabricSource] = React.useState<FabricSource>("CUSTOMER")
+  const [notes, setNotes] = React.useState("")
+  const [adding, setAdding] = React.useState<"cart" | "now" | null>(null)
   const [dialogOpen, setDialogOpen] = React.useState(false)
-  const [signedIn, setSignedIn] = React.useState<boolean | null>(null)
-
-  React.useEffect(() => {
-    let alive = true
-    fetch("/api/auth/session")
-      .then((res) => res.json())
-      .then((session: { user?: unknown }) => {
-        if (alive) setSignedIn(Boolean(session?.user))
-      })
-      .catch(() => alive && setSignedIn(false))
-    return () => {
-      alive = false
-    }
-  }, [])
 
   const selectedPackage = packages.find((p) => p.id === packageId) ?? null
   const packagePrice = selectedPackage?.priceMinor ?? basePriceMinor
@@ -86,13 +86,40 @@ export function OrderPanel({
     })
   }
 
-  function continueOrder() {
-    if (signedIn === false) {
-      // Anonymous: sign in, then land right back here (spec 3.1).
-      router.push(`/signin?callbackUrl=${encodeURIComponent(`/services/${slug}`)}`)
-      return
+  async function add(goToCheckout: boolean): Promise<boolean> {
+    setAdding(goToCheckout ? "now" : "cart")
+    try {
+      const res = await addToCartAction({
+        listingId,
+        packageId,
+        addonIds: [...addonIds],
+        qty: 1,
+        fabricSource,
+        notes: notes.trim(),
+      })
+      if (!res.ok) {
+        toast.error(res.error)
+        return false
+      }
+      setCartCount(res.count)
+      if (goToCheckout) {
+        router.push(`/checkout?tailor=${encodeURIComponent(tailorSlug)}`)
+      } else {
+        toast.success(`Added to ${tailorName}'s cart`, {
+          description: title,
+          action: {
+            label: "View cart",
+            onClick: () => router.push("/cart"),
+          },
+        })
+      }
+      return true
+    } catch {
+      toast.error("Network error — try again.")
+      return false
+    } finally {
+      setAdding(null)
     }
-    setDialogOpen(true)
   }
 
   return (
@@ -191,6 +218,50 @@ export function OrderPanel({
           </fieldset>
         ) : null}
 
+        {/* Fabric source (spec 3.2) — informational; priced modifiers are add-ons */}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-small font-medium text-foreground">Who supplies the fabric?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { value: "CUSTOMER", label: "I'll bring it" },
+                { value: "TAILOR", label: `${tailorName} supplies it` },
+              ] as { value: FabricSource; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={fabricSource === opt.value}
+                onClick={() => setFabricSource(opt.value)}
+                className={`pressable min-h-11 rounded-md border px-3 text-small font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  fabricSource === opt.value
+                    ? "border-accent bg-accent/5 text-foreground ring-1 ring-accent/40"
+                    : "border-border bg-surface text-muted-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="order-notes" className="text-small font-medium text-foreground">
+            Note for the tailor <span className="text-muted-foreground">(optional)</span>
+          </label>
+          <Textarea
+            id="order-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value.slice(0, 300))}
+            rows={2}
+            placeholder="Deadline, style details, anything that helps…"
+            aria-describedby="order-notes-hint"
+          />
+          <p id="order-notes-hint" className="text-small text-muted-foreground">
+            {notes.length}/300
+          </p>
+        </div>
+
         <div className="flex flex-col gap-1 rounded-md border border-border bg-surface-2 p-4">
           <p className="flex items-baseline justify-between gap-3">
             <span className="text-small text-muted-foreground">Your selection</span>
@@ -203,10 +274,23 @@ export function OrderPanel({
           </p>
         </div>
 
-        <Button size="lg" className="hidden lg:flex" onClick={continueOrder}>
-          <ShieldCheckIcon className="size-4" aria-hidden="true" />
-          Order now — held in escrow
-        </Button>
+        <div className="hidden flex-col gap-2 lg:flex">
+          <Button size="lg" disabled={adding !== null} onClick={() => void add(true)}>
+            <ShieldCheckIcon className="size-4" aria-hidden="true" />
+            {adding === "now" ? "Adding…" : "Order now — held in escrow"}
+          </Button>
+          <Button variant="secondary" disabled={adding !== null} onClick={() => void add(false)}>
+            {adding === "cart" ? "Adding…" : "Add to cart"}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setDialogOpen(true)}
+            className="flex min-h-11 items-center gap-2 self-start text-small font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <InfoIcon className="size-4" aria-hidden="true" />
+            How ordering works
+          </button>
+        </div>
 
         <p className="hidden items-start gap-2 text-small text-muted-foreground lg:flex">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
@@ -223,9 +307,19 @@ export function OrderPanel({
               {formatMoney(total)} · {formatTurnaround(packageDays)}
             </span>
           </p>
-          <Button onClick={continueOrder} className="shrink-0">
-            Order now
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="secondary"
+              disabled={adding !== null}
+              onClick={() => void add(false)}
+              aria-label="Add to cart"
+            >
+              {adding === "cart" ? "…" : "+"}
+            </Button>
+            <Button disabled={adding !== null} onClick={() => void add(true)}>
+              {adding === "now" ? "Adding…" : "Order now"}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -240,9 +334,8 @@ export function OrderPanel({
           </DialogHeader>
           <ol className="flex flex-col gap-3 text-small text-foreground">
             {[
-              "Choose measurements — saved profiles make it a 30-second step, and they're frozen into the order so nothing changes silently.",
-              "Pick how the work gets done — drop-off, pick-up or delivery.",
-              `Pay ${formatMoney(total)} into escrow — the tailor only gets paid after you confirm the work is done.`,
+              `Send your request — pick a package, your measurements and how the work gets done. ${tailorName} reviews it and accepts.`,
+              `Pay into escrow once the request is accepted — your money is held by the platform, not the tailor.`,
               "Track progress — milestones and photos at every stage, with a chat for questions.",
               "Confirm delivery — your money is released to the tailor once you're happy.",
             ].map((step, i) => (
@@ -261,12 +354,6 @@ export function OrderPanel({
             <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
             Your money is held safely until you approve. If something goes
             wrong, a dispute freezes the funds while an admin reviews it.
-          </p>
-          <p className="flex items-start gap-2 text-small text-muted-foreground">
-            <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Online checkout (measurements, delivery, payment) is being
-            connected — for now, browse the tailor&apos;s other services or
-            save this page.
           </p>
         </DialogContent>
       </Dialog>

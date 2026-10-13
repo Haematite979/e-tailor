@@ -1,0 +1,345 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import {
+  ArrowLeftIcon,
+  BadgeCheckIcon,
+  MapPinIcon,
+  ShieldCheckIcon,
+} from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { db } from "@/lib/db"
+import { fulfilmentLabel, measurementInfo } from "@/lib/catalog"
+import { formatMoney } from "@/lib/format"
+import { ORDER_STATUS_STYLES, orderStatusBadge } from "@/lib/order-status"
+import { requireUser } from "@/lib/rbac"
+
+export const metadata: Metadata = { title: "Order" }
+
+/**
+ * Order detail / placement confirmation (Step 8). Ownership is
+ * structural: customerId in the WHERE clause — one customer can never
+ * read another's order (spec Section 13). The tailor-side workspace
+ * (quotes, milestones, chat, delivery) arrives with Step 10.
+ */
+export default async function OrderDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ placed?: string }>
+}) {
+  const { id } = await params
+  const sp = await searchParams
+  const user = await requireUser(`/account/orders/${id}`)
+  const justPlaced = sp.placed === "1"
+
+  const order = await db.order.findFirst({
+    where: { id, customerId: user.id },
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      subtotalMinor: true,
+      deliveryFeeMinor: true,
+      totalMinor: true,
+      currency: true,
+      fulfilment: true,
+      measurementSnapshot: true,
+      createdAt: true,
+      tailor: { select: { businessName: true, slug: true, address: true } },
+      deliveryAddress: { select: { line1: true, city: true, state: true } },
+      items: {
+        // OrderItem carries no timestamps (spec sketch) — insertion order
+        // via id keeps the review list stable.
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          quantity: true,
+          priceMinor: true,
+          notes: true,
+          fabricSource: true,
+          addonsSnapshot: true,
+          listing: { select: { title: true, slug: true } },
+          package: { select: { name: true } },
+        },
+      },
+      events: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, status: true, note: true, createdAt: true },
+      },
+    },
+  })
+  if (!order) notFound()
+
+  const snapshot = (order.measurementSnapshot ?? null) as {
+    label: string
+    unit: string
+    data: Record<string, number | string>
+  } | null
+
+  const placed = new Intl.DateTimeFormat("en-NG", {
+    dateStyle: "full",
+    timeStyle: "short",
+  }).format(order.createdAt)
+
+  return (
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-10 sm:px-6">
+      <p className="text-small text-muted-foreground">
+        <Link
+          href="/account/orders"
+          className="flex items-center gap-1.5 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <ArrowLeftIcon className="size-3.5" aria-hidden="true" /> All orders
+        </Link>
+      </p>
+
+      {justPlaced ? (
+        <div
+          role="status"
+          className="rise flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4"
+        >
+          <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+          <div className="flex flex-col gap-0.5">
+            <p className="font-medium text-foreground">
+              Order placed — sent to {order.tailor.businessName}.
+            </p>
+            <p className="text-small text-muted-foreground">
+              You'll pay into escrow once they accept. Nothing is charged now.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      <header className="flex flex-col gap-1">
+        <h1 className="tnum font-display text-h2">{order.number}</h1>
+        <p className="flex flex-wrap items-center gap-2 text-small text-muted-foreground">
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${ORDER_STATUS_STYLES[order.status] ?? ""}`}
+          >
+            {orderStatusBadge(order.status)}
+          </span>
+          <span>Placed {placed}</span>
+        </p>
+        <p className="text-body text-muted-foreground">
+          Tailor:{" "}
+          <Link
+            href={`/tailors/${order.tailor.slug}`}
+            className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {order.tailor.businessName}
+          </Link>
+        </p>
+      </header>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Items */}
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Services</h2>
+            <ul className="flex flex-col divide-y divide-border">
+              {order.items.map((item) => {
+                // Line total = unit (package/base + frozen add-ons) × qty.
+                const addons = Array.isArray(item.addonsSnapshot)
+                  ? (item.addonsSnapshot as { priceMinor: number }[])
+                  : []
+                const unitMinor = item.priceMinor + addons.reduce((s, a) => s + a.priceMinor, 0)
+                return (
+                <li key={item.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Link
+                      href={`/services/${item.listing.slug}`}
+                      className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {item.listing.title}
+                    </Link>
+                    <p className="tnum text-small font-semibold text-foreground">
+                      {formatMoney(unitMinor * item.quantity, order.currency)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="secondary">{item.package?.name ?? "Base service"}</Badge>
+                    <Badge variant="outline">× {item.quantity}</Badge>
+                    {item.fabricSource ? (
+                      <Badge variant="outline">
+                        {item.fabricSource === "CUSTOMER" ? "My fabric" : "Tailor's fabric"}
+                      </Badge>
+                    ) : null}
+                    {addons.map((a) => (
+                      <Badge key={a.id} variant="outline">
+                        {a.name}
+                      </Badge>
+                    ))}
+                  </div>
+                  {item.notes ? (
+                    <p className="text-small text-muted-foreground">“{item.notes}”</p>
+                  ) : null}
+                </li>
+                )
+              })}
+            </ul>
+            <div className="flex flex-col gap-1 border-t border-border pt-3">
+              <p className="flex items-baseline justify-between gap-3 text-small">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span className="tnum font-medium text-foreground">
+                  {formatMoney(order.subtotalMinor, order.currency)}
+                </span>
+              </p>
+              <p className="flex items-baseline justify-between gap-3 text-small">
+                <span className="text-muted-foreground">
+                  Delivery ({fulfilmentLabel(order.fulfilment)})
+                </span>
+                <span className="tnum font-medium text-foreground">
+                  {order.deliveryFeeMinor > 0
+                    ? formatMoney(order.deliveryFeeMinor, order.currency)
+                    : order.fulfilment === "TAILOR_DELIVERY"
+                      ? "Confirmed at acceptance"
+                      : "—"}
+                </span>
+              </p>
+              <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
+                <span className="font-medium text-foreground">Total due to escrow</span>
+                <span className="tnum font-display text-h3 font-semibold text-foreground">
+                  {formatMoney(order.totalMinor, order.currency)}
+                </span>
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-4">
+          {/* Measurements snapshot (frozen at checkout, spec 3.4) */}
+          {snapshot && Object.keys(snapshot.data).length > 0 ? (
+            <Card>
+              <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+                <h2 className="font-display text-h3">Measurements — {snapshot.label}</h2>
+                <p className="text-small text-muted-foreground">
+                  Frozen at checkout; later profile edits change nothing here.
+                </p>
+                <dl className="flex flex-col gap-1">
+                  {Object.entries(snapshot.data).map(([key, value]) => (
+                    <div key={key} className="flex items-baseline justify-between gap-3 border-b border-border/60 py-1">
+                      <dt className="text-small text-muted-foreground">
+                        {measurementInfo(key).label}
+                      </dt>
+                      <dd className="tnum text-small font-medium text-foreground">
+                        {typeof value === "number" && measurementInfo(key).kind === "length"
+                          ? `${value} cm`
+                          : String(value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {/* Fulfilment */}
+          <Card>
+            <CardContent className="flex flex-col gap-2 p-4 sm:p-6">
+              <h2 className="font-display text-h3">Delivery</h2>
+              <p className="text-small text-foreground">{fulfilmentLabel(order.fulfilment)}</p>
+              {order.fulfilment !== "TAILOR_DELIVERY" && order.tailor.address ? (
+                <p className="flex items-start gap-2 text-small text-muted-foreground">
+                  <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {order.tailor.address}
+                </p>
+              ) : null}
+              {order.deliveryAddress ? (
+                <p className="flex items-start gap-2 text-small text-muted-foreground">
+                  <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {order.deliveryAddress.line1}, {order.deliveryAddress.city},{" "}
+                  {order.deliveryAddress.state}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Timeline */}
+      <Card>
+        <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+          <h2 className="font-display text-h3">Timeline</h2>
+          <ol className="flex flex-col">
+            {order.events.map((event, i) => (
+              <li key={event.id} className="flex gap-3">
+                <div className="flex flex-col items-center">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1 size-3 shrink-0 rounded-full border-2 ${
+                      i === order.events.length - 1
+                        ? "border-accent bg-accent"
+                        : "border-border bg-surface"
+                    }`}
+                  />
+                  {i < order.events.length - 1 ? (
+                    <span aria-hidden="true" className="w-px flex-1 bg-border" />
+                  ) : null}
+                </div>
+                <div className="flex flex-col gap-0.5 pb-5">
+                  <p className="text-small font-medium text-foreground">
+                    {orderStatusBadge(event.status)}
+                  </p>
+                  {event.note ? (
+                    <p className="text-small text-muted-foreground">{event.note}</p>
+                  ) : null}
+                  <p className="tnum text-xs text-muted-foreground">
+                    {new Intl.DateTimeFormat("en-NG", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(event.createdAt)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+
+      {/* What happens next */}
+      <Card className="border-success/40">
+        <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+          <h2 className="flex items-center gap-2 font-display text-h3">
+            <BadgeCheckIcon className="size-5 text-success" aria-hidden="true" />
+            What happens next
+          </h2>
+          <ol className="flex flex-col gap-2 text-small text-foreground">
+            {[
+              `${order.tailor.businessName} reviews your request and accepts (usually within 24 hours).`,
+              "You pay the total into escrow — the platform holds the money, not the tailor.",
+              "The work happens: progress photos at every milestone, chat for questions.",
+              "You confirm delivery, and only then is the money released.",
+            ].map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent tnum"
+                >
+                  {i + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <p className="text-small text-muted-foreground">
+            Online escrow payment is connected in the payments build step —
+            nothing is charged today.
+          </p>
+        </CardContent>
+      </Card>
+
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="secondary">
+          <Link href="/search">Order something else</Link>
+        </Button>
+        <Button asChild variant="ghost">
+          <Link href="/account">Back to account</Link>
+        </Button>
+      </div>
+    </div>
+  )
+}

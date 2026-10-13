@@ -272,7 +272,10 @@ export default async function ServicePage({
               </p>
             </div>
             <OrderPanel
+              listingId={service.id}
               slug={service.slug}
+              tailorSlug={service.tailor.slug}
+              tailorName={service.tailor.businessName}
               title={service.title}
               basePriceMinor={service.basePriceMinor}
               turnaroundDays={service.turnaroundDays}

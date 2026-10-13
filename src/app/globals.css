@@ -343,6 +343,16 @@
     background: var(--background);
   }
 
+  /* Cart badge pulse (Section 9: "quick scale pulse (transition, not
+     keyframes)"). The data attribute is toggled by JS: transform
+     transitions up over 200ms ease-out, then back when it is removed. */
+  .cart-badge {
+    transition: transform 200ms var(--ease-out);
+  }
+  .cart-badge[data-bump] {
+    transform: scale(1.18);
+  }
+
   /* Skeleton — subtle shimmer, reduced-motion safe (Section 9) */
   .skeleton {
     position: relative;

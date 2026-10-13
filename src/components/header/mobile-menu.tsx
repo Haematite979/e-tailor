@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { CheckIcon, LogOutIcon, ScissorsIcon, ShieldIcon, UserIcon } from "lucide-react"
+import { CheckIcon, LogOutIcon, ScissorsIcon, ShieldIcon, ShoppingBagIcon, UserIcon } from "lucide-react"
 
 import { switchRoleAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
@@ -83,6 +83,14 @@ export function MobileMenu({
               {link.label}
             </Link>
           ))}
+
+          <Link
+            href="/cart"
+            onClick={close}
+            className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+          >
+            <ShoppingBagIcon className="size-4" aria-hidden="true" /> Cart
+          </Link>
 
           <div className="mt-3 flex flex-col gap-1 border-t border-border pt-4">
             {user ? (

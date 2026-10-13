@@ -351,6 +351,12 @@ model OrderItem {
   notes        String?
   fabricSource String? // CUSTOMER | TAILOR
   refImages    Json // string[]
+  // Add-ons selected at checkout, frozen as [{id, name, priceMinor}] so
+  // the tailor's order view stays honest even if the listing's add-ons
+  // are edited or deleted later. The Section 4 sketch has no order-side
+  // addon link — additive Json column per the D-021/D-031 precedent
+  // (D-038).
+  addonsSnapshot Json?
 
   order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   listing Listing         @relation(fields: [listingId], references: [id], onDelete: Restrict)

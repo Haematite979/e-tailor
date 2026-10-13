@@ -32,6 +32,9 @@ export const MEASUREMENT_FIELDS: Record<string, MeasurementFieldInfo> = {
   bodiceLength: { label: "Bodice length", hint: "Shoulder neck point to the natural waist.", kind: "length" },
   skirtLength: { label: "Skirt length", hint: "Natural waist down to the desired hem.", kind: "length" },
   height: { label: "Height", hint: "Standing straight, floor to crown.", kind: "length" },
+  // Kids category: age is order-scoped info, NOT a body length — text kind
+  // keeps it out of the 20–300 cm length validation and unit conversion.
+  age: { label: "Age", hint: "How old is the child, in years?", kind: "text" },
   garmentType: { label: "Garment type", hint: "What are we working on? e.g. trousers, agbada.", kind: "text" },
   currentFit: { label: "Current fit", hint: "How does it fit today? e.g. loose at the waist.", kind: "text" },
   desiredFit: { label: "Desired fit", hint: "How should it fit after the work?", kind: "text" },

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { BadgeCheckIcon, CalendarIcon, HeartIcon, MailIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
+import { BadgeCheckIcon, CalendarIcon, HeartIcon, MailIcon, MapPinIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
 import Link from "next/link"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -47,11 +47,13 @@ export default async function AccountPage() {
       icon: ShoppingBagIcon,
       label: "Orders placed",
       value: String(user._count.ordersAsCustomer),
+      href: "/account/orders",
     },
     {
       icon: RulerIcon,
       label: "Measurement profiles",
       value: String(user._count.measurements),
+      href: "/account/measurements",
     },
     {
       icon: HeartIcon,
@@ -60,9 +62,10 @@ export default async function AccountPage() {
       href: "/account/saved",
     },
     {
-      icon: CalendarIcon,
-      label: "Member since",
-      value: joined,
+      icon: MapPinIcon,
+      label: "Delivery addresses",
+      value: String(user._count.addresses),
+      href: "/account/addresses",
     },
   ]
 
@@ -124,9 +127,10 @@ export default async function AccountPage() {
         })}
       </div>
 
-      <p className="text-small text-muted-foreground">
-        Order history, saved tailors, addresses and settings get their own
-        pages in the next build steps.
+      <p className="flex items-center gap-2 text-small text-muted-foreground">
+        <CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
+        Member since {joined} · orders, measurements, addresses and saved
+        tailors each have their own page now.
       </p>
     </div>
   )

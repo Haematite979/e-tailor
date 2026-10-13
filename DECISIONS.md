@@ -459,9 +459,81 @@ hydration mismatch). Favourites are the cross-device shortlist (D-031).
 **Why:** a browsing convenience shouldn't cost DB writes, sessions on
 cached pages, or ISR invalidation.
 
+## D-036 · Step 8 · Cart is a cookie of references, grouped per tailor at read time
+**Decision:** the cart lives in an httpOnly cookie holding only item
+references (listing/package/add-on ids, qty, fabric source, notes —
+20 lines, qty ≤ 20). Prices, availability, fulfilment options and
+measurement requirements are recomputed from live rows on every
+`/cart`, `/checkout` and `placeOrderAction` pass
+(`src/lib/cart.ts#getCartView`). Per-tailor separation (spec Section 2)
+is a read-time grouping, not separate cookies.
+**Why:** a tampered cookie can at worst reference rows it can already
+see publicly — it can never invent a price or reach another user's
+data. A cookie (not a userId-keyed Cart table, which the Section 4
+sketch omits) also carries anonymous carts across sign-in, which is
+exactly the spec 3.1 flow. Client-safe constants live in
+`src/lib/cart-shared.ts` so browser bundles never pull `next/headers`.
+
+## D-037 · Step 8 · Measurements store canonical centimetres; `unit` is a display preference
+**Decision:** `MeasurementProfile.data` and the order's
+`measurementSnapshot` always store centimetres (≤ 1 decimal). The
+profile's `unit` records the preferred display unit; the cm/in toggle
+converts for display only (in = cm/2.54 at 2 decimals). Text-kind
+fields (garment type, damage details, age) are order-scoped answers,
+never profile fields — `age` is text-kind so a Kids order never hits
+the 20–300 cm length validation.
+**Why:** spec Section 9 demands "lossless conversion" — because the
+canonical cm value is never overwritten by a converted display value,
+repeated toggling cannot accumulate error (verified: 64 → 25.2 → 64).
+
+## D-038 · Step 8 · `OrderItem.addonsSnapshot` freezes selected add-ons
+**Decision:** additive Json column on OrderItem holding
+`[{id, name, priceMinor}]` at placement time. `priceMinor` stays the
+package/base price and add-ons ride separately, so line totals are
+`priceMinor + Σ addonsSnapshot × quantity`.
+**Why:** the Section 4 sketch has no order-side add-on link, but the
+tailor's order view must stay honest if the listing's add-ons are
+edited or deleted later. A frozen snapshot beats a join table here
+(same reasoning as the measurement snapshot; flagged per the D-021/
+D-031 additive precedent).
+
+## D-039 · Step 8 · Delivery fee is ₦0 at placement, confirmed by the tailor at acceptance
+**Decision:** `deliveryFeeMinor` starts at 0; the checkout says "fee
+confirmed by the tailor when accepting", and the order page repeats
+it. Total due to escrow = subtotal.
+**Why:** spec 3.10 says the fee is "set by tailor or computed from
+distance" — no fee source exists on Listing/TailorProfile in the
+sketch, and inventing one is a payments-scale decision. The acceptance
+flow (Step 10) is the natural place for the tailor to confirm it
+before the customer pays (Step 9).
+
+## D-040 · Step 8 · Checkout lands the order as REQUESTED; payment waits for acceptance
+**Decision:** placing an order creates Order (status REQUESTED) +
+items + first OrderEvent + audit row and shows the confirmation page
+with the escrow timeline ("pay once the tailor accepts"). No payment
+rows or ledger entries are created. Checkout progress persists in
+sessionStorage per tailor; the server re-validates everything at
+placement regardless.
+**Why:** spec 3.5/3.6 put payment at acceptance, after the tailor
+confirms — and payments are build-order Step 9. This keeps Step 8
+shippable end to end without stub payment UI that lies.
+
 ---
 
 ### Open questions for later steps
+- **Order-reference images (Step 10/11):** `OrderItem.refImages` ships
+  as `[]` — the direct-purchase checkout collects notes + fabric
+  source, but photo upload waits for the order workspace/chat where
+  the photos actually get viewed (custom-request flow, spec 3.5).
+  Needs an upload kind + viewer before it's useful.
+- **Order-placement rate limiting (launch hardening):** `placeOrder`
+  is session-gated and re-validates everything, but has no per-user
+  rate limit — spec 13 doesn't list it. Revisit with the fraud-signal
+  pass.
+- **Default address after deletion:** deleting the default address
+  leaves the book without one (no auto-reassign) — the UI offers
+  "Make default" on the remaining cards. Fine at demo scale; revisit
+  if it confuses users.
 - **Orphaned upload cleanup (launch hardening):** files uploaded but never
   submitted (abandoned wizard sessions) accumulate in `uploads/`
   (portfolio, listing, kyc). Queue a sweeper that deletes files older

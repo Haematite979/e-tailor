@@ -64,9 +64,15 @@ src/
       listings/           # service manager + new/[id]/edit wizard
     tailors/[slug]/       # public storefront (ISR, JSON-LD, tabs)
     services/[slug]/      # public service page (ISR, JSON-LD, order panel)
+    cart/                 # per-tailor cart groups (cookie-backed, D-036)
+    checkout/             # measurements → delivery → review wizard
     signin/               # 2-step phone-OTP form
     after-signin/         # role-aware post-login bounce
-    actions/              # server actions: auth, onboarding, admin-kyc, listings
+    account/orders/       # order list + placement confirmation
+    account/measurements/ # measurement profile manager
+    account/addresses/    # address book (map pin)
+    actions/              # server actions: auth, onboarding, admin-kyc,
+                          # listings, cart, measurements, addresses, orders
     api/auth/             # NextAuth handler + OTP request endpoint
     api/uploads/          # multipart upload (portfolio | listing | kyc)
     api/files/            # public assets + signed private KYC reads
@@ -74,8 +80,12 @@ src/
   components/
     auth/signin-form.tsx  # phone → code steps, dev-code display
     header/               # account menu (role switcher) + mobile drawer
+                          # + cart badge (transform-transition pulse)
     onboarding/           # wizard, map picker, upload slots
     listings/             # manager, listing wizard, public card, order panel
+    cart/                 # qty stepper + remove controls
+    checkout/             # 3-step checkout wizard
+    account/              # measurement profiles, address book, address form
     storefront/           # gallery, lightbox (FLIP), before/after slider
     admin/                # KYC review panel
     demo/                 # UI kit verification playground (Step 2)
@@ -95,6 +105,9 @@ src/
     rate-limit.ts         # in-memory fixed-window limiter
     db.ts                 # Prisma client singleton
     format.ts             # money (integer minor units → display), ratings
+    cart.ts / cart-shared.ts  # cookie cart domain (server) + client-safe consts
+    measurements.ts       # canonical-cm unit conversion (D-037)
+    order-status.ts       # status labels + badge tones
     listings.ts           # public storefront/service queries (cacheable)
     catalog.ts            # measurement-field labels, fulfilment options
     slug.ts               # slugify + unique-suffix helpers
@@ -242,6 +255,59 @@ scripts/
   (`08012345678`) → save a tailor + a service → `/account/saved` →
   remove them → home shows "Recently viewed".
 
+## Measurements, cart & checkout (Step 8)
+
+- **Cart** (D-036): cookie-backed, per-tailor by grouping at read time.
+  The cookie stores references only (listing/package/add-on ids, qty,
+  fabric source, notes) — every render of `/cart`, `/checkout` and
+  `placeOrderAction` re-prices from live rows, so a tampered cookie can
+  never invent a price. Anonymous carts survive sign-in (spec 3.1);
+  the header badge counts cookie items and pulses via a transform
+  transition (no keyframes, spec 9). `src/lib/cart-shared.ts` holds the
+  client-safe constants so browser bundles never pull `next/headers`.
+- **`/cart`**: tailor-grouped cards with rating/verified badges, qty
+  steppers (44px, tabular numerals — numbers never animate), removable
+  notes/fabric/add-on chips, per-group subtotal and checkout CTA.
+  Paused or deleted services grey out with a reason and drop out of
+  the totals; their group's checkout hides until cleared.
+- **Measurement profiles** (`/account/measurements`, D-037): canonical
+  cm storage with a display-only cm/in toggle (round-trips are
+  lossless because the canonical value is never overwritten by a
+  converted display value), per-field steppers + hints, versioned
+  edits, hold-to-confirm delete, and an illustrated how-to-measure
+  guide. `age` is a text-kind field so Kids orders never hit the
+  20–300 cm length validation.
+- **Address book** (`/account/addresses`): CRUD with the keyless map
+  picker (D-024), exclusive default (transactional), hold-to-confirm
+  delete; orders keep working after deletion (FK is SetNull).
+- **`/checkout?tailor=`** (session-gated, anonymous → sign-in bounce
+  with callback URL): three steps sliding 200ms ease-out in the
+  direction of travel — measurements (profile prefill or fresh, save-as
+  -profile option, unit toggle), fulfilment (methods offered by EVERY
+  item in the cart — DROPOFF/PICKUP show the workshop, TAILOR_DELIVERY
+  picks from the address book or adds one inline), review + place.
+  Progress persists in sessionStorage; the server re-validates
+  everything at placement.
+- **Order placement** (`placeOrderAction`): re-prices the cart inside
+  the action, validates the measurement union (length 20–300 cm, text
+  ≤ 200 chars), freezes `measurementSnapshot` + `addonsSnapshot`
+  (D-038) into the rows, creates the Order (REQUESTED) + items + first
+  OrderEvent + audit entry in one transaction, then removes that
+  tailor's lines from the cart cookie. Order numbers: `ET-` + base36
+  timestamp with collision retry. Delivery fee is ₦0 with the tailor
+  confirming at acceptance (D-039); payment itself is Step 9 (spec
+  3.6: pay at acceptance).
+- **`/account/orders`** (+ `[id]`): customer order list and the
+  placement confirmation — status badge, frozen measurements,
+  fulfilment + address, totals, event timeline, and the escrow
+  "what happens next" explainer.
+- **Demo flow**: open a service → pick Premium + Rush fee → "Add to
+  cart" → badge pulses → `/cart` → add another tailor's service (two
+  groups) → "Checkout with …" → sign in as Ngozi (`08012345678`) →
+  measurements prefilled from "Me" → toggle cm/in (lossless) →
+  Tailor delivers → pick address → review → Place order → confirmation
+  with the order number and timeline.
+
 ## Motion & accessibility rules (enforced)
 
 - No `transition: all` anywhere in `src/` — exact properties only.
@@ -267,4 +333,6 @@ scripts/
 4. ✅ Auth, roles, role switching, RBAC helpers (phone OTP, dev delivery)
 5. ✅ Tailor onboarding + KYC + admin verification queue
 6. ✅ Listings CRUD + public storefront + listing pages
+7. ✅ Search, filters, categories, nearby sorting, favourites
+8. ✅ Measurements profiles + cart per tailor + fulfilment + addresses + checkout
 …(see the spec for the full ladder; each step lands with its own review)
