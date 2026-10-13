@@ -195,3 +195,23 @@ Stage Summary:
 - Key decisions: D-031 Favorite model, D-032 two-regime JS scoring on SQLite, D-033 save-state hydration on ISR pages, D-034 load-more via ?show=, D-035 localStorage recently-viewed.
 - Verification artifacts: scripts/verify-19…30 screenshots; curl matrix (routes/404s/429s/precision queries); keyboard walkthrough; motion audit clean (no transition-all / scale(0) / ease-in; keyboard actions instant); tsc fully green including the pre-existing stock-component errors fixed; eslint src/ exit 0.
 - Next: Step 8 (measurements profiles and checkout — cart per tailor, fulfilment, address) pending user "continue"; before Step 9, the payments questions from the open-questions list go to the user per rule 3.
+---
+Task ID: 10
+Agent: Super Z (main agent)
+Task: Push the Step 7 commit (a89f600) to the private GitHub repo using the user's re-supplied PAT (session-restart credential loss, recurring); verify and close out.
+
+Work Log:
+- Received PAT in chat (plaintext); used only as an ephemeral credential (one-time Basic-auth extraheader, never written to .git/config or any file) — consistent with the Task 8 pattern.
+- Pushed c0d58d6..a89f600 main -> main in the prior session (confirmed by reflog: "a89f600 refs/remotes/origin/main@{0}: update by push" — remote-tracking refs only advance on a remote-confirmed push).
+- Session ran out of context mid-task; this continuation session re-verified everything without needing the token:
+  - Local HEAD = origin/main = a89f600 (Step 7 fully pushed); working tree clean, nothing uncommitted.
+  - Anonymous git ls-remote refused (auth required) → repo Haematite979/e-tailor is still PRIVATE.
+  - Security sweep: no .env / *.db / credential / .pem files tracked; no ghp_ / github_pat_ token patterns anywhere in the full commit history (git grep across rev-list).
+  - No stored credentials on disk (no ~/.git-credentials, no credential helper in git config, no gh CLI config).
+- Appended this entry and committed it locally (push of this docs commit pending the next PAT supply).
+
+Stage Summary:
+- GitHub private repo now holds all work through Step 7 (adb5bc8 → 1f00b65 → c0d58d6 → a89f600: Steps 1-4, 5, 6, 7).
+- No secrets in files or history; token used ephemerally only, never persisted.
+- User advised (again) to rotate the PAT — it has been pasted in plaintext in chat across multiple sessions.
+- Next: Step 8 (measurements profiles and checkout) pending user "continue".
