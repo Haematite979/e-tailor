@@ -88,6 +88,7 @@ model User {
   notifications   Notification[]
   disputesOpened  Dispute[]             @relation("DisputeOpeners")
   auditLogs       AuditLog[]
+  favorites       Favorite[]
 }
 
 model TailorProfile {
@@ -124,6 +125,7 @@ model TailorProfile {
   orders    Order[]         @relation("TailorOrders")
   payouts   Payout[]
   conversations Conversation[] @relation("TailorConversations")
+  favoritedBy Favorite[]
 
   @@index([status, ratingAvg])
 }
@@ -195,6 +197,7 @@ model Listing {
   addons    ListingAddon[]
   orderItems OrderItem[]
   conversations Conversation[]
+  favoritedBy Favorite[]
 
   @@index([categoryId, active])
   @@index([tailorId, active])
@@ -270,6 +273,27 @@ model Address {
   orders  Order[]
 
   @@index([userId])
+}
+
+// Saved tailors / services (spec 3.3 "Save/favorite tailors and listings"
+// and Section 2 /account/saved). One row per user per target, enforced by
+// unique constraints — the toggle action upserts/deletes on these keys
+// (D-031; the Section 4 sketch omitted the model, so this is an additive
+// spec-mandated table, flagged per rule 3).
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  tailorId  String?
+  listingId String?
+  createdAt DateTime @default(now())
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tailor  TailorProfile? @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+  listing Listing?      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tailorId])
+  @@unique([userId, listingId])
+  @@index([userId, createdAt])
 }
 
 // ---------------------------------------------------------------------------

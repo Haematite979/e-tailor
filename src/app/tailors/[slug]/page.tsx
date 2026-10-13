@@ -10,6 +10,8 @@ import {
 } from "lucide-react"
 
 import { ListingCard } from "@/components/listings/listing-card"
+import { RecordView } from "@/components/recently-viewed"
+import { SaveButton } from "@/components/save-button"
 import { PortfolioGrid } from "@/components/storefront/portfolio-grid"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -76,6 +78,14 @@ export default async function StorefrontPage({
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+      <RecordView
+        entry={{
+          kind: "tailor",
+          slug: store.slug,
+          title: store.businessName,
+          image: store.portfolio[0]?.image ?? "/img/portfolio/ankara-dress.svg",
+        }}
+      />
       <script
         type="application/ld+json"
         // Static, server-generated structured data (spec 3.3).
@@ -132,6 +142,9 @@ export default async function StorefrontPage({
                 {store.serviceRadiusKm ? ` · serves ${store.serviceRadiusKm}km around` : ""}
               </p>
             ) : null}
+          </div>
+          <div className="ml-auto">
+            <SaveButton kind="tailor" id={store.id} autoHydrate />
           </div>
         </div>
 

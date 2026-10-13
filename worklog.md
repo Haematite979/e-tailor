@@ -153,3 +153,45 @@ Stage Summary:
 - Key decisions: D-026 Listing.slug (additive, flagged), D-027 listing upload kind, D-028 active-flag draft lifecycle, D-029 category constraint + category-driven measurements, D-030 interim order CTA (Step 8 replaces it).
 - Verification artifacts: scripts/verify-11…18 screenshots; curl matrix (200/404s); DB audit-trail inspection; tsc clean for Step 6 code; eslint src/ exit 0; motion audit clean (no transition-all/scale(0)/ease-in outside the homepage's documentation copy).
 - Next: Step 7 (search, filters, categories, nearby sorting, favorites) pending user "continue".
+---
+Task ID: 8
+Agent: Super Z (main agent)
+Task: Push pending Step 6 commit to the GitHub repo (user re-supplied PAT after session restart lost the credential).
+
+Work Log:
+- Validated PAT (account Haematite979, repo e-tailor private, HTTP 200).
+- Found local repo 3 commits ahead of nothing (no remote configured — lost at session restart); remote HEAD was 1f00b65 (Step 5 already pushed last session).
+- Working-tree noise: 63 files showed modified, all spurious 644->755 mode flips — resolved via core.fileMode=false, no commit needed.
+- Security sweep before push: no .env / *.db tracked (ls-files clean); token string absent from all history commits (git grep across rev-list clean).
+- Pushed via one-time Basic-auth extraheader (computed inline, never written to .git/config or files): 1f00b65..c0d58d6 main -> main.
+- Verified: remote HEAD c0d58d6, repo private, git config contains no token.
+- Advised user (again) to rotate the PAT — it has been pasted in chat plaintext twice.
+
+Stage Summary:
+- GitHub repo now holds all work through Step 6 (Steps 1-4 + 5 + 6 commits).
+- No secrets in history; token used only as an ephemeral credential.
+- Next: Step 7 (search, filters, categories, nearby sorting, favorites) pending build.
+---
+Task ID: 9
+Agent: Super Z (main agent)
+Task: Step 7 of the build spec — search, filters, categories, nearby sorting, favorites — followed by the Section 15 self-review. (Also pushed the pending Step 6 commit to GitHub this session, see Task 8.)
+
+Work Log:
+- Re-read spec (Sections 1/2/3.1/3.3/5/10/11/13/14/15); scoped Step 7 from the build order.
+- Environment incident (recurrence of the known class): db/custom.db on disk had silently reverted to the pre-Step-6 schema (Listing.slug missing). Recovered the established way: prisma db push --force-reset + reseed (dev-only, seed recreates everything).
+- Schema (D-031): Favorite model (userId + tailorId/listingId, unique per user per target, cascades) — spec-mandated sketch gap, additive, flagged per rule 3 precedent (D-021/D-026).
+- Engine (D-032, src/lib/search.ts): ACTIVE tailors + live listings fetched in one query, scored in JS. Haversine distance; trust badges (VERIFIED/TOP_RATED/FAST_RESPONDER/NEW, spec 3.1); filters (category/price/rating/distance/turnaround/verified/availability); sorts (relevance blend per spec 5, rating, price, nearest, fastest); suggest() for autosuggest. URL codec in src/lib/search-params.ts (one source of truth for /search + preview-count + filter panel).
+- APIs: GET /api/search/suggest (30/min/IP), GET /api/search/preview-count (drawer's live "Show N results"), GET /api/favorites (save-state hydration for ISR pages). Favorites server action: session + public-visibility checks (ACTIVE tailor / active listing), revalidatePath /account/saved.
+- UI: SearchBar (combobox pattern, debounced autosuggest, arrow keys instant, Enter on active row, outside-pointer close, 150ms ease-out dropdown via .animate-suggest, no auto-open on hydrated initialQ); FilterForm shared by desktop sticky sidebar (instant apply, debounced 250ms) and mobile Vaul drawer (staged + live count + sticky Show-N action); SearchControls owns startTransition navigation so previous results dim to 50% instead of flashing (spec 11); sort Select; LoadMore grows ?show= (D-034); TailorCard extended (distance, badges, matched-service chips, wired SaveButton); removable active-filter chips in toolbar.
+- Pages: /search (URL-driven, batched server-side favorites for visible cards), /categories/[slug] (ISR 300, generateStaticParams, breadcrumbs, "What we'll measure" from platform category schema, 404 on unknown), /account/saved (tailors + services sections, wired removal, empty state), account overview Saved stat card, home (real hero search, category chips → /categories/*, RecentlyViewedStrip, Browse-all → /search), storefront + service pages (SaveButton with autoHydrate + RecordView).
+- SaveButton rewired to the database: optimistic flip + pulse kept, server action confirms or reverts, UNAUTHENTICATED → toast + /signin?callbackUrl=…; demo mode preserved for the UI-kit showcase.
+- Seed: staggered tailor createdAt (Eze 2024 / Amaka 2025 / FB Bridal 2026-09) so the New badge has one live example; reseeded.
+- Bugs found & fixed during verification: (1) suggest "ankra" (typo) returned nothing — trigram Jaccard dilutes across long multi-word titles; fixed with word-level fuzzyScore; (2) "ank" then matched the word "and" (0.33) returning every tailor — fixed with a two-regime fuzzyScore (≤4 chars substring = documented LIKE baseline; ≥5 chars trigram ≥ 0.28); (3) "wedding" matched Eze & Sons via weighted threshold leak (raw 0.125 × name-weight 3 = 0.375 ≥ 0.28) — split textScores into {raw, weighted}: raw gates the match, weights only rank; (4) autosuggest dropdown auto-opened on /search arrival from the hydrated initialQ — interacted-ref guard; (5) variant="outline" doesn't exist in our Button kit — "secondary"; (6) pre-existing tsc errors in untouched stock ui components (alert-dialog/carousel/pagination referencing shadcn's outline/default variants) — aligned to the custom Button API for a fully green tsc; (7) agent-browser coordinate clicks missed the area-result button inside the sticky scrollable sidebar — app verified correct via programmatic click (test tooling quirk, documented).
+- Browser-verified E2E: hero autosuggest "ank" → arrow keys → Enter lands on /search?q=ank with Amaka only (typo "ankra" also finds her); filters via sidebar chips (URL updates, removable chips, Clear all); rating 4.5+; area search "Yaba" via Nominatim proxy → ≤5 km keeps only Eze (~1 km), nearest sort from Yaba orders Eze → FB Bridal (Ikeja) → Amaka (Lekki) geographically; anonymous save → toast + /signin?callbackUrl=%2Fsearch%3Fq%3Dankara; signed in as Ngozi via dev OTP → save tailor + save service (ISR autoHydrate) → /account/saved shows both → removal → empty state; recently viewed strip on home after visiting storefront + service; mobile 390 px: no horizontal scroll, Vaul drawer with staged "Show 1 result" live count, apply → ?cat=bridal; keyboard-only: Tab walk reaches skip link → nav → search → chips in logical order, Enter on Uniforms chip applies filter (aria-pressed=true), arrow+Enter in autosuggest navigates to the service; empty state renders for no-match queries and 0-listing categories; suggest rate limit 429s at the 30th request/min; dark mode search screenshot clean; zero console errors, zero page errors after fixes.
+- Docs: DECISIONS.md D-031…D-035 + open questions updated (search question resolved, category JSON-LD noted for the Step 16 SEO pass); README Step 7 section; screenshots scripts/verify-19…30; reseeded to demo state.
+
+Stage Summary:
+- Deliverables: typo-tolerant search with URL-driven filters and five sorts, autosuggest with instant keyboard navigation, category browse pages, geolocation + area-picker nearby filtering with haversine distance, database-backed favourites with optimistic hearts and a saved page, recently-viewed strip, trust badges on cards.
+- Key decisions: D-031 Favorite model, D-032 two-regime JS scoring on SQLite, D-033 save-state hydration on ISR pages, D-034 load-more via ?show=, D-035 localStorage recently-viewed.
+- Verification artifacts: scripts/verify-19…30 screenshots; curl matrix (routes/404s/429s/precision queries); keyboard walkthrough; motion audit clean (no transition-all / scale(0) / ease-in; keyboard actions instant); tsc fully green including the pre-existing stock-component errors fixed; eslint src/ exit 0.
+- Next: Step 8 (measurements profiles and checkout — cart per tailor, fulfilment, address) pending user "continue"; before Step 9, the payments questions from the open-questions list go to the user per rule 3.

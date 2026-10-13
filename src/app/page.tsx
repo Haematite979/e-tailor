@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import Link from "next/link"
 import {
   BadgeCheckIcon,
   ClockIcon,
@@ -6,7 +7,8 @@ import {
 } from "lucide-react"
 
 import { UiKitDemo } from "@/components/demo/ui-kit-demo"
-import { HeroSearch } from "@/components/hero-search"
+import { SearchBar } from "@/components/search/search-bar"
+import { RecentlyViewedStrip } from "@/components/recently-viewed"
 import { TailorCard } from "@/components/tailor-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getCategoriesWithCounts, getTopTailors } from "@/lib/queries"
@@ -16,6 +18,7 @@ export default function Home() {
     <>
       <Hero />
       <CategoriesStrip />
+      <RecentlyViewedStrip />
       <TopTailors />
       <HowItWorks />
       <UiKitSection />
@@ -41,7 +44,7 @@ function Hero() {
           Browse verified tailors near you, pay safely into escrow, and track
           your order all the way to delivery.
         </p>
-        <HeroSearch />
+        <SearchBar />
         <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-small text-muted-foreground">
           <li className="flex items-center gap-1.5">
             <BadgeCheckIcon className="size-4 text-info" aria-hidden="true" />
@@ -82,15 +85,15 @@ async function CategoryChips() {
     <ul className="flex snap-x gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
       {categories.map((c) => (
         <li key={c.id} className="snap-start">
-          <a
-            href="#categories"
+          <Link
+            href={`/categories/${c.slug}`}
             className="pressable inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface px-4 text-small font-medium text-foreground shadow-sm hoverfine:border-accent/40 hoverfine:bg-surface-2"
           >
             {c.name}
             <span className="tnum rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted-foreground">
               {c.listingCount}
             </span>
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -125,12 +128,12 @@ function TopTailors() {
               Verified, active, and rated by customers with completed orders.
             </p>
           </div>
-          <a
-            href="#tailors"
-            className="min-h-11 rounded-full px-4 text-small font-semibold text-accent transition-colors duration-150 ease-out hoverfine:bg-surface-2"
+          <Link
+            href="/search"
+            className="inline-flex min-h-11 items-center rounded-full px-4 text-small font-semibold text-accent transition-colors duration-150 ease-out hoverfine:bg-surface-2"
           >
             Browse all tailors →
-          </a>
+          </Link>
         </div>
         <div className="mt-8">
           <Suspense fallback={<TailorsGridSkeleton />}>

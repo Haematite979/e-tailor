@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { BadgeCheckIcon, CalendarIcon, MailIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
+import { BadgeCheckIcon, CalendarIcon, HeartIcon, MailIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
+import Link from "next/link"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
@@ -29,6 +30,7 @@ export default async function AccountPage() {
           ordersAsCustomer: true,
           measurements: true,
           addresses: true,
+          favorites: true,
         },
       },
     },
@@ -50,6 +52,12 @@ export default async function AccountPage() {
       icon: RulerIcon,
       label: "Measurement profiles",
       value: String(user._count.measurements),
+    },
+    {
+      icon: HeartIcon,
+      label: "Saved tailors & services",
+      value: String(user._count.favorites),
+      href: "/account/saved",
     },
     {
       icon: CalendarIcon,
@@ -97,16 +105,23 @@ export default async function AccountPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {stats.map((stat) => (
-          <Card key={stat.label}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => {
+          const body = (
             <CardContent className="flex flex-col gap-1 p-5">
               <stat.icon className="size-4 text-muted-foreground" aria-hidden="true" />
               <p className="text-h3 font-display tabular-nums">{stat.value}</p>
               <p className="text-small text-muted-foreground">{stat.label}</p>
             </CardContent>
-          </Card>
-        ))}
+          )
+          return stat.href ? (
+            <Link key={stat.label} href={stat.href} className="rounded-xl transition-colors duration-150 ease-out hoverfine:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <Card className="h-full">{body}</Card>
+            </Link>
+          ) : (
+            <Card key={stat.label}>{body}</Card>
+          )
+        })}
       </div>
 
       <p className="text-small text-muted-foreground">

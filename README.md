@@ -199,6 +199,49 @@ scripts/
   `/studio/listings` → create/pause/delete a service and watch the
   public pages update.
 
+## Discovery: search, filters, categories, nearby, favourites (Step 7)
+
+- **Search engine** (`src/lib/search.ts`): ACTIVE tailors + live listings
+  in one query, scored in JS on the SQLite target (D-032). Queries of
+  ≤ 4 characters match by substring (the documented LIKE baseline);
+  ≥ 5 characters get trigram typo tolerance ("ankra" → ankara results).
+  Field weights rank name > service > category > bio but never push a
+  weak match over the threshold; the relevance sort blends text, rating,
+  on-time rate, response time, recency and distance (spec 5). Filters:
+  category, price range, rating, distance, turnaround, verified,
+  availability. Sorts: relevance / rating / price / nearest / fastest
+  (haversine distance from a "near" point).
+- **`/search`**: fully URL-driven (shareable), sticky filter sidebar on
+  desktop and a Vaul bottom drawer on mobile whose sticky action shows a
+  live count ("Show 1 result") from `/api/search/preview-count`. Results
+  update through `startTransition` — the previous grid dims to 50%
+  instead of flashing (spec 11). Result cards show distance, trust badges
+  (Verified / Top rated / Fast responder / New) and the matched services
+  that survived the filters; "Show more" grows `?show=` (D-034).
+- **Autosuggest**: `/api/search/suggest` (rate-limited 30/min/IP) feeds
+  the hero and search bars — tailors, services and categories with
+  instant arrow-key navigation (dropdown fades in 150ms ease-out; the
+  active row is an instant background swap, never animated).
+- **Nearby**: "Use my location" (browser geolocation) or a manual area
+  picker backed by the Nominatim proxy, then ≤ 5/10/25/50 km chips and
+  nearest-first sorting.
+- **`/categories/[slug]`**: ISR browse pages with breadcrumbs, the
+  platform's measurement-field list for the category ("What we'll
+  measure") and the same cards; unknown slugs 404.
+- **Favourites** (D-031/D-033): `Favorite` rows toggled by a server
+  action (session + public-visibility checked); `SaveButton` gives the
+  optimistic scale-pulse + fill, anonymous visitors get the sign-in
+  bounce with a callback URL, cached pages self-hydrate from
+  `/api/favorites`. `/account/saved` lists both tailors and services
+  with removal wired.
+- **Recently viewed** (D-035): localStorage-only (max 8), recorded on
+  storefront/service pages, rendered as a homepage strip after mount.
+- **Demo flow**: `/` → type "ank" (suggestions) → Enter → Amaka only;
+  typo "ankra" still finds her → area-search "Yaba" → ≤ 5 km keeps Eze
+  → heart a card anonymously → sign-in bounce → sign in as Ngozi
+  (`08012345678`) → save a tailor + a service → `/account/saved` →
+  remove them → home shows "Recently viewed".
+
 ## Motion & accessibility rules (enforced)
 
 - No `transition: all` anywhere in `src/` — exact properties only.

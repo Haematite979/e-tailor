@@ -401,6 +401,64 @@ connected. Step 8 replaces the dialog with the real flow.
 spec-mandated anyway (Section 6), and the session probe is client-side so
 the page stays ISR-cacheable.
 
+## D-031 · Step 7 · `Favorite` model (additive; flagged per rule 3)
+**Decision:** spec 3.3 mandates "Save/favorite tailors and listings" and
+Section 2 routes `/account/saved`, but the Section 4 sketch has no
+favourite table. Added `Favorite` (userId + tailorId/listingId, unique
+per user per target, cascading deletes) following the D-021/D-026
+precedent for spec-mandated sketch gaps. Toggle is a server action with
+session + public-visibility checks (ACTIVE tailor, active listing) so
+favourites can't probe hidden rows; `revalidatePath("/account/saved")`
+keeps the list fresh.
+**Why:** the feature needs persistence across devices (the heart on a
+card is cross-device by nature), unlike recently-viewed (D-035).
+
+## D-032 · Step 7 · Search engine: JS scoring on the SQLite target
+**Decision:** the spec assumes Postgres FTS + trigram; on SQLite
+(D-001) the engine fetches the ACTIVE catalogue in one query and scores
+in JS. Keyword matching has two regimes by query length: ≤ 4 chars uses
+substring containment (exactly the documented LIKE baseline; trigram
+Jaccard at that length matches "ank"→"and" at 0.33 and returns
+everyone), ≥ 5 chars uses best-of whole-string/word trigram similarity
+≥ 0.28 (typo tolerance: "ankra"→"ankara"). Field weights (name 3,
+service 2, category 1.5, bio 0.75) affect RANKING only — the match
+threshold applies to the raw score, after a weighted 0.125 name
+similarity let "wedding" match every tailor. Relevance sort blends
+text, rating, on-time rate, response time, recency and distance per
+spec 5. Graduation path stays: swap to Postgres FTS/trigram when the
+catalogue outgrows a few thousand listings.
+**Why:** keeps the deployment target honest while delivering the spec's
+discovery behaviour; both regimes verified against the seed catalogue.
+
+## D-033 · Step 7 · Save-state hydration on cached pages
+**Decision:** dynamic pages (/search, /account/saved) pass favourite
+state down from the server (one batched query for the visible cards).
+ISR pages (home, storefront, service) render `SaveButton` with
+`autoHydrate`: it self-fetches `/api/favorites?kind=&id=` once on
+mount, since the server render can't know the session without
+de-caching. One tiny request per button; a batch endpoint is the
+documented scale-up point if grids grow past ~12 cards.
+**Why:** correct state on every surface without giving up ISR on the
+public catalogue.
+
+## D-034 · Step 7 · "Load more" grows `?show=` (not page slices)
+**Decision:** the spec's marketplace pattern is "infinite scroll with
+'load more' fallback". /search renders the first 12 and "Show more"
+navigates with `?show=N+12`; the server takes `offset 0, take show`, so
+the page always renders everything up to N and the back button never
+lands mid-slice. Capped at 48 (engine max) — pagination UI beyond that
+waits for a real catalogue.
+**Why:** simplest correct behaviour at demo scale; no client-side
+append complexity, no lost results on back-navigation.
+
+## D-035 · Step 7 · Recently viewed lives in localStorage
+**Decision:** "recently viewed" (spec 3.3) is stored client-side only
+(max 8, deduped, recorded by a `RecordView` mount on storefront/service
+pages, rendered as a homepage strip after mount so there is no
+hydration mismatch). Favourites are the cross-device shortlist (D-031).
+**Why:** a browsing convenience shouldn't cost DB writes, sessions on
+cached pages, or ISR invalidation.
+
 ---
 
 ### Open questions for later steps
@@ -427,9 +485,9 @@ the page stays ISR-cacheable.
   keys. Escrow ledger + webhook idempotency design will be presented for
   review before implementation, per your rule 3. Step 5's bank list codes
   should also be verified against Paystack's live /bank endpoint then.
-- **Search step:** spec assumes Postgres full-text + trigram; on SQLite the
-  launch implementation is `LIKE`-based search (fine up to a few thousand
-  listings; Prisma does not expose SQLite FTS5 virtual tables). Revisit
-  when graduating to Postgres or if the catalogue outgrows it. No
-  Redis-dependent feature has been built so far; any later step that
-  assumes Redis gets revisited when it lands.
+- **Category-page structured data (SEO hardening):** storefronts and
+  services ship JSON-LD (Step 6); `/categories/[slug]` pages don't yet —
+  a `CollectionPage`/`ItemList` schema is the natural follow-up when the
+  SEO pass (build-order Step 16) lands. No Redis-dependent feature has
+  been built so far; any later step that assumes Redis gets revisited
+  when it lands.

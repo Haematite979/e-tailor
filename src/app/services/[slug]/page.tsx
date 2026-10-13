@@ -16,6 +16,8 @@ import {
 
 import { ListingCard } from "@/components/listings/listing-card"
 import { OrderPanel } from "@/components/listings/order-panel"
+import { RecordView } from "@/components/recently-viewed"
+import { SaveButton } from "@/components/save-button"
 import { Gallery } from "@/components/storefront/gallery"
 import { fulfilmentLabel, measurementInfo } from "@/lib/catalog"
 import { formatMoney, formatRating, formatTurnaround } from "@/lib/format"
@@ -112,6 +114,19 @@ export default async function ServicePage({
         </ol>
       </nav>
 
+      <RecordView
+        entry={{
+          kind: "service",
+          slug: service.slug,
+          title: service.title,
+          image: service.media[0] ?? "/img/portfolio/ankara-dress.svg",
+          priceMinor: Math.min(
+            service.basePriceMinor,
+            ...service.packages.map((p) => p.priceMinor),
+          ),
+        }}
+      />
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
         {/* Main column */}
         <div className="flex min-w-0 flex-col gap-8">
@@ -128,7 +143,10 @@ export default async function ServicePage({
                 </span>
               ) : null}
             </div>
-            <h1 className="font-display text-h1">{service.title}</h1>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h1 className="font-display text-h1">{service.title}</h1>
+              <SaveButton kind="listing" id={service.id} autoHydrate className="bg-surface" />
+            </div>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-muted-foreground">
               <Link
                 href={`/tailors/${service.tailor.slug}`}

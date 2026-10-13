@@ -6,6 +6,9 @@
 
 export type Role = "CUSTOMER" | "TAILOR" | "ADMIN"
 
+/** Trust badges shown on cards (spec 3.1). */
+export type TailorBadge = "VERIFIED" | "TOP_RATED" | "FAST_RESPONDER" | "NEW"
+
 export type FulfilmentMethod = "DROPOFF" | "PICKUP" | "TAILOR_DELIVERY" | "COURIER"
 
 export type FabricSource = "CUSTOMER" | "TAILOR"
@@ -44,4 +47,13 @@ export type TailorCardData = {
   currency: string
   coverImage: string
   coverCaption: string
+  /** Search-result extras (Step 7) — optional so plain cards stay compatible. */
+  distanceKm?: number | null
+  badges?: TailorBadge[]
+  matched?: {
+    slug: string
+    title: string
+    fromPriceMinor: number
+    turnaroundDays: number
+  }[]
 }

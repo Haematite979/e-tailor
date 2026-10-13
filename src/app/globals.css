@@ -258,6 +258,19 @@
     }
   }
 
+  /* Autosuggest dropdown (Section 11): 150ms ease-out fade + slight
+     settle. Arrow-key movement of the active row is an instant
+     background swap — never animated. */
+  .animate-suggest {
+    animation: suggest-in 150ms var(--ease-out);
+  }
+  @keyframes suggest-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
   /* Skip link — keyboard-only, therefore no animation (7.2 rule 1) */
   .skip-link {
     position: fixed;

@@ -237,6 +237,9 @@ async function main() {
         businessName: "Amaka Stitches",
         bio: "Fashion design graduate with 9 years of experience in bespoke dresses and traditional wear. I love bold ankara and clean finishing. Send me a photo of what you want and I will make it fit like it was drawn on you.",
         status: "ACTIVE",
+        // Join dates are staggered so trust badges differ across the demo
+        // catalogue (Amaka: established, no "New" badge).
+        createdAt: new Date("2025-03-14T10:00:00Z"),
         lat: 6.4387,
         lng: 3.521,
         address: "12 Admiralty Way, Lekki Phase 1, Lagos",
@@ -284,6 +287,9 @@ async function main() {
         businessName: "Eze & Sons Tailoring",
         bio: "Third-generation master tailor specialising in men's suits, senator styles and agbada. Sharp lapels, hand-finished buttonholes, delivered on time. Workshop in Yaba, serving all of Lagos.",
         status: "ACTIVE",
+        // Join dates are staggered so trust badges differ across the demo
+        // catalogue (Eze & Sons: established, no "New" badge).
+        createdAt: new Date("2024-08-02T10:00:00Z"),
         lat: 6.5095,
         lng: 3.3711,
         address: "5 Herbert Macaulay Way, Yaba, Lagos",
@@ -331,6 +337,8 @@ async function main() {
         businessName: "FB Bridal Studio",
         bio: "Bridal and evening wear studio in Ikeja. Every gown is cut to your measurements with two fittings included. I use French lace, mikado silk and the best local atiku. Your big day deserves a perfect fit.",
         status: "ACTIVE",
+        // Joined recently → the "New" badge has a live example.
+        createdAt: new Date("2026-09-20T10:00:00Z"),
         lat: 6.6018,
         lng: 3.3515,
         address: "23 Opebi Road, Ikeja, Lagos",

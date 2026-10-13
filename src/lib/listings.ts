@@ -40,6 +40,7 @@ export type StorefrontPortfolioItem = {
 }
 
 export type StorefrontData = {
+  id: string
   slug: string
   businessName: string
   bio: string
@@ -102,6 +103,7 @@ export async function getStorefront(slug: string): Promise<StorefrontData | null
   const tailor = await db.tailorProfile.findUnique({
     where: { slug },
     select: {
+      id: true,
       slug: true,
       businessName: true,
       bio: true,
@@ -140,6 +142,7 @@ export async function getStorefront(slug: string): Promise<StorefrontData | null
     : []
 
   return {
+    id: tailor.id,
     slug: tailor.slug,
     businessName: tailor.businessName,
     bio: tailor.bio,
@@ -174,6 +177,7 @@ export type ServiceAddon = {
 }
 
 export type ServiceData = {
+  id: string
   slug: string
   title: string
   description: string
@@ -205,6 +209,7 @@ export async function getServiceBySlug(slug: string): Promise<ServiceData | null
   const listing = await db.listing.findUnique({
     where: { slug },
     select: {
+      id: true,
       slug: true,
       title: true,
       description: true,
@@ -259,6 +264,7 @@ export async function getServiceBySlug(slug: string): Promise<ServiceData | null
   })
 
   return {
+    id: listing.id,
     slug: listing.slug,
     title: listing.title,
     description: listing.description,
