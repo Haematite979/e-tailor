@@ -238,3 +238,20 @@ Stage Summary:
 - Verification artifacts: scripts/verify-31…43 screenshots; scripts/check-order.ts DB inspection; tsc clean for src/; eslint src/ exit 0; motion audit clean.
 - Blocker note: docs commit f589078 (Task 10 worklog) still unpushed — needs a re-supplied PAT; user advised again to rotate the old one (pasted in plaintext across several sessions).
 - Next: Step 9 (payment provider interface + Paystack, webhook handling, escrow ledger) — the payments questions in DECISIONS.md go to the user before implementation, per rule 3.
+---
+Task ID: 12
+Agent: Super Z (main agent)
+Task: Push-closeout continuation — the user re-supplied a PAT in the session that then ran out of context; push the pending commits to the private repo (recurring credential-loss pattern).
+
+Work Log:
+- Reconnaissance: local main at 7d426a1 (Step 8), origin/main at a89f600 (Step 7 — last confirmed push, Task 10). Two commits pending: f589078 (Task 10 worklog docs) + 7d426a1 (Step 8 code). Reflog shows no push after Task 10's — the dead session never got past reconnaissance.
+- PAT from the dead session is unrecoverable by design: it was used only as an ephemeral credential (one-time Basic-auth extraheader, never written to any file), so it exists solely in the dead session's chat log. All auth avenues verified empty: no ~/.git-credentials, no credential helper, no ~/.ssh keys, no ~/.netrc, no gh CLI config, no token-bearing env vars.
+- Anonymous git ls-remote refused (auth required) → repo Haematite979/e-tailor still exists and remains PRIVATE; remote-tracking refs match the last confirmed push.
+- Cleanup: deleted the orphaned src/components/hero-search.tsx from disk — dead code untracked since Step 7 (a89f600 removed it from the index; homepage uses SearchBar); nothing referenced it; content recoverable from adb5dc8 if ever needed. Working tree now completely clean.
+- Security sweep (standing pre-push check): no .env / *.db / *.db-journal / *.pem / credential files tracked; no ghp_ / github_pat_ / gho_ / ghs_ token patterns anywhere in the full commit history (worklog doc mentions excluded).
+
+Stage Summary:
+- Repo is push-ready: 2 code commits pending (f589078, 7d426a1) plus this worklog commit; tree clean; security sweep green; remote still private and in sync with a89f600.
+- Blocker: PAT lost with the dead session (recurring); push blocked until the user re-supplies a token.
+- User advised (again) to rotate the PAT before re-supplying — it has been pasted plaintext in chat across multiple sessions.
+- Next: on PAT re-supply → one-time-extraheader push of all pending commits + verify remote HEAD; then Step 9 (payments) pending user answers to the DECISIONS.md open questions.
