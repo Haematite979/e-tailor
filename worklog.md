@@ -255,3 +255,20 @@ Stage Summary:
 - Blocker: PAT lost with the dead session (recurring); push blocked until the user re-supplies a token.
 - User advised (again) to rotate the PAT before re-supplying — it has been pasted plaintext in chat across multiple sessions.
 - Next: on PAT re-supply → one-time-extraheader push of all pending commits + verify remote HEAD; then Step 9 (payments) pending user answers to the DECISIONS.md open questions.
+---
+Task ID: 13
+Agent: Super Z (main agent)
+Task: PAT re-supplied after Task 12's credential-loss blocker — push all pending commits to the private repo and close out.
+
+Work Log:
+- Validated the re-supplied PAT via GitHub API: account Haematite979, repo Haematite979/e-tailor, "private": true, HTTP 200.
+- Pushed a89f600..2bd7dbc main -> main via the established one-time pattern (Basic-auth extraheader computed inline with -c, never written to .git/config or any file). Three commits landed: f589078 (Task 10 worklog docs), 7d426a1 (Step 8: measurements profiles, cart per tailor, checkout), 2bd7dbc (Task 12 worklog docs).
+- Verified: remote HEAD (ls-remote with token) = local HEAD = 2bd7dbc; push exit 0; anonymous ls-remote still refused → repo remains PRIVATE.
+- Security sweep post-push: token string absent from the entire working tree (node_modules/.git excluded from the grep sweep but .git/config and .git/logs individually scanned — clean) and absent from all git config (no extraheader persisted — the -c flag is process-local by design).
+- This entry commits after the code push and rides the final small docs push (same ephemeral-credential pattern) so the remote ends fully in sync with zero pending commits.
+
+Stage Summary:
+- GitHub private repo now holds all work through Step 8: Steps 1-4 (adb5bc8), 5 (1f00b65), 6 (c0d58d6), 7 (a89f600), 8 (7d426a1) + worklog docs commits.
+- No secrets in files, config, or history; token used ephemerally only, never persisted.
+- User advised (again, now fourth time) to rotate the PAT — it has been pasted plaintext in chat across multiple sessions.
+- Next: Step 9 (payment provider interface + Paystack, webhook handling, escrow ledger) — the payments open questions in DECISIONS.md go to the user before implementation, per rule 3.
