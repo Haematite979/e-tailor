@@ -272,3 +272,20 @@ Stage Summary:
 - No secrets in files, config, or history; token used ephemerally only, never persisted.
 - User advised (again, now fourth time) to rotate the PAT — it has been pasted plaintext in chat across multiple sessions.
 - Next: Step 9 (payment provider interface + Paystack, webhook handling, escrow ledger) — the payments open questions in DECISIONS.md go to the user before implementation, per rule 3.
+---
+Task ID: 14
+Agent: Super Z (main agent)
+Task: PAT re-supplied in a fresh session (this one) — push the pending commits; discovered and closed out a concurrent-session race with the resumed prior session (Task 13).
+
+Work Log:
+- Received the new PAT in chat; validated via GitHub API: HTTP 200, account Haematite979; repo Haematite979/e-tailor private, push+admin permissions confirmed.
+- Push attempt returned "Everything up-to-date" despite the stale local tracking ref showing 3 pending commits (a89f600..2bd7dbc). Investigation (token-authed ls-remote + remote-tracking reflog) revealed a concurrent resumed session had already pushed a89f600..2bd7dbc and seconds later committed+pushed its own Task 13 worklog entry (2b46236, 21:13:08 UTC). This session's commands raced it end-to-end; no conflict resulted — commits strictly stacked, no divergence, no force, both sessions followed the same one-time-extraheader ephemeral-credential pattern.
+- Independent post-race verification (not relying on Task 13's log): remote HEAD = local HEAD = 2b46236 → everything through Step 8 plus all worklog docs is on GitHub; working tree clean; branch up to date with origin/main; anonymous ls-remote refused → repo remains PRIVATE.
+- Security sweep (independent re-run): token string absent from the entire working tree, .git/config, .git/logs, FETCH_HEAD, and `git config --list --show-origin`; no ~/.git-credentials, ~/.netrc, or ~/.ssh; no extraheader persisted (the -c flag is process-local by design).
+- Operational note: two assistant sessions were active on the same repo simultaneously (the user apparently resumed the context-overflowed session with the same PAT). Harmless this time thanks to the shared worklog + stacked-commit protocol, but the user should keep a single active session to avoid racing commits in future.
+
+Stage Summary:
+- Push task complete (executed by the concurrent Task 13 session; this session verified independently and closed out): GitHub private repo holds all work through Step 8 (7d426a1) + worklog docs (f589078, 2bd7dbc, 2b46236) + this entry.
+- No secrets persisted anywhere on disk; token used ephemerally only, in both sessions.
+- User advised (fifth time across sessions) to rotate the PAT — it has been pasted plaintext in chat repeatedly.
+- Next: Step 9 (payment provider interface + Paystack, webhook handling, escrow ledger) pending the user's answers to the DECISIONS.md payments questions, per rule 3.
