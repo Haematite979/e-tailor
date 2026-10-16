@@ -68,7 +68,8 @@ src/
     checkout/             # measurements → delivery → review wizard
     signin/               # 2-step phone-OTP form
     after-signin/         # role-aware post-login bounce
-    account/orders/       # order list + placement confirmation
+    account/orders/       # order list + [id]: confirmation, pay-into-escrow,
+                          # receipts, timeline
     account/measurements/ # measurement profile manager
     account/addresses/    # address book (map pin)
     actions/              # server actions: auth, onboarding, admin-kyc,
@@ -77,6 +78,8 @@ src/
     api/uploads/          # multipart upload (portfolio | listing | kyc)
     api/files/            # public assets + signed private KYC reads
     api/geocode/          # Nominatim proxy (rate-limited, cached)
+    api/webhooks/paystack/  # signature-verified, idempotent payment webhook
+    dev/pay/              # DEV-ONLY payment simulator (404s with real keys)
   components/
     auth/signin-form.tsx  # phone → code steps, dev-code display
     header/               # account menu (role switcher) + mobile drawer
@@ -91,6 +94,7 @@ src/
     demo/                 # UI kit verification playground (Step 2)
     ui/                   # the kit: button, input, field, dialog, drawer,
                           # popover, tooltip, tabs, card, skeleton, sonner…
+    orders/pay-escrow-button.tsx  # pay CTA (double-submit guard)
     hold-confirm-button.tsx  # 2s clip-path hold-to-confirm (Section 8)
     site-header.tsx       # session-aware marketplace header (server)
     site-footer.tsx       # footer with escrow trust line
@@ -101,6 +105,8 @@ src/
     rbac.ts               # getCurrentUser/requireUser/guardRole — DB-backed
     otp.ts                # hashed codes, expiry, attempts, atomic consume
     phone.ts              # NG phone normalization (client-safe)
+    payments.ts           # PaymentProvider (Paystack | dev sim), commission
+    ledger.ts             # append-only double-entry escrow journals
     sms.ts                # SmsProvider interface: dev + Termii
     rate-limit.ts         # in-memory fixed-window limiter
     db.ts                 # Prisma client singleton
@@ -307,6 +313,71 @@ scripts/
   measurements prefilled from "Me" → toggle cm/in (lossless) →
   Tailor delivers → pick address → review → Place order → confirmation
   with the order number and timeline.
+
+## Payments & escrow (Step 9)
+
+- **Provider interface** (D-041): `src/lib/payments.ts` —
+  `PaymentProvider` with `initializePayment` / `verifyPayment`.
+  `PAYSTACK_SECRET_KEY` set → real Paystack (hosted checkout,
+  cards/bank transfer/USSD); unset → `DevPaymentProvider`, a
+  clearly-labelled `/dev/pay` simulator that signs a Paystack-shaped
+  webhook SERVER-side and POSTs it to the real endpoint, so the whole
+  signature-verify → idempotency → ledger path runs locally. The sim
+  404s once keys exist. References are `ETP-<base36>-<rand>`, unique
+  on `Payment.providerRef` (the idempotency key, spec 3.6).
+- **Webhook** (`POST /api/webhooks/paystack`): HMAC-SHA512 of the raw
+  body vs `x-paystack-signature`, timing-safe; 401 with zero state
+  change on a forged signature. `charge.success` for an unknown
+  reference is acknowledged with no state created; amount mismatches
+  are audit-flagged with no posting; `charge.failed` marks the payment
+  FAILED without touching the order.
+- **Idempotency is two-level** (D-044): the PENDING → SUCCESS flip is
+  a conditional `updateMany` inside one transaction (a concurrent
+  duplicate replay no-ops), then an order-level guard checks for a
+  prior SUCCESS deposit — a second deposit (customer completed two
+  checkouts) is recorded + flagged for refund but NEVER double-posts
+  the journal or rewinds the order. Success commits Payment → SUCCESS,
+  the ledger journal, Order → PAID_ESCROW, an OrderEvent and an audit
+  row in ONE transaction.
+- **Escrow ledger** (D-042, `src/lib/ledger.ts`): append-only
+  double-entry. Deposit: DR CASH / CR ESCROW. Release: DR ESCROW /
+  CR PLATFORM_FEE + CR TAILOR_AVAILABLE (fee frozen onto
+  `Order.platformFeeMinor` at release). Refund: DR ESCROW / CR CASH.
+  `postJournal` rejects unbalanced, two-sided, zero or non-integer
+  lines before any insert; rows are only ever created (corrections =
+  reversing entries, spec 3.6). Read helpers (`orderEscrowHeldMinor`,
+  `accountBalanceMinor`, `ledgerBalances`) are the reconciliation
+  primitives the deploy step's daily job will reuse.
+- **Commission** (D-045, approved 1A): `DEFAULT_COMMISSION_BPS` env
+  (default 1000 = 10%) with per-tailor `commissionBps` overrides,
+  capped 0–5000 bps.
+- **Order page**: a Payment card with the Pay-into-escrow CTA while
+  the order is payable (D-043: REQUESTED/QUOTED/ACCEPTED now; Step 10
+  tightens to ACCEPTED), a payments list (reference, amount, status —
+  Started/Failed/Paid), and a post-payment banner that only renders
+  when a SUCCESS deposit actually exists (webhook = source of truth,
+  not the redirect param). The action re-reads amount + ownership and
+  rate-limits per user; the button carries the double-submit guard.
+- **Bank list** (`scripts/verify-banks.ts`): compares Step 5's static
+  NG bank list against Paystack's live `/bank` endpoint once a secret
+  key is set — codes must match for Step 13's transfer recipients.
+- **Verification** (`scripts/check-payments.ts`, 36 checks): forged
+  signature → 401; unknown reference → no-op; tampered amount →
+  flagged, no posting; happy path journals correctly; duplicate replay
+  stays one journal; double deposit flagged without double-posting;
+  provider failure marks FAILED; library invariants (unbalanced
+  journals throw, release/refund balance, global DR == CR). Browser
+  E2E: place → pay → sim failure → still REQUESTED with Failed
+  receipt → pay again → sim success → PAID_ESCROW + banner + timeline
+  + balanced ledger in the DB; mobile 390px, dark mode, keyboard nav,
+  zero console errors.
+- **Demo flow**: sign in as Ngozi (`08012345678`) → order Amaka's
+  Ankara midi dress → "Pay into escrow" → the dev simulator page →
+  "Simulate failure" → back on the order: still Requested, receipt
+  says Failed, Pay button returns → pay again → "Pay (simulate
+  success)" → order shows "Paid — in escrow", the payment receipt and
+  the timeline event. With real Paystack keys in `.env` the same
+  clicks go to Paystack's hosted checkout instead.
 
 ## Motion & accessibility rules (enforced)
 

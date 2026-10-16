@@ -520,6 +520,70 @@ shippable end to end without stub payment UI that lies.
 
 ---
 
+## D-041 · Step 9 · Payment provider interface with a dev simulator; Paystack activates via env
+**Decision:** `PaymentProvider` interface (initializePayment /
+verifyPayment) mirrors the SmsProvider pattern from Step 4. With
+`PAYSTACK_SECRET_KEY` set, `PaystackProvider` does hosted-checkout
+initialize + verify against the real API; otherwise
+`DevPaymentProvider` serves a clearly-labelled `/dev/pay` simulator
+that signs a Paystack-shaped webhook SERVER-side and POSTs it to the
+real endpoint — exercising the identical signature-verify →
+idempotency → ledger path. The sim route 404s once keys exist, so
+simulated money can never move in a production-shaped config.
+**Why:** no Paystack keys exist in this environment (approved 2B);
+the honest-dev pattern keeps the whole escrow flow demonstrable and
+swaps to real Paystack with zero code changes.
+
+## D-042 · Step 9 · Ledger accounts: CASH / ESCROW / PLATFORM_FEE / TAILOR_AVAILABLE
+**Decision:** added `CASH` to the TS `LedgerAccount` union (schema
+stays String-typed per D-004). Deposit journals DR CASH / CR ESCROW;
+release journals DR ESCROW / CR PLATFORM_FEE + CR TAILOR_AVAILABLE;
+full refund journals DR ESCROW / CR CASH. `postJournal` refuses
+unbalanced, two-sided, zero, or non-integer lines BEFORE any insert.
+TAILOR_PENDING / PAYOUTS / REFUNDS join when payouts and dispute
+refunds land (Steps 13/14).
+**Why:** the sketch listed example accounts without a chart; this is
+the minimal set where every naira is traceable (spec 3.6: "no editing
+of rows, only reversing entries" — only `create` is ever called).
+
+## D-043 · Step 9 · Pay CTA enabled on REQUESTED orders (tightened in Step 10)
+**Decision:** payment is offered while the order is
+REQUESTED/QUOTED/ACCEPTED (approved 2A). Money safety is unaffected:
+funds go to the platform escrow account, never the tailor; a decline
+or cancel runs the refund path. Step 10 tightens the gate to
+ACCEPTED-only when the accept/decline lifecycle exists.
+**Why:** spec 3.6 says "customer pays at order acceptance", but the
+accept flow is Step 10 — keeping Step 9 demonstrable end-to-end beat
+a locked CTA with a lying "coming soon" label.
+
+## D-044 · Step 9 · Webhook idempotency is two-level: reference + order
+**Decision:** every initiation mints a fresh unique reference
+(Paystack rejects duplicates on initialize). The webhook flips
+PENDING → SUCCESS with a conditional `updateMany` inside one
+transaction (concurrent duplicates: the loser no-ops), then an
+ORDER-level guard checks for a prior SUCCESS escrow deposit — a
+second deposit is recorded + audit-flagged for refund but never
+double-posts the journal or rewinds the order status. Amount
+mismatches are flagged with no posting; forged signatures get 401
+with zero state change.
+**Why:** spec 13/16: "payment webhooks verified by signature;
+idempotent processing" and "the ledger always balances". The
+duplicate-deposit path (customer completes two checkouts for one
+order) is real provider behaviour and must not corrupt the ledger.
+
+## D-045 · Step 9 · Commission: env default + per-tailor override, frozen at release
+**Decision (approved 1A):** `DEFAULT_COMMISSION_BPS` (default 1000 =
+10%) env var; `TailorProfile.commissionBps` overrides per tailor;
+capped 0–5000 bps. The fee is computed and frozen onto
+`Order.platformFeeMinor` at RELEASE time, not at deposit — the
+deposit journals the full amount into ESCROW.
+**Why:** the spec sketch has per-tailor `commissionBps` plus a
+"platform default" but never says where the default lives; an env
+var avoids a PlatformSetting table for a launch-scale constant
+(D-003 deliberately deferred this).
+
+---
+
 ### Open questions for later steps
 - **Order-reference images (Step 10/11):** `OrderItem.refImages` ships
   as `[]` — the direct-purchase checkout collects notes + fabric
@@ -552,11 +616,13 @@ shippable end to end without stub payment UI that lies.
   decide if email/Google sign-in is wanted (providers array is the only
   touch point). Bot protection beyond rate limiting (e.g. captcha on the
   OTP request) is also open — Section 13 mentions it.
-- **Step 9 (payments):** where the platform-default commission lives
-  (`PlatformSetting` table vs env var vs config file), and Paystack test
-  keys. Escrow ledger + webhook idempotency design will be presented for
-  review before implementation, per your rule 3. Step 5's bank list codes
-  should also be verified against Paystack's live /bank endpoint then.
+- **Step 9 (payments) — resolved:** commission default lives in
+  `DEFAULT_COMMISSION_BPS` (approved 1A); provider design approved with a
+  dev simulator until Paystack keys arrive (approved 2B). **Still open:**
+  Paystack test keys — when supplied, set PAYSTACK_SECRET_KEY (+ public)
+  and run `bun scripts/verify-banks.ts` to check Step 5's static bank
+  list against the live /bank endpoint (codes must match for transfer
+  recipients, Step 13).
 - **Category-page structured data (SEO hardening):** storefronts and
   services ship JSON-LD (Step 6); `/categories/[slug]` pages don't yet —
   a `CollectionPage`/`ItemList` schema is the natural follow-up when the

@@ -25,6 +25,7 @@ export type DisputeResolution = "FULL_REFUND" | "PARTIAL_REFUND" | "REDO" | "REL
 
 /** Ledger account identifiers (append-only double-entry). */
 export type LedgerAccount =
+  | "CASH"
   | "ESCROW"
   | "PLATFORM_FEE"
   | "TAILOR_PENDING"

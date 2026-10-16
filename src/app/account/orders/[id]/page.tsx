@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { PayEscrowButton } from "@/components/orders/pay-escrow-button"
 import { db } from "@/lib/db"
 import { fulfilmentLabel, measurementInfo } from "@/lib/catalog"
 import { formatMoney } from "@/lib/format"
@@ -20,23 +21,22 @@ import { requireUser } from "@/lib/rbac"
 export const metadata: Metadata = { title: "Order" }
 
 /**
- * Order detail / placement confirmation (Step 8). Ownership is
- * structural: customerId in the WHERE clause — one customer can never
- * read another's order (spec Section 13). The tailor-side workspace
- * (quotes, milestones, chat, delivery) arrives with Step 10.
+ * Order detail / placement confirmation (Step 8; payments in Step 9).
+ * Ownership is structural: customerId in the WHERE clause — one customer
+ * can never read another's order (spec Section 13). The tailor-side
+ * workspace (quotes, milestones, chat, delivery) arrives with Step 10.
  */
 export default async function OrderDetailPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ placed?: string }>
+  searchParams: Promise<{ placed?: string; paid?: string }>
 }) {
   const { id } = await params
   const sp = await searchParams
   const user = await requireUser(`/account/orders/${id}`)
   const justPlaced = sp.placed === "1"
-
   const order = await db.order.findFirst({
     where: { id, customerId: user.id },
     select: {
@@ -71,9 +71,30 @@ export default async function OrderDetailPage({
         orderBy: { createdAt: "asc" },
         select: { id: true, status: true, note: true, createdAt: true },
       },
+      payments: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          provider: true,
+          providerRef: true,
+          amountMinor: true,
+          kind: true,
+          status: true,
+          createdAt: true,
+        },
+      },
     },
   })
   if (!order) notFound()
+
+  const paidDeposit = order.payments.some((p) => p.kind === "ESCROW_DEPOSIT" && p.status === "SUCCESS")
+  const payable =
+    !paidDeposit &&
+    ["REQUESTED", "QUOTED", "ACCEPTED"].includes(order.status) &&
+    order.totalMinor > 0
+  // The ?paid=1 redirect only means the provider flow finished — the
+  // banner must reflect money actually received (webhook = source of truth).
+  const justPaid = sp.paid === "1" && paidDeposit
 
   const snapshot = (order.measurementSnapshot ?? null) as {
     label: string
@@ -97,7 +118,7 @@ export default async function OrderDetailPage({
         </Link>
       </p>
 
-      {justPlaced ? (
+      {justPlaced && !justPaid ? (
         <div
           role="status"
           className="rise flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4"
@@ -108,7 +129,26 @@ export default async function OrderDetailPage({
               Order placed — sent to {order.tailor.businessName}.
             </p>
             <p className="text-small text-muted-foreground">
-              You'll pay into escrow once they accept. Nothing is charged now.
+              Pay into escrow below — the platform holds the money until you
+              confirm delivery. Nothing is charged by just placing the order.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {justPaid ? (
+        <div
+          role="status"
+          className="rise flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4"
+        >
+          <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+          <div className="flex flex-col gap-0.5">
+            <p className="font-medium text-foreground">
+              Payment received — {formatMoney(order.totalMinor, order.currency)} is held in escrow.
+            </p>
+            <p className="text-small text-muted-foreground">
+              The tailor only gets paid after you confirm delivery. You can open a
+              dispute if anything goes wrong.
             </p>
           </div>
         </div>
@@ -144,7 +184,7 @@ export default async function OrderDetailPage({
               {order.items.map((item) => {
                 // Line total = unit (package/base + frozen add-ons) × qty.
                 const addons = Array.isArray(item.addonsSnapshot)
-                  ? (item.addonsSnapshot as { priceMinor: number }[])
+                  ? (item.addonsSnapshot as { id: string; name: string; priceMinor: number }[])
                   : []
                 const unitMinor = item.priceMinor + addons.reduce((s, a) => s + a.priceMinor, 0)
                 return (
@@ -260,6 +300,25 @@ export default async function OrderDetailPage({
         </div>
       </div>
 
+      {/* Pay into escrow (Step 9) */}
+      {payable ? (
+        <Card className="border-accent/50">
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Payment</h2>
+            <p className="text-small text-muted-foreground">
+              Pay {formatMoney(order.totalMinor, order.currency)} into escrow — the
+              platform holds the money, not {order.tailor.businessName}. It is only
+              released when you confirm delivery (or an admin rules on a dispute).
+            </p>
+            <PayEscrowButton orderId={order.id} />
+            <p className="text-xs text-muted-foreground">
+              Cards, bank transfer and USSD at checkout. If the tailor declines or
+              the order is cancelled, the money is refunded in full.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Timeline */}
       <Card>
         <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
@@ -326,11 +385,58 @@ export default async function OrderDetailPage({
             ))}
           </ol>
           <p className="text-small text-muted-foreground">
-            Online escrow payment is connected in the payments build step —
-            nothing is charged today.
+            {order.status === "PAID_ESCROW" || paidDeposit
+              ? "Your money is held safely by the platform until you approve the work."
+              : `You'll pay into escrow before work starts${
+                  order.status === "REQUESTED"
+                    ? ` — usually right after ${order.tailor.businessName} accepts`
+                    : ""
+                }.`}
           </p>
         </CardContent>
       </Card>
+
+      {/* Receipts */}
+      {order.payments.length > 0 ? (
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Payments</h2>
+            <ul className="flex flex-col divide-y divide-border">
+              {order.payments.map((payment) => (
+                <li key={payment.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <p className="text-small font-medium text-foreground">
+                      {payment.kind === "ESCROW_DEPOSIT" ? "Escrow deposit" : payment.kind} ·{" "}
+                      <span className="capitalize text-muted-foreground">{payment.provider.replace("-", " ")}</span>
+                    </p>
+                    <p className="tnum text-xs text-muted-foreground">{payment.providerRef}</p>
+                  </div>
+                  <p className="flex items-baseline gap-2 sm:justify-end">
+                    <span className="tnum text-small font-semibold text-foreground">
+                      {formatMoney(payment.amountMinor, order.currency)}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                        payment.status === "SUCCESS"
+                          ? "bg-success/10 text-success"
+                          : payment.status === "FAILED"
+                            ? "bg-danger/10 text-danger"
+                            : "bg-surface-2 text-muted-foreground"
+                      }`}
+                    >
+                      {payment.status === "SUCCESS"
+                        ? "Paid"
+                        : payment.status === "FAILED"
+                          ? "Failed"
+                          : "Started"}
+                    </span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="secondary">
