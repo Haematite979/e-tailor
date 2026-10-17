@@ -1,5 +1,5 @@
 /**
- * SMS delivery interface (Step 4).
+ * SMS delivery interface (Step 4; transactional sends added in Step 11).
  *
  * The spec's default providers are Termii/Twilio (Section 1). No keys exist
  * in this environment, so `DevSmsProvider` logs the code and returns it for
@@ -11,6 +11,8 @@ export interface SmsProvider {
   readonly name: string
   /** Send an OTP SMS. `devCode` is set only by the dev provider. */
   deliverOtp(phone: string, code: string): Promise<{ devCode?: string }>
+  /** Send a transactional (notification) SMS. Optional — Step 11. */
+  sendMessage?(phone: string, text: string): Promise<void>
 }
 
 class DevSmsProvider implements SmsProvider {
@@ -20,6 +22,10 @@ class DevSmsProvider implements SmsProvider {
     // Visible in the server log for terminal-based testing.
     console.info(`[dev-sms] OTP for ${phone}: ${code} (dev mode — not sent)`)
     return { devCode: code }
+  }
+
+  async sendMessage(phone: string, text: string) {
+    console.info(`[dev-sms] to=${phone}: ${text}`)
   }
 }
 
@@ -44,6 +50,25 @@ class TermiiSmsProvider implements SmsProvider {
     })
     if (!res.ok) throw new Error(`Termii error ${res.status}`)
     return {}
+  }
+
+  async sendMessage(phone: string, text: string) {
+    const apiKey = process.env.TERMII_API_KEY
+    const sender = process.env.TERMII_SENDER_ID ?? "E-Tailor"
+    if (!apiKey) throw new Error("TERMII_API_KEY is not set")
+    const res = await fetch("https://api.ng.termii.com/api/sms/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to: phone,
+        from: sender,
+        sms: text.slice(0, 300),
+        type: "plain",
+        channel: "generic",
+        api_key: apiKey,
+      }),
+    })
+    if (!res.ok) throw new Error(`Termii error ${res.status}`)
   }
 }
 

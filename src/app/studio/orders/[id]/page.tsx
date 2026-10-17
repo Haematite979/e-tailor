@@ -8,9 +8,11 @@ import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS_STYLES, orderStatusBadge } from "@/lib/order-status"
 import { requireUser } from "@/lib/rbac"
 import { measurementInfo } from "@/lib/catalog"
-import { signMilestoneUrl } from "@/lib/storage"
+import { signChatUrl, signMilestoneUrl } from "@/lib/storage"
 import { autoreleaseHours } from "@/lib/order-flow"
 import { Card, CardContent } from "@/components/ui/card"
+import { OrderChatCard } from "@/components/chat/order-chat-card"
+import type { ChatMessageDTO } from "@/app/actions/chat"
 import { RespondPanel } from "@/components/studio/orders/respond-panel"
 import { MilestoneForm } from "@/components/studio/orders/milestone-form"
 import { DeliverPanel, StepButton } from "@/components/studio/orders/flow-buttons"
@@ -76,6 +78,51 @@ export default async function StudioOrderPage({
       })
     : null
   if (!order) notFound()
+
+  // Step 11: the order chat thread, if one exists. Reading by the
+  // orderId unique is safe — this page already proved this studio owns
+  // the order, so the conversation (customer ↔ this studio) is theirs.
+  const chat = await db.conversation.findUnique({
+    where: { orderId: order.id },
+    select: {
+      id: true,
+      messages: {
+        orderBy: { createdAt: "desc" },
+        take: 51,
+        select: {
+          id: true,
+          conversationId: true,
+          authorId: true,
+          body: true,
+          attachments: true,
+          readAt: true,
+          createdAt: true,
+          author: { select: { name: true } },
+        },
+      },
+    },
+  })
+  const chatExisting = chat
+    ? {
+        conversationId: chat.id,
+        hasMore: chat.messages.length > 50,
+        messages: chat.messages
+          .slice(0, 50)
+          .reverse()
+          .map<ChatMessageDTO>((m) => ({
+            id: m.id,
+            conversationId: m.conversationId,
+            authorId: m.authorId,
+            authorName: m.author.name ?? "User",
+            body: m.body,
+            attachments: Array.isArray(m.attachments)
+              ? (m.attachments as string[]).map((u) => signChatUrl(u))
+              : [],
+            readAt: m.readAt ? m.readAt.toISOString() : null,
+            createdAt: m.createdAt.toISOString(),
+          })),
+      }
+    : null
 
   const paid = order.payments.length > 0
   const snapshot = (order.measurementSnapshot ?? null) as {
@@ -386,6 +433,21 @@ export default async function StudioOrderPage({
           </Card>
         </div>
       </div>
+
+      {/* ── Chat (Step 11) ───────────────────────────────────── */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+          <h2 className="font-display text-h3">Chat with {order.customer.name ?? "the customer"}</h2>
+          <OrderChatCard
+            orderId={order.id}
+            orderNumber={order.number}
+            orderHref={`/studio/orders/${order.id}`}
+            me={{ id: user.id, name: user.name ?? "You" }}
+            other={{ name: order.customer.name ?? "Customer" }}
+            existing={chatExisting}
+          />
+        </CardContent>
+      </Card>
 
       {/* ── Timeline ────────────────────────────────────────────── */}
       <Card>

@@ -23,6 +23,7 @@ import {
   refundPaidOrder,
   revisionsIncluded,
 } from "@/lib/order-flow"
+import { notifyOrderEvent } from "@/lib/notify"
 
 export type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -109,6 +110,15 @@ export async function respondToQuoteAction(orderId: unknown, accept: unknown): P
 
   if (!outcome.ok) return outcome
   await logAudit(user.id, accept ? "order.quote_accept" : "order.quote_decline", `order:${orderId}`, {})
+  await notifyOrderEvent({
+    orderId,
+    actorId: user.id,
+    type: "order.status",
+    title: accept ? "Counter-offer accepted — awaiting escrow payment" : "Counter-offer declined — back to the request",
+    body: accept
+      ? "The customer accepted the new total and due date. Work starts once payment lands in escrow."
+      : "The customer declined the counter-offer — the original request stands.",
+  })
   revalidateOrder(orderId)
   return { ok: true }
 }
@@ -187,6 +197,15 @@ export async function fittingResponseAction(orderId: unknown, input: unknown): P
     approved,
     to: outcome.to,
   })
+  await notifyOrderEvent({
+    orderId,
+    actorId: user.id,
+    type: "order.status",
+    title: approved ? "Fitting approved — work continues" : "Adjustments requested",
+    body: approved
+      ? "The customer approved the fitting — continue the work."
+      : "The customer asked for adjustments at the fitting — see their note on the order page.",
+  })
   revalidateOrder(orderId)
   return { ok: true }
 }
@@ -226,6 +245,13 @@ export async function confirmDeliveryAction(orderId: unknown): Promise<ActionRes
 
   if (!outcome.ok) return outcome
   await logAudit(user.id, "order.confirm_delivery", `order:${orderId}`, {})
+  await notifyOrderEvent({
+    orderId,
+    actorId: user.id,
+    type: "order.completed",
+    title: "Order completed — escrow released",
+    body: "The customer confirmed delivery. The platform fee was deducted and your balance was credited.",
+  })
   revalidateOrder(orderId)
   return { ok: true }
 }
@@ -301,6 +327,19 @@ export async function cancelOrderAction(orderId: unknown, input: unknown): Promi
   await logAudit(user.id, "order.cancel", `order:${orderId}`, {
     mode: outcome.mode,
     reason,
+  })
+  await notifyOrderEvent({
+    orderId,
+    actorId: user.id,
+    type: outcome.mode === "REFUNDED" ? "order.refunded" : "order.cancelled",
+    title:
+      outcome.mode === "REFUNDED"
+        ? "Order cancelled — refund issued"
+        : "Order cancelled",
+    body:
+      outcome.mode === "REFUNDED"
+        ? "The customer cancelled before work started. The full escrow amount was refunded to their payment method."
+        : "The customer cancelled before payment — nothing was charged.",
   })
   revalidateOrder(orderId)
   return { ok: true }

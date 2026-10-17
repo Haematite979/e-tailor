@@ -31,6 +31,8 @@ import { readCart, writeCart } from "@/lib/cart"
 import { formatOrderNumber } from "@/lib/format"
 import { MAX_LENGTH_CM, MIN_LENGTH_CM } from "@/lib/measurements"
 import { measurementInfo } from "@/lib/catalog"
+import { orderSlaHours } from "@/lib/order-flow"
+import { notifyOrderEvent } from "@/lib/notify"
 import type { FulfilmentMethod } from "@/lib/types"
 
 export type PlaceOrderResult =
@@ -275,6 +277,14 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
     items: priced.length,
     subtotalMinor,
     fulfilment,
+  })
+  // Step 11: "new request" to the tailor (the counterparty).
+  await notifyOrderEvent({
+    orderId: created.id,
+    actorId: user.id,
+    type: "order.requested",
+    title: `New request from ${user.name ?? "a customer"}`,
+    body: `${created.number} — ${priced.length} service${priced.length === 1 ? "" : "s"}. Respond within ${orderSlaHours()}h or it expires.`,
   })
 
   revalidatePath("/cart")

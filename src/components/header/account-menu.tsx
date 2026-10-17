@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { CheckIcon, LogOutIcon, ScissorsIcon, ShieldIcon, UserIcon } from "lucide-react"
+import { CheckIcon, LogOutIcon, MessageSquareIcon, ScissorsIcon, ShieldIcon, UserIcon } from "lucide-react"
 
 import { switchRoleAction } from "@/app/actions/auth"
 import {
@@ -99,6 +99,11 @@ export function AccountMenu({
         <DropdownMenuItem asChild>
           <Link href="/account">
             <UserIcon aria-hidden="true" /> My account
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={activeRole === "TAILOR" ? "/studio/messages" : "/messages"}>
+            <MessageSquareIcon aria-hidden="true" /> Messages
           </Link>
         </DropdownMenuItem>
         {isTailor ? (

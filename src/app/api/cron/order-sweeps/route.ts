@@ -1,11 +1,14 @@
 /**
- * POST /api/cron/order-sweeps — the two time-based order rules
- * (Step 10, spec 3.5/5):
+ * POST /api/cron/order-sweeps — the three time-based order rules
+ * (Step 10, spec 3.5/5; due-date reminders + notifications in Step 11):
  *
  *  1. ESCROW AUTO-RELEASE: DELIVERED past `autoReleaseAt` with no dispute
  *     → COMPLETED + ledger release (default window: 72h after delivery)
  *  2. RESPONSE SLA: REQUESTED/QUOTED older than ORDER_SLA_HOURS
  *     (default 24h) → CANCELLED with an expiry event
+ *  3. DUE-SOON REMINDER (Step 11, spec 3.11): paid + in-work orders due
+ *     within 24h → notify both parties (deduped per order per day via a
+ *     scan of yesterday's `order.due_soon` notification rows)
  *
  * Auth: `Authorization: Bearer <CRON_SECRET>`, compared timing-safe.
  * With no CRON_SECRET configured the route refuses everything (a cron
@@ -23,6 +26,8 @@ import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { logAudit } from "@/lib/audit"
 import { completeOrderAndRelease, orderSlaHours } from "@/lib/order-flow"
+import { notifyOrderEvent, notifyUser, orderHrefFor } from "@/lib/notify"
+import type { OrderStatus } from "@prisma/client"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -52,9 +57,59 @@ function authorized(request: Request): boolean {
   return timingSafeEqual(a, b)
 }
 
+/** Orders whose due date lands within the next 24h (spec 3.11). */
+const IN_WORK: OrderStatus[] = ["PAID_ESCROW", "IN_PROGRESS", "ADJUSTMENTS", "READY_FOR_FITTING"]
+
 async function runSweeps() {
   const now = new Date()
   const systemId = await systemActorId()
+
+  // --- 0. Due-soon reminders (Step 11) ------------------------------------
+  // Dedupe: skip (order, user) pairs already reminded in the last 20h.
+  const recentReminders = await db.notification.findMany({
+    where: { type: "order.due_soon", createdAt: { gte: new Date(now.getTime() - 20 * 3600_000) } },
+    select: { userId: true, payload: true },
+    take: 2000,
+  })
+  const reminded = new Set(
+    recentReminders.map((r) => {
+      const p = (r.payload ?? {}) as { orderId?: string }
+      return `${r.userId}:${p.orderId ?? ""}`
+    }),
+  )
+  const dueSoon = await db.order.findMany({
+    where: {
+      status: { in: IN_WORK },
+      dueDate: { gte: now, lte: new Date(now.getTime() + 24 * 3600_000) },
+    },
+    select: {
+      id: true,
+      number: true,
+      dueDate: true,
+      customerId: true,
+      tailor: { select: { userId: true } },
+    },
+    take: 200,
+  })
+  let remindedCount = 0
+  for (const order of dueSoon) {
+    // The where-clause range guarantees dueDate is set on these rows.
+    const due = order.dueDate as Date
+    for (const userId of [order.customerId, order.tailor.userId]) {
+      if (reminded.has(`${userId}:${order.id}`)) continue
+      await notifyUser({
+        userId,
+        type: "order.due_soon",
+        title: `Due soon — ${order.number}`,
+        body: `This order is due ${due.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}.`,
+        href: orderHrefFor(userId, order.customerId, order.id),
+        orderId: order.id,
+      })
+      // also record for THIS run's dedupe window
+      reminded.add(`${userId}:${order.id}`)
+      remindedCount++
+    }
+  }
 
   // --- 1. Escrow auto-release -------------------------------------------
   const releasable = await db.order.findMany({
@@ -76,6 +131,13 @@ async function runSweeps() {
       if (outcome === "released") {
         released++
         await logAudit(systemId, "order.autorelease", `order:${order.id}`, { number: order.number })
+        await notifyOrderEvent({
+          orderId: order.id,
+          actorId: null, // system → both parties
+          type: "order.autoreleased",
+          title: `Escrow released — ${order.number}`,
+          body: "The post-delivery window passed with no report. The platform fee was deducted and the tailor's balance was credited.",
+        })
       }
     } catch (err) {
       console.error(`[sweeps] release failed for ${order.number}`, err)
@@ -112,6 +174,13 @@ async function runSweeps() {
         })
         expired++
         await logAudit(systemId, "order.sla_expire", `order:${order.id}`, { number: order.number })
+        await notifyOrderEvent({
+          orderId: order.id,
+          actorId: null, // system → both parties (customer cares; tailor is informed)
+          type: "order.sla_expired",
+          title: `Request expired — ${order.number}`,
+          body: `No tailor response within the ${orderSlaHours()}h window. Nothing was charged.`,
+        })
       }
     } catch (err) {
       console.error(`[sweeps] expire failed for ${order.number}`, err)
@@ -119,7 +188,14 @@ async function runSweeps() {
     }
   }
 
-  return { released, expired, releaseFailures, expireFailures, scanned: releasable.length + stale.length }
+  return {
+    remindedCount,
+    released,
+    expired,
+    releaseFailures,
+    expireFailures,
+    scanned: dueSoon.length + releasable.length + stale.length,
+  }
 }
 
 export async function POST(request: Request) {

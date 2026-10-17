@@ -16,6 +16,7 @@ import {
 
 import { ListingCard } from "@/components/listings/listing-card"
 import { OrderPanel } from "@/components/listings/order-panel"
+import { InquiryButton } from "@/components/chat/inquiry-button"
 import { RecordView } from "@/components/recently-viewed"
 import { SaveButton } from "@/components/save-button"
 import { Gallery } from "@/components/storefront/gallery"
@@ -283,6 +284,20 @@ export default async function ServicePage({
               packages={service.packages}
               addons={service.addons}
             />
+          </div>
+
+          {/* Pre-order inquiry (Step 11, spec 3.7) */}
+          <div className="mt-4">
+            <InquiryButton
+              listingId={service.id}
+              label={`Message ${service.tailor.businessName}`}
+              variant="secondary"
+              size="lg"
+              className="w-full"
+            />
+            <p className="mt-2 text-center text-micro text-muted-foreground">
+              Ask about fabric, timing or sizing before you order.
+            </p>
           </div>
 
           {/* Tailor mini-card */}

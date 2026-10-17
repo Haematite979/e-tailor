@@ -24,7 +24,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-export type UploadKind = "portfolio" | "listing" | "kyc" | "milestone"
+export type UploadKind = "portfolio" | "listing" | "kyc" | "milestone" | "chat"
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -47,6 +47,7 @@ export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
   listing: ["image/jpeg", "image/png", "image/webp"],
   kyc: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
   milestone: ["image/jpeg", "image/png", "image/webp"],
+  chat: ["image/jpeg", "image/png", "image/webp"],
 }
 
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
@@ -54,6 +55,7 @@ export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   listing: 8 * 1024 * 1024,
   kyc: 10 * 1024 * 1024,
   milestone: 8 * 1024 * 1024,
+  chat: 8 * 1024 * 1024,
 }
 
 export function uploadRoot(): string {
@@ -178,6 +180,35 @@ export function verifyMilestoneSignature(url: string, exp: string | null, sig: s
   const expNum = Number(exp)
   if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
   const expected = createHmac("sha256", milestoneSigningKey()).update(`${url}:${exp}`).digest("hex")
+  if (!/^[a-f0-9]{64}$/.test(sig)) return false
+  const a = Buffer.from(expected, "hex")
+  const b = Buffer.from(sig, "hex")
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+// ---------------------------------------------------------------------------
+// Signed URLs (chat attachments) — same construction, "chat" domain label.
+// Minted only after conversation membership was proven on the server; the
+// files route re-verifies signature + session on every read (Step 11).
+// ---------------------------------------------------------------------------
+
+function chatSigningKey(): string {
+  return createHmac("sha256", process.env.NEXTAUTH_SECRET ?? "dev-only-insecure-key")
+    .update("chat-url-signing:v1")
+    .digest("hex")
+}
+
+export function signChatUrl(url: string, ttlSec = 1800): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec
+  const sig = createHmac("sha256", chatSigningKey()).update(`${url}:${exp}`).digest("hex")
+  return `${url}?exp=${exp}&sig=${sig}`
+}
+
+export function verifyChatSignature(url: string, exp: string | null, sig: string | null): boolean {
+  if (!exp || !sig) return false
+  const expNum = Number(exp)
+  if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
+  const expected = createHmac("sha256", chatSigningKey()).update(`${url}:${exp}`).digest("hex")
   if (!/^[a-f0-9]{64}$/.test(sig)) return false
   const a = Buffer.from(expected, "hex")
   const b = Buffer.from(sig, "hex")

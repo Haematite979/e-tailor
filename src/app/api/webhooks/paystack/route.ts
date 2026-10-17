@@ -25,6 +25,7 @@ import { db } from "@/lib/db"
 import { logAudit } from "@/lib/audit"
 import { postEscrowDeposit } from "@/lib/ledger"
 import { signWebhook } from "@/lib/payments"
+import { notifyOrderEvent } from "@/lib/notify"
 import type { OrderStatus } from "@prisma/client"
 
 export const runtime = "nodejs"
@@ -207,6 +208,15 @@ export async function POST(request: Request) {
           amountMinor: payment.amountMinor,
         },
       )
+      // Step 11: "payment received" to the tailor (the payer is the
+      // actor; the counterparty gets notified).
+      await notifyOrderEvent({
+        orderId: payment.orderId,
+        actorId: payment.order.customerId,
+        type: "order.paid",
+        title: `Payment received — ${payment.order.number}`,
+        body: "The escrow is funded. You can start the work now.",
+      })
     }
   } catch (err) {
     console.error("[webhook] processing error", err)

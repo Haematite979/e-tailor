@@ -271,6 +271,24 @@
     }
   }
 
+  /* Chat (Section 9 "Chat"): LIVE messages enter with a 150ms fade +
+     8px translate; history never animates (the class is only applied to
+     live/optimistic rows, never to server-rendered or loaded-older rows). */
+  .msg-in {
+    animation: msg-in 150ms var(--ease-out);
+  }
+  @keyframes msg-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  /* Typing indicator dots — opacity pulse only. */
+  @keyframes typing-dot {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+  }
+
   /* Skip link — keyboard-only, therefore no animation (7.2 rule 1) */
   .skip-link {
     position: fixed;

@@ -23,6 +23,7 @@ import { logAudit } from "@/lib/audit"
 import { getCurrentUser } from "@/lib/rbac"
 import { rateLimit } from "@/lib/rate-limit"
 import { verifyDeliveryCode } from "@/lib/delivery-code"
+import { notifyOrderEvent } from "@/lib/notify"
 import {
   activeJobCount,
   autoreleaseHours,
@@ -115,6 +116,13 @@ export async function respondToOrderAction(orderId: unknown, input: unknown): Pr
       },
     })
     await logAudit(user.id, "order.decline", `order:${order.id}`, { number: order.number })
+    await notifyOrderEvent({
+      orderId: order.id,
+      actorId: user.id,
+      type: "order.declined",
+      title: `${order.number} was declined`,
+      body: "The tailor couldn't take this request — nothing was charged. Try another tailor or message them to ask why.",
+    })
     revalidateOrder(order.id)
     return { ok: true }
   }
@@ -164,6 +172,13 @@ export async function respondToOrderAction(orderId: unknown, input: unknown): Pr
     number: order.number,
     feeMinor: fee,
     dueInDays: days,
+  })
+  await notifyOrderEvent({
+    orderId: order.id,
+    actorId: user.id,
+    type: "order.accepted",
+    title: `${order.number} was accepted`,
+    body: `Pay the total into escrow to start work — due ${dueDate.toLocaleDateString("en-NG", { dateStyle: "medium" })}.`,
   })
   revalidateOrder(order.id)
   return { ok: true }
@@ -247,6 +262,13 @@ export async function sendCounterOfferAction(orderId: unknown, input: unknown): 
     feeMinor,
     turnaroundDays,
   })
+  await notifyOrderEvent({
+    orderId,
+    actorId: user.id,
+    type: "order.quoted",
+    title: `Counter-offer for ${outcome.number}`,
+    body: `${turnaroundDays} days — “${note.slice(0, 120)}”. Review it on the order page; nothing is charged until you accept and pay.`,
+  })
   revalidateOrder(orderId)
   return { ok: true }
 }
@@ -318,6 +340,13 @@ export async function orderStepAction(orderId: unknown, step: unknown): Promise<
     data: { orderId: order.id, status: def.to, actorId: user.id, note: def.event },
   })
   await logAudit(user.id, def.audit, `order:${order.id}`, { number: order.number })
+  await notifyOrderEvent({
+    orderId: order.id,
+    actorId: user.id,
+    type: "order.status",
+    title: `${order.number} — ${def.event}`,
+    body: `Status is now ${def.to.replaceAll("_", " ").toLowerCase()}.`,
+  })
   revalidateOrder(order.id)
   return { ok: true }
 }
@@ -375,6 +404,13 @@ export async function postMilestoneAction(orderId: unknown, input: unknown): Pro
     number: order.number,
     title,
     photos: photos.length,
+  })
+  await notifyOrderEvent({
+    orderId: order.id,
+    actorId: user.id,
+    type: "order.milestone",
+    title: `New milestone — ${title}`,
+    body: `${photos.length} progress photo${photos.length === 1 ? "" : "s"} on ${order.number}.`,
   })
   revalidateOrder(order.id)
   return { ok: true }
@@ -435,6 +471,13 @@ export async function markDeliveredAction(orderId: unknown, code: unknown): Prom
     number: order.number,
     codeVerified: order.fulfilment === "TAILOR_DELIVERY",
     autoReleaseAt: releaseAt.toISOString(),
+  })
+  await notifyOrderEvent({
+    orderId: order.id,
+    actorId: user.id,
+    type: "order.delivered",
+    title: `${order.number} was delivered`,
+    body: `Confirm it looks good to release payment — or report a problem. Escrow releases automatically ${autoreleaseHours()}h after delivery.`,
   })
   revalidateOrder(order.id)
   return { ok: true }

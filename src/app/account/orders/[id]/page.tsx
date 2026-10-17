@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PayEscrowButton } from "@/components/orders/pay-escrow-button"
+import { OrderChatCard } from "@/components/chat/order-chat-card"
+import type { ChatMessageDTO } from "@/app/actions/chat"
 import {
   CancelPanel,
   DeliveryPanel,
@@ -28,7 +30,7 @@ import {
   revisionsIncluded,
 } from "@/lib/order-flow"
 import { deliveryCode } from "@/lib/delivery-code"
-import { signMilestoneUrl } from "@/lib/storage"
+import { signChatUrl, signMilestoneUrl } from "@/lib/storage"
 import { requireUser } from "@/lib/rbac"
 
 export const metadata: Metadata = { title: "Order" }
@@ -111,6 +113,52 @@ export default async function OrderDetailPage({
     },
   })
   if (!order) notFound()
+
+  // Step 11: the order chat thread, if one exists (created on first
+  // intent — OrderChatCard offers the start button otherwise). Reading
+  // by the orderId unique is safe here: this page already proved this
+  // user owns the order, so any conversation found is theirs.
+  const chat = await db.conversation.findUnique({
+    where: { orderId: order.id },
+    select: {
+      id: true,
+      messages: {
+        orderBy: { createdAt: "desc" },
+        take: 51,
+        select: {
+          id: true,
+          conversationId: true,
+          authorId: true,
+          body: true,
+          attachments: true,
+          readAt: true,
+          createdAt: true,
+          author: { select: { name: true } },
+        },
+      },
+    },
+  })
+  const chatExisting = chat
+    ? {
+        conversationId: chat.id,
+        hasMore: chat.messages.length > 50,
+        messages: chat.messages
+          .slice(0, 50)
+          .reverse()
+          .map<ChatMessageDTO>((m) => ({
+            id: m.id,
+            conversationId: m.conversationId,
+            authorId: m.authorId,
+            authorName: m.author.name ?? "User",
+            body: m.body,
+            attachments: Array.isArray(m.attachments)
+              ? (m.attachments as string[]).map((u) => signChatUrl(u))
+              : [],
+            readAt: m.readAt ? m.readAt.toISOString() : null,
+            createdAt: m.createdAt.toISOString(),
+          })),
+      }
+    : null
 
   const paidDeposit = order.payments.some((p) => p.kind === "ESCROW_DEPOSIT" && p.status === "SUCCESS")
   // Step 10 (D-043): escrow payment unlocks only after the tailor accepts
@@ -469,6 +517,21 @@ export default async function OrderDetailPage({
           </CardContent>
         </Card>
       ) : null}
+
+      {/* Chat (Step 11, spec 2.1: order pages include chat) */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+          <h2 className="font-display text-h3">Chat with {order.tailor.businessName}</h2>
+          <OrderChatCard
+            orderId={order.id}
+            orderNumber={order.number}
+            orderHref={`/account/orders/${order.id}`}
+            me={{ id: user.id, name: user.name ?? "You" }}
+            other={{ name: order.tailor.businessName }}
+            existing={chatExisting}
+          />
+        </CardContent>
+      </Card>
 
       {/* Timeline */}
       <Card>

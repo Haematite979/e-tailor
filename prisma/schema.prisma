@@ -76,6 +76,11 @@ model User {
   email     String?  @unique
   phone     String?  @unique
   roles     Json // Role[] — TS union in src/lib/types.ts (Json on SQLite dev; Role[] on Postgres)
+  // Notification channel preferences (Step 11, spec 3.11). Shape:
+  //   { email: { orders, messages, money }, sms: { orders, messages, money } }
+  // null = defaults (email: orders+money on, messages off; sms: all off).
+  // In-app bell rows are always written — the bell is core UX (D-053).
+  notificationPrefs Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -63,26 +63,34 @@ src/
       onboarding/         # become-a-tailor wizard (any signed-in user)
       listings/           # service manager + new/[id]/edit wizard
       orders/             # order board + [id] tailor workspace (Step 10)
+      messages/           # tailor-side inbox + threads (Step 11)
     tailors/[slug]/       # public storefront (ISR, JSON-LD, tabs)
     services/[slug]/      # public service page (ISR, JSON-LD, order panel)
     cart/                 # per-tailor cart groups (cookie-backed, D-036)
     checkout/             # measurements → delivery → review wizard
     signin/               # 2-step phone-OTP form
     after-signin/         # role-aware post-login bounce
+    messages/             # customer-side inbox + threads (Step 11)
     account/orders/       # order list + [id]: confirmation, pay-into-escrow,
-                          # quote/fitting/delivery cards, receipts, timeline
+                          # quote/fitting/delivery cards, receipts, timeline,
+                          # embedded order chat (Step 11)
     account/measurements/ # measurement profile manager
     account/addresses/    # address book (map pin)
+    account/settings/     # notification preferences (Step 11)
     actions/              # server actions: auth, onboarding, admin-kyc,
                           # listings, cart, measurements, addresses, orders,
-                          # payments, order-tailor, order-customer
+                          # payments, order-tailor, order-customer, chat,
+                          # notifications
     api/auth/             # NextAuth handler + OTP request endpoint
+    api/events/           # per-session SSE stream (Step 11 realtime)
     api/uploads/          # multipart upload (portfolio | listing | kyc |
-                          # milestone — tailor-only)
-    api/files/            # public assets + signed private KYC/milestone reads
+                          # milestone — tailor-only | chat)
+    api/files/            # public assets + signed private KYC/milestone/
+                          # chat reads
     api/geocode/          # Nominatim proxy (rate-limited, cached)
     api/webhooks/paystack/  # signature-verified, idempotent payment webhook
-    api/cron/order-sweeps/  # guarded auto-release + SLA sweeps (Step 10)
+    api/cron/order-sweeps/  # guarded sweeps: due-soon reminders,
+                          # auto-release, SLA expiry (Steps 10–11)
     dev/pay/              # DEV-ONLY payment simulator (404s with real keys)
   components/
     auth/signin-form.tsx  # phone → code steps, dev-code display
@@ -477,6 +485,84 @@ scripts/
   auto-release/SLA sweeps (fixtures in `check-order-flow.ts` cover
   the backdated cases).
 
+## Chat & notifications (Step 11)
+
+- **Realtime** (D-051): an in-process event bus (`src/lib/events.ts`,
+  channel = userId) + one SSE stream per signed-in session
+  (`GET /api/events`, 25s heartbeat, auto-reconnect + refetch
+  catch-up — no replay buffer). One EventSource per tab shared by
+  every consumer (header badges, open panel) via `src/lib/live-client.ts`.
+  Typing indicators are pure SSE (3s throttled pings, 4s expiry,
+  never persisted). Single-instance by design; Redis pub/sub is a
+  one-file swap for multi-instance.
+- **Chat surfaces** (D-052): `/messages` + `/messages/[id]` (customer)
+  and `/studio/messages` + `/studio/messages/[id]` (tailor) with
+  shared components; a compact ChatPanel embedded on BOTH order
+  detail pages; "Message {tailor}" on listing pages starts a
+  pre-order inquiry. Order chats are created lazily ("Start the order
+  chat") and are unique-keyed on `Conversation.orderId`; every chat
+  query requires structural membership (customer OR tailor of the
+  thread).
+- **Panel behaviour** (spec Section 9 "Chat"): live messages enter
+  with a 150ms fade/translate — history NEVER animates (live-row
+  tracking, not a class on server-rendered rows); scroll anchoring
+  with a "New messages ↓" pill; optimistic sends deduped against the
+  SSE echo; read receipts as single/double ticks; "Load older" pages
+  50 at a time with viewport anchoring; image attachments upload via
+  `/api/uploads` (`chat` kind, images only, 8MB) and serve through
+  30-min HMAC signed URLs (`chat-url-signing:v1`) that open in the
+  shared lightbox.
+- **Off-platform guardrails** (D-054, spec 3.7): NG + international
+  phone numbers, emails and http/www links are detected on send in
+  PRE-PAYMENT conversations only (inquiries always; order chats until
+  PAID_ESCROW). The message still sends; the sender sees a calm
+  non-accusatory banner; an AuditLog row (`chat.leakage_suspected`)
+  feeds the Step 15 fraud pass.
+- **Notifications** (D-053, spec 3.11): a typed event catalog
+  (`src/lib/notify.ts`) + `notifyOrderEvent()` — one line wired into
+  every Step 10 action, the payment webhook and the sweeps, so every
+  status change notifies the counterparty (system sweeps → both).
+  Channels: in-app bell rows (always on — core UX) + live SSE push +
+  email/SMS fallback gated by `User.notificationPrefs` (2 channels ×
+  orders/messages/money; defaults: email orders+money, SMS off).
+  Email runs on the SMS provider pattern (dev logger now,
+  `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` later). `message.received`
+  writes no bell row — the live Messages badge is the in-app signal.
+- **Due-date reminders** joined the cron route as sweep #0: paid
+  in-work orders due within 24h notify both parties, deduped per
+  order per day via a scan of yesterday's `order.due_soon` rows.
+- **Header**: Messages icon + notification bell with server-rendered
+  counts that stay live over SSE; the bell popover lists the ten most
+  recent notifications with mark-all-read. Below `sm` the theme toggle
+  and cart badge move into the mobile drawer so the header (now two
+  icon groups richer) still fits 390px with 44px targets.
+- **Verification** (`scripts/check-chat.ts`, 65 checks): leakage
+  battery (hits + false-negative set + pre-payment scoping); bus
+  pub/sub/unsubscribe/unknown-recipient/throwing-listener; prefs
+  defaults + merges; signed-URL validity/expiry/tamper/traversal;
+  unauthenticated HTTP probes (SSE 401, uploads 401, chat files 403 ×
+  signature/session); orderId-unique idempotency, read-receipt
+  conditional semantics, scoped unread counts, Json round-trip;
+  notifyUser rows + skipInApp, counterparty resolution, role-aware
+  hrefs; sweeps due-soon dedupe + SLA/expiry notifications; ledger
+  balance after cleanup. Two-session browser E2E (Ngozi customer,
+  Amaka tailor): inquiry from a listing → live badge tick on the
+  tailor's idle tab → thread open clears the badge via the read echo
+  → double-tick on the customer's side → typing indicator → live
+  reply → leakage nudge (message still sends, audit row written) →
+  photo attachment round-trip with lightbox → order-chat embed on
+  both order pages → "Start work" ticks the customer's bell live →
+  prefs toggle gates the dev-email fallback → long history "Load
+  older" (51 → 58 rows, button retires) → dark mode + 390px mobile
+  with no h-scroll. Screenshots `scripts/verify-67…82`.
+- **Demo flow**: sign in as Ngozi (`08012345678`) → open a listing →
+  "Message {tailor}" → send a message (try including a phone number
+  to see the nudge) → in a second browser as Amaka (`0800000002`)
+  watch the Messages badge tick, open the thread (the badge clears),
+  reply (Ngozi sees it live + typing dots) → toggle Settings →
+  Notifications → Email → Messages on, then receive the dev-log email
+  on the next message.
+
 ## Motion & accessibility rules (enforced)
 
 - No `transition: all` anywhere in `src/` — exact properties only.
@@ -508,4 +594,7 @@ scripts/
 10. ✅ Order lifecycle: accept/counter-offer, status pipeline, event log,
     milestones, fitting rounds, delivery confirmation code, auto-release +
     SLA sweeps, cancellation matrix, studio board + workspace
+11. ✅ Chat (realtime SSE) + notifications: order chats + listing
+    inquiries, attachments, read receipts, typing, leakage guardrails,
+    in-app bell + email/SMS fallback, due-date reminder sweep
 …(see the spec for the full ladder; each step lands with its own review)

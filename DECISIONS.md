@@ -653,12 +653,101 @@ ran out of rounds a listing promised.
 
 ---
 
+## D-051 · Step 11 · Realtime is SSE over an in-process bus — no Pusher/Redis at launch
+**Decision:** a plain in-process pub/sub (`src/lib/events.ts`, channel =
+userId, Map on globalThis) + one `GET /api/events` SSE stream per signed-in
+session (25s heartbeat, `retry: 3000` reconnect hint, named events). The
+client (`src/lib/live-client.ts`) keeps ONE EventSource per tab behind a
+subscriber registry (browsers cap same-domain SSE), and turns the server's
+second `ready` event into a synthetic `reconnect` so consumers refetch
+what they missed — no server-side replay buffer.
+**Why:** the launch target is a single self-hosted instance (D-001), so
+an external realtime service is cost + a second failure domain for zero
+launch-scale benefit. The bus surface is three functions
+(`subscribe`/`publish`/`connectionCount`); swapping in Redis pub/sub for
+multi-instance is a one-file change. Typing indicators are pure SSE (4s
+client expiry) and never persisted.
+
+## D-052 · Step 11 · Chat membership is structural; order chats are unique-keyed, inquiries get-or-create
+**Decision:** every chat query requires the caller to be the
+conversation's customer or its tailor in the WHERE clause (the Step 10
+ownership discipline). Order conversations are created lazily — a
+"Start the order chat" button, never on page views — and are
+race-safe via the `Conversation.orderId` unique (read-first
+get-or-create). Listing inquiries (customerId + listingId + no order)
+are get-or-create best-effort; there is no composite unique on the
+nullable triple, so a rare duplicate thread is possible under
+concurrent creates on Postgres (benign; SQLite's single writer makes
+it impossible in dev).
+**Why:** chats leak order/milestone/photo context, so they need the
+same trust boundary as orders; lazy creation keeps Conversation rows
+meaningful (a thread exists because someone wanted to talk) and makes
+page GETs side-effect free.
+
+## D-053 · Step 11 · The bell always rings: in-app rows are not preference-gated; message-received never writes one
+**Decision:** in-app Notification rows are ALWAYS written for order
+events — the bell is core UX, not a subscribable channel. Preferences
+(spec 3.11 "per event type") are a v1 matrix of two channels (email,
+SMS) × three categories (orders, messages, money) on
+`User.notificationPrefs` (nullable Json; defaults: email orders+money,
+messages off; SMS all off). `message.received` writes NO bell row — the
+live Messages badge is the in-app signal — and only fans out to
+email/SMS per prefs.
+**Why:** letting users mute the bell fragments the order state machine's
+"every status change notifies" contract (spec 3.5); a 2×3 matrix is
+honest to "per event type" at v1 scale without a 16-toggle settings
+page. Chat already has a dedicated live surface, so a second bell entry
+per message would double-count.
+
+## D-054 · Step 11 · Off-platform leakage: nudge in pre-payment chat only, audit always
+**Decision:** regex battery (NG mobiles incl. spaced forms, +234/intl
+numbers, emails, http/www links — evaluated email → link → phone so a
+wa.me URL reports as a link) runs on SEND, only while the conversation
+is pre-payment (listing inquiries always; order chats until
+PAID_ESCROW). The message still sends; the sender sees a calm,
+non-accusatory banner (spec 3.7 wording), and an AuditLog row
+(`chat.leakage_suspected`, with kind + order status) feeds the Step 15
+fraud pass. False negatives are preferred over false positives: bare
+domains, prices, order numbers never trigger.
+**Why:** blocking would just move the conversation to WhatsApp
+unlogged; the goal is friction + a paper trail. Paid threads are exempt
+because couriers/contact handover are legitimate post-escrow.
+
+## D-055 · Step 11 · Read receipts are one conditional flip; the reader's own badge listens to the echo
+**Decision:** `markRead` is a conditional `updateMany` (counterparty's
+unread rows → now) — concurrent reads race safely and re-reads no-op.
+The published `read` event carries the flipped `count` and goes to BOTH
+parties: the counterparty's ticks flip (single → double check), and the
+reader's own header badge decrements — opening a thread clears its
+messages from the badge without a refetch.
+**Why:** one event, two consumers, no polling; the count-in-payload
+keeps the badge exact under multi-tab use.
+
+---
+
 ### Open questions for later steps
 - **Order-reference images (Step 10/11):** `OrderItem.refImages` ships
   as `[]` — the direct-purchase checkout collects notes + fabric
-  source, but photo upload waits for the order workspace/chat where
-  the photos actually get viewed (custom-request flow, spec 3.5).
-  Needs an upload kind + viewer before it's useful.
+  source. Step 11's order chat now gives those photos a natural home
+  (chat attachments are order-scoped), so the remaining question is
+  whether the tailor workspace ALSO surfaces a dedicated reference-photo
+  strip from `refImages`, or chat alone is the v1 answer. Custom-request
+  flow (spec 3.5) will settle it.
+- **Message reporting/blocking + upload moderation (spec 3.7/13,
+  Step 15):** the leakage audit trail exists (`chat.leakage_suspected`);
+  the report/block UI and image content moderation land with the admin
+  console that consumes them.
+- **Chat virtualization (spec 10, launch hardening):** history pages 50
+  at a time via "Load older"; true virtualization (e.g. virtua/react-virt
+  on the message list) is deferred until real volume exists.
+- **Realtime under multi-instance (D-051):** the in-process bus is
+  single-instance by design; when horizontal scaling lands, swap
+  `src/lib/events.ts` for Redis pub/sub (same function surface) and
+  sticky sessions or a per-user fanout topic.
+- **Production email (D-053, launch):** Resend is wired behind the
+  provider pattern with a dev logger; set `EMAIL_PROVIDER=resend` +
+  `RESEND_API_KEY` + a verified `EMAIL_FROM` domain before launch.
+  HTML templates for the six key events are a nice-to-have after that.
 - **Order-placement rate limiting (launch hardening):** `placeOrder`
   is session-gated and re-validates everything, but has no per-user
   rate limit — spec 13 doesn't list it. Revisit with the fraud-signal
@@ -669,10 +758,11 @@ ran out of rounds a listing promised.
   if it confuses users.
 - **Orphaned upload cleanup (launch hardening):** files uploaded but never
   submitted (abandoned wizard sessions) accumulate in `uploads/`
-  (portfolio, listing, kyc, milestone). Queue a sweeper that deletes files
-  older than N days not referenced by any PortfolioItem/Listing.media/
-  KycSubmission/Milestone.photos row. Milestone uploads make this
-  slightly more urgent — the E2E itself left unreferenced probe photos.
+  (portfolio, listing, kyc, milestone, chat). Queue a sweeper that deletes
+  files older than N days not referenced by any PortfolioItem/Listing.media/
+  KycSubmission/Milestone.photos/Message.attachments row. Milestone and
+  chat uploads make this slightly more urgent — the E2Es left
+  unreferenced probe photos.
 - **Listing blackout dates (spec 3.2):** capacity control is enforced at
   acceptance (Step 10 — active jobs ≥ `maxConcurrentJobs` blocks accept),
   but blackout dates have no UI yet; natural home is the

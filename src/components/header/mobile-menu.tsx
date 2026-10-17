@@ -3,10 +3,11 @@
 import * as React from "react"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { CheckIcon, LogOutIcon, ScissorsIcon, ShieldIcon, ShoppingBagIcon, UserIcon } from "lucide-react"
+import { CheckIcon, LogOutIcon, MessageSquareIcon, ScissorsIcon, ShieldIcon, ShoppingBagIcon, UserIcon } from "lucide-react"
 
 import { switchRoleAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
 import {
   Drawer,
   DrawerContent,
@@ -124,6 +125,13 @@ export function MobileMenu({
                 >
                   <UserIcon className="size-4" aria-hidden="true" /> My account
                 </Link>
+                <Link
+                  href={activeRole === "TAILOR" ? "/studio/messages" : "/messages"}
+                  onClick={close}
+                  className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                >
+                  <MessageSquareIcon className="size-4" aria-hidden="true" /> Messages
+                </Link>
                 {isTailor ? (
                   <Link
                     href="/studio"
@@ -164,6 +172,11 @@ export function MobileMenu({
                 >
                   <LogOutIcon aria-hidden="true" /> Sign out
                 </Button>
+                {/* Theme lives here on mobile — the header toggle hides
+                    below sm to make room for Messages + bell (Step 11). */}
+                <div className="flex justify-end pt-1">
+                  <ThemeToggle />
+                </div>
               </>
             ) : (
               <>
@@ -177,6 +190,9 @@ export function MobileMenu({
                     Become a tailor
                   </Link>
                 </Button>
+                <div className="flex justify-end pt-1">
+                  <ThemeToggle />
+                </div>
               </>
             )}
           </div>

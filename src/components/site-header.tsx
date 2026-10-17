@@ -4,9 +4,11 @@ import { Logo } from "@/components/logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { AccountMenu } from "@/components/header/account-menu"
 import { CartBadge } from "@/components/header/cart-badge"
+import { LiveBadges } from "@/components/header/live-badges"
 import { MobileMenu } from "@/components/header/mobile-menu"
 import { Button } from "@/components/ui/button"
 import { cartCount, readCart } from "@/lib/cart"
+import { db } from "@/lib/db"
 import { getActiveRole, getCurrentUser } from "@/lib/rbac"
 
 const NAV_LINKS = [
@@ -20,11 +22,50 @@ const NAV_LINKS = [
  * mobile drawer adapt to the signed-in user's DB roles (Step 4). The cart
  * badge shows the cookie cart's count (Step 8) — anonymous carts included,
  * per spec 3.1 "browse without an account, prompted at checkout".
+ *
+ * Step 11: the Messages icon + notification bell render with server-computed
+ * counts and stay live over the shared SSE stream (client side).
  */
 export async function SiteHeader() {
   const user = await getCurrentUser()
   const activeRole = user ? await getActiveRole(user) : null
   const cartItems = await readCart()
+
+  let badges: React.ReactNode = null
+  if (user) {
+    const [convs, unreadNotifications, recent] = await Promise.all([
+      db.conversation.findMany({
+        where: { OR: [{ customerId: user.id }, { tailor: { userId: user.id } }] },
+        select: { _count: { select: { messages: { where: { authorId: { not: user.id }, readAt: null } } } } },
+      }),
+      db.notification.count({ where: { userId: user.id, readAt: null } }),
+      db.notification.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      }),
+    ])
+    badges = (
+      <LiveBadges
+        meId={user.id}
+        initialUnreadMessages={convs.reduce((sum, c) => sum + c._count.messages, 0)}
+        initialUnreadNotifications={unreadNotifications}
+        initialNotifications={recent.map((row) => {
+          const p = (row.payload ?? {}) as { title?: string; body?: string; href?: string | null }
+          return {
+            id: row.id,
+            type: row.type,
+            title: p.title ?? "Update",
+            body: p.body ?? "",
+            href: p.href ?? null,
+            readAt: row.readAt ? row.readAt.toISOString() : null,
+            createdAt: row.createdAt.toISOString(),
+          }
+        })}
+        messagesHref={activeRole === "TAILOR" ? "/studio/messages" : "/messages"}
+      />
+    )
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
@@ -53,8 +94,16 @@ export async function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <ThemeToggle />
-          <CartBadge initialCount={cartCount(cartItems)} />
+          {/* Below sm, theme + cart live in the mobile drawer — the
+              header keeps hamburger, logo, Messages, bell and avatar
+              within 390px (Step 11 header grew by two icon groups). */}
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
+          {badges}
+          <div className="hidden sm:block">
+            <CartBadge initialCount={cartCount(cartItems)} />
+          </div>
           {user ? (
             <AccountMenu user={user} activeRole={activeRole} />
           ) : (
