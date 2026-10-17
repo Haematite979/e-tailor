@@ -44,6 +44,10 @@ export type NotifyEventType =
   | "order.autoreleased" // both: escrow auto-released
   | "message.received" // email/SMS only — live badge is the in-app signal
   | "chat.inquiry" // tailor: new pre-order inquiry
+  | "review.received" // tailor: a completed order was reviewed (Step 12)
+  | "review.reply_posted" // customer: the tailor replied to their review
+  | "performance.warning" // tailor: metrics below thresholds — fix or suspend
+  | "performance.suspended" // tailor: suspended for poor performance
 
 export type PrefCategory = "orders" | "messages" | "money"
 
@@ -64,6 +68,10 @@ const CATEGORY_BY_EVENT: Record<NotifyEventType, PrefCategory> = {
   "order.autoreleased": "money",
   "message.received": "messages",
   "chat.inquiry": "messages",
+  "review.received": "orders",
+  "review.reply_posted": "orders",
+  "performance.warning": "orders",
+  "performance.suspended": "orders",
 }
 
 // ---------------------------------------------------------------------------

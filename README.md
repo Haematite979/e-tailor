@@ -71,6 +71,7 @@ src/
     signin/               # 2-step phone-OTP form
     after-signin/         # role-aware post-login bounce
     messages/             # customer-side inbox + threads (Step 11)
+    studio/reviews/       # tailor reviews + metrics + replies (Step 12)
     account/orders/       # order list + [id]: confirmation, pay-into-escrow,
                           # quote/fitting/delivery cards, receipts, timeline,
                           # embedded order chat (Step 11)
@@ -83,6 +84,7 @@ src/
                           # notifications
     api/auth/             # NextAuth handler + OTP request endpoint
     api/events/           # per-session SSE stream (Step 11 realtime)
+    api/files/review/     # public review photos (Step 12)
     api/uploads/          # multipart upload (portfolio | listing | kyc |
                           # milestone — tailor-only | chat)
     api/files/            # public assets + signed private KYC/milestone/
@@ -580,6 +582,51 @@ scripts/
 - Money, measurements and order numbers render with tabular numerals
   (`.tnum`).
 
+## Reviews & performance scoring (Step 12)
+
+- **Reviews** (D-058, spec 3.8): only customers with a COMPLETED order
+  can review — eligibility is structural (mine + COMPLETED + unreviewed
+  in one WHERE clause; `Review.orderId` is unique so double submits
+  collapse). Overall + fit/quality/communication/timeliness stars,
+  10–2000-char body, up to 4 photos in the public `review` upload kind
+  (`/api/files/review/…`, unsigned like portfolio — they render on the
+  storefront). No customer edit/delete (moderation is Step 15). The
+  tailor reply is one editable slot; the customer is notified on the
+  first post only. The order page shows the form on COMPLETED orders
+  and the posted review afterwards.
+- **Performance metrics** (D-057): all six numbers (rating avg/count,
+  completion, on-time, median response minutes, dispute rate) are
+  recomputed from source rows by `src/lib/performance.ts` inside the
+  caller's transaction at every transition that can move them (review
+  submit, accept/counter-offer/decline, delivery, completion, refund,
+  cancellation, SLA expiry). Median — not mean — response time; on-time
+  judged at DELIVERED vs dueDate, unjudgeable rows excluded; null (not
+  0) when there's no sample.
+- **Escalation ladder** (D-059, spec 3.8 "warnings, then suspension"):
+  sweep #4 in `/api/cron/order-sweeps` — ACTIVE tailors breaching the
+  env-tunable thresholds get one warning; still breaching after
+  `PERF_SUSPEND_AFTER_DAYS` (default 7) → SUSPENDED (out of search,
+  storefront 404s). Recovery clears the warning. Un-suspension is a
+  Step 15 admin action.
+- **Surfaces**: storefront Reviews tab (distribution histogram + latest
+  10 with replies and photos, AggregateRating JSON-LD already shipped in
+  Step 6), `/studio/reviews` (all reviews + the five metrics + reply
+  forms + warning banner), studio dashboard reputation card gains
+  completion/dispute lines and a reviews link, account/mobile menus
+  gain "My reviews".
+- **Seed** (D-060): 22 historical orders (payments + balanced journals +
+  full event chains) and 20 reviews are seeded, then the SAME
+  recompute engine derives every metric — the numbers you see in the
+  demo come from the same code path production uses.
+
+Try it: sign in as Ngozi (`08012345678`), complete an order (see the
+Step 10 walkthrough), then review it from the order page — photos
+included. Sign in as Amaka (`0800000002`) → Studio → Reviews to reply
+and watch the storefront update. `bun scripts/check-reviews.ts` runs
+the 59-check adversarial suite (metric math vs fixtures, thresholds,
+the full ladder over HTTP with backdated warnings, review integrity,
+ledger balance).
+
 ## Build order (spec Section 14)
 
 1. ✅ Scaffold: tokens, dark mode, layout shell, Toaster (fonts re-skinned post-Step-11: Figtree + Geist Mono, see DECISIONS D-056)
@@ -597,4 +644,7 @@ scripts/
 11. ✅ Chat (realtime SSE) + notifications: order chats + listing
     inquiries, attachments, read receipts, typing, leakage guardrails,
     in-app bell + email/SMS fallback, due-date reminder sweep
+12. ✅ Reviews + performance scoring: eligibility-gated reviews with
+    photos + replies, the metrics recompute engine, and the
+    warning→suspension escalation sweep
 …(see the spec for the full ladder; each step lands with its own review)

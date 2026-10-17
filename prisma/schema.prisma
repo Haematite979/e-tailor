@@ -118,6 +118,14 @@ model TailorProfile {
   ratingCount         Int          @default(0)
   onTimeRate          Float?
   responseMinutesAvg  Int?
+  // Step 12 performance scoring (spec 3.8): the four trust metrics are
+  // denormalised on the profile and recomputed from source rows by
+  // src/lib/performance.ts at every transition that can change them.
+  completionRate      Float?
+  disputeRate         Float?
+  // Ladder state for the poor-performance escalation (warning →
+  // suspension): { ladder: "CLEAN"|"WARNED", warnedAt?, violations? }
+  perfState           Json?
   verifiedAt          DateTime?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt

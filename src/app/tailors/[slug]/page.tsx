@@ -13,6 +13,8 @@ import { ListingCard } from "@/components/listings/listing-card"
 import { RecordView } from "@/components/recently-viewed"
 import { SaveButton } from "@/components/save-button"
 import { PortfolioGrid } from "@/components/storefront/portfolio-grid"
+import { ReviewCard } from "@/components/reviews/review-card"
+import { StarRating } from "@/components/reviews/star-rating"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatRating } from "@/lib/format"
@@ -201,40 +203,64 @@ export default async function StorefrontPage({
 
         <TabsContent value="reviews" className="mt-6">
           {store.ratingCount > 0 ? (
-            <Card className="max-w-md">
-              <CardContent className="flex items-center gap-4 p-6">
-                <p className="tnum font-display text-h1 font-semibold text-foreground">
-                  {formatRating(store.ratingAvg)}
-                </p>
-                <div className="flex flex-col gap-1">
-                  <p className="flex items-center gap-1" aria-hidden="true">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <StarIcon
-                        key={i}
-                        className={`size-4 ${
-                          i < Math.round(store.ratingAvg)
-                            ? "fill-warning text-warning"
-                            : "text-border"
-                        }`}
-                      />
-                    ))}
+            <div className="flex flex-col gap-6">
+              {/* Summary: big number + distribution histogram */}
+              <div className="flex flex-col gap-6 rounded-lg border border-border bg-surface p-5 sm:flex-row sm:items-center sm:gap-10">
+                <div className="flex shrink-0 flex-col items-center gap-1 sm:items-start">
+                  <p className="tnum font-display text-h1 font-semibold text-foreground">
+                    {formatRating(store.ratingAvg)}
                   </p>
+                  <StarRating value={store.ratingAvg} />
                   <p className="text-small text-muted-foreground">
-                    Based on {store.ratingCount} completed order
-                    {store.ratingCount === 1 ? "" : "s"}
+                    {store.ratingCount} review{store.ratingCount === 1 ? "" : "s"} from completed orders
                   </p>
                 </div>
-              </CardContent>
-            </Card>
-          ) : null}
-          <div className="mt-4 rounded-lg border border-dashed border-border bg-surface-2 p-10 text-center">
-            <p className="font-display text-h3">Reviews arrive with completed orders</p>
-            <p className="mt-1 flex items-center justify-center gap-1.5 text-small text-muted-foreground">
-              <ClockIcon className="size-3.5" aria-hidden="true" />
-              Only customers with a completed order can review — that&apos;s
-              how ratings here stay honest.
-            </p>
-          </div>
+                <ul className="flex w-full flex-col gap-1.5" aria-label="Rating distribution">
+                  {store.ratingDistribution.map((d) => {
+                    const pct =
+                      store.ratingCount > 0 ? Math.round((d.count / store.ratingCount) * 100) : 0
+                    return (
+                      <li key={d.stars} className="flex items-center gap-2 text-small">
+                        <span className="tnum w-8 shrink-0 text-muted-foreground">{d.stars}★</span>
+                        <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                          <span
+                            className="block h-full rounded-full bg-accent"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </span>
+                        <span className="tnum w-8 shrink-0 text-right text-muted-foreground">
+                          {d.count}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+
+              {/* Latest reviews */}
+              <ul className="flex flex-col gap-3">
+                {store.reviews.map((review) => (
+                  <li key={review.id}>
+                    <ReviewCard
+                      review={{
+                        ...review,
+                        photos: Array.isArray(review.photos) ? review.photos : [],
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-border bg-surface-2 p-10 text-center">
+              <p className="font-display text-h3">Reviews arrive with completed orders</p>
+              <p className="mt-1 flex items-center justify-center gap-1.5 text-small text-muted-foreground">
+                <ClockIcon className="size-3.5" aria-hidden="true" />
+                Only customers with a completed order can review — that&apos;s
+                how ratings here stay honest.
+              </p>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

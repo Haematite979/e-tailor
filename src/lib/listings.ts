@@ -39,6 +39,21 @@ export type StorefrontPortfolioItem = {
   caption: string | null
 }
 
+export type StorefrontReview = {
+  id: string
+  rating: number
+  fit: number
+  quality: number
+  communication: number
+  timeliness: number
+  body: string
+  photos: string[]
+  tailorReply: string | null
+  createdAt: Date
+  authorName: string | null
+  orderNumber: string
+}
+
 export type StorefrontData = {
   id: string
   slug: string
@@ -57,6 +72,9 @@ export type StorefrontData = {
   categoryNames: string[]
   listings: StorefrontListing[]
   portfolio: StorefrontPortfolioItem[]
+  /** Latest 10 approved reviews (Step 12) + the 5→1 histogram counts. */
+  reviews: StorefrontReview[]
+  ratingDistribution: { stars: number; count: number }[]
 }
 
 const listingSelect = {
@@ -141,6 +159,32 @@ export async function getStorefront(slug: string): Promise<StorefrontData | null
       })
     : []
 
+  // Reviews (Step 12): approved only, latest first, 10 on the page.
+  const reviewRows = await db.review.findMany({
+    where: { order: { tailorId: tailor.id }, approved: true },
+    orderBy: { createdAt: "desc" },
+    take: 10,
+    select: {
+      id: true,
+      rating: true,
+      fit: true,
+      quality: true,
+      communication: true,
+      timeliness: true,
+      body: true,
+      photos: true,
+      tailorReply: true,
+      createdAt: true,
+      order: { select: { number: true, customer: { select: { name: true } } } },
+    },
+  })
+  const distributionRows = await db.review.groupBy({
+    by: ["rating"],
+    where: { order: { tailorId: tailor.id }, approved: true },
+    _count: { rating: true },
+  })
+  const distMap = new Map(distributionRows.map((r) => [r.rating, r._count.rating]))
+
   return {
     id: tailor.id,
     slug: tailor.slug,
@@ -159,6 +203,24 @@ export async function getStorefront(slug: string): Promise<StorefrontData | null
     categoryNames: categories.map((c) => c.name),
     listings: tailor.listings.map(toStorefrontListing),
     portfolio: tailor.portfolio,
+    reviews: reviewRows.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      fit: r.fit,
+      quality: r.quality,
+      communication: r.communication,
+      timeliness: r.timeliness,
+      body: r.body,
+      photos: Array.isArray(r.photos) ? (r.photos as string[]) : [],
+      tailorReply: r.tailorReply,
+      createdAt: r.createdAt,
+      authorName: r.order.customer.name,
+      orderNumber: r.order.number,
+    })),
+    ratingDistribution: [5, 4, 3, 2, 1].map((stars) => ({
+      stars,
+      count: distMap.get(stars) ?? 0,
+    })),
   }
 }
 

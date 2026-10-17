@@ -23,6 +23,7 @@ import {
   refundPaidOrder,
   revisionsIncluded,
 } from "@/lib/order-flow"
+import { recomputeTailorMetrics } from "@/lib/performance"
 import { notifyOrderEvent } from "@/lib/notify"
 
 export type ActionResult = { ok: true } | { ok: false; error: string }
@@ -279,7 +280,7 @@ export async function cancelOrderAction(orderId: unknown, input: unknown): Promi
   const outcome = await db.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id: orderId, customerId: user.id },
-      select: { id: true, number: true, status: true },
+      select: { id: true, number: true, status: true, tailorId: true },
     })
     if (!order) return { ok: false as const, error: "That order isn't yours." }
 
@@ -313,6 +314,8 @@ export async function cancelOrderAction(orderId: unknown, input: unknown): Promi
           note: `Cancelled by the customer — ${reason}`,
         },
       })
+      // Terminal non-completion for the tailor's metrics (Step 12).
+      await recomputeTailorMetrics(order.tailorId, tx)
       return { ok: true as const, mode: "CANCELLED" as const }
     }
 

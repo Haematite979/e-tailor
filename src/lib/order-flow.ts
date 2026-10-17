@@ -20,6 +20,7 @@ import type { OrderStatus, Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
 import { postEscrowRelease, postFullRefund } from "@/lib/ledger"
+import { recomputeTailorMetrics } from "@/lib/performance"
 import { resolveCommissionBps } from "@/lib/payments"
 
 type Tx = Prisma.TransactionClient
@@ -177,6 +178,9 @@ export async function completeOrderAndRelease(
     },
   })
 
+  // Completion moves the completion-rate numerator (Step 12).
+  await recomputeTailorMetrics(order.tailorId, tx)
+
   return "released"
 }
 
@@ -200,7 +204,7 @@ export async function refundPaidOrder(
 ): Promise<RefundOutcome> {
   const order = await tx.order.findUnique({
     where: { id: args.orderId },
-    select: { id: true, number: true, status: true },
+    select: { id: true, number: true, status: true, tailorId: true },
   })
   if (!order) throw new Error("order not found")
 
@@ -244,6 +248,10 @@ export async function refundPaidOrder(
       }`,
     },
   })
+
+  // A refund is a terminal non-completion — it moves the denominator
+  // (Step 12).
+  await recomputeTailorMetrics(order.tailorId, tx)
 
   return "refunded"
 }

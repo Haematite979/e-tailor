@@ -24,6 +24,7 @@ import { getCurrentUser } from "@/lib/rbac"
 import { rateLimit } from "@/lib/rate-limit"
 import { verifyDeliveryCode } from "@/lib/delivery-code"
 import { notifyOrderEvent } from "@/lib/notify"
+import { recomputeTailorMetrics } from "@/lib/performance"
 import {
   activeJobCount,
   autoreleaseHours,
@@ -115,6 +116,8 @@ export async function respondToOrderAction(orderId: unknown, input: unknown): Pr
         note: note_ ? `Tailor declined — ${note_}` : "Tailor declined this request",
       },
     })
+    // A decline is a terminal non-completion (Step 12).
+    await recomputeTailorMetrics(tailorId)
     await logAudit(user.id, "order.decline", `order:${order.id}`, { number: order.number })
     await notifyOrderEvent({
       orderId: order.id,
@@ -168,6 +171,8 @@ export async function respondToOrderAction(orderId: unknown, input: unknown): Pr
       }. The customer pays into escrow next.`,
     },
   })
+  // First tailor action on the order → response-time sample (Step 12).
+  await recomputeTailorMetrics(tailorId)
   await logAudit(user.id, "order.accept", `order:${order.id}`, {
     number: order.number,
     feeMinor: fee,
@@ -253,6 +258,8 @@ export async function sendCounterOfferAction(orderId: unknown, input: unknown): 
         }: “${note}”`,
       },
     })
+    // First tailor action on the order → response-time sample (Step 12).
+    await recomputeTailorMetrics(tailorId, tx)
     return { ok: true as const, number: order.number }
   })
 
@@ -467,6 +474,8 @@ export async function markDeliveredAction(orderId: unknown, code: unknown): Prom
           : `Handed over at the studio — escrow releases automatically ${autoreleaseHours()}h after delivery unless the customer reports a problem`,
     },
   })
+  // Delivery creates the on-time sample (Step 12: judged at DELIVERED).
+  await recomputeTailorMetrics(tailorId)
   await logAudit(user.id, "order.deliver", `order:${order.id}`, {
     number: order.number,
     codeVerified: order.fulfilment === "TAILOR_DELIVERY",

@@ -9,6 +9,11 @@
  *  3. DUE-SOON REMINDER (Step 11, spec 3.11): paid + in-work orders due
  *     within 24h → notify both parties (deduped per order per day via a
  *     scan of yesterday's `order.due_soon` notification rows)
+ *  4. PERFORMANCE LADDER (Step 12, spec 3.8): ACTIVE tailors whose
+ *     metrics breach thresholds get ONE warning; still breaching after
+ *     PERF_SUSPEND_AFTER_DAYS (default 7) → SUSPENDED from search.
+ *     Recovered metrics clear the warning. Un-suspension is an admin
+ *     action (Step 15 console).
  *
  * Auth: `Authorization: Bearer <CRON_SECRET>`, compared timing-safe.
  * With no CRON_SECRET configured the route refuses everything (a cron
@@ -21,12 +26,14 @@
  * use — never a fake id that would silently fail the FK.
  */
 import { timingSafeEqual } from "node:crypto"
+import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
 import { logAudit } from "@/lib/audit"
 import { completeOrderAndRelease, orderSlaHours } from "@/lib/order-flow"
 import { notifyOrderEvent, notifyUser, orderHrefFor } from "@/lib/notify"
+import { parsePerfState, perfThresholds, perfViolations, recomputeTailorMetrics, violationsSentence } from "@/lib/performance"
 import type { OrderStatus } from "@prisma/client"
 
 export const runtime = "nodejs"
@@ -152,7 +159,7 @@ async function runSweeps() {
       status: { in: ["REQUESTED", "QUOTED"] },
       createdAt: { lte: cutoff },
     },
-    select: { id: true, number: true, status: true },
+    select: { id: true, number: true, status: true, tailorId: true },
     take: 200,
   })
   let expired = 0
@@ -172,6 +179,8 @@ async function runSweeps() {
             note: `Expired — no tailor response within the ${orderSlaHours()}h window. Nothing was charged.`,
           },
         })
+        // Expiry is a terminal non-completion for the tailor (Step 12).
+        await recomputeTailorMetrics(order.tailorId)
         expired++
         await logAudit(systemId, "order.sla_expire", `order:${order.id}`, { number: order.number })
         await notifyOrderEvent({
@@ -188,13 +197,128 @@ async function runSweeps() {
     }
   }
 
+  // --- 4. Performance ladder (Step 12, spec 3.8) --------------------------
+  // Metrics are kept fresh by the transition hooks; the ladder only reads
+  // them and escalates: CLEAN → WARNED → SUSPENDED. Recovery clears.
+  const t = perfThresholds()
+  const activeTailors = await db.tailorProfile.findMany({
+    where: { status: "ACTIVE" },
+    select: {
+      id: true,
+      userId: true,
+      businessName: true,
+      slug: true,
+      completionRate: true,
+      onTimeRate: true,
+      disputeRate: true,
+      ratingAvg: true,
+      ratingCount: true,
+      perfState: true,
+      _count: {
+        select: {
+          orders: { where: { status: { in: ["COMPLETED", "CANCELLED", "REFUNDED"] } } },
+        },
+      },
+    },
+    take: 500,
+  })
+  let perfWarned = 0
+  let perfSuspended = 0
+  let perfCleared = 0
+  for (const tp of activeTailors) {
+    try {
+      const samples = tp._count.orders
+      const violations = perfViolations(tp, samples, t)
+      const state = parsePerfState(tp.perfState)
+      const nowIso = now.toISOString()
+
+      if (violations.length === 0) {
+        if (state.ladder === "WARNED") {
+          await db.tailorProfile.update({
+            where: { id: tp.id },
+            data: { perfState: { ladder: "CLEAN", lastSweepAt: nowIso } },
+          })
+          await logAudit(systemId, "performance.warning_cleared", `tailor:${tp.id}`, { samples })
+          await notifyUser({
+            userId: tp.userId,
+            type: "performance.warning",
+            title: "Performance back on track",
+            body: "Your numbers have recovered past the platform thresholds — the warning on your studio is cleared. Keep it up.",
+            href: "/studio/reviews",
+          })
+          perfCleared++
+        }
+        continue
+      }
+
+      if (state.ladder === "CLEAN") {
+        await db.tailorProfile.update({
+          where: { id: tp.id },
+          data: {
+            perfState: { ladder: "WARNED", warnedAt: nowIso, violations, lastSweepAt: nowIso },
+          },
+        })
+        await logAudit(systemId, "performance.warning", `tailor:${tp.id}`, {
+          samples,
+          violations,
+        })
+        await notifyUser({
+          userId: tp.userId,
+          type: "performance.warning",
+          title: "Performance warning — action needed",
+          body: `${violationsSentence(violations)}. Improve these within ${t.suspendAfterDays} days or the studio is suspended from search. Details and your live numbers are in Studio → Reviews.`,
+          href: "/studio/reviews",
+        })
+        perfWarned++
+        continue
+      }
+
+      // WARNED and still violating — suspend once the window elapses.
+      const warnedAt = state.warnedAt ? new Date(state.warnedAt) : null
+      if (
+        warnedAt &&
+        now.getTime() - warnedAt.getTime() >= t.suspendAfterDays * 24 * 3600_000
+      ) {
+        const flipped = await db.tailorProfile.updateMany({
+          where: { id: tp.id, status: "ACTIVE" },
+          data: {
+            status: "SUSPENDED",
+            perfState: { ladder: "WARNED", warnedAt: state.warnedAt, violations, lastSweepAt: nowIso },
+          },
+        })
+        if (flipped.count > 0) {
+          await logAudit(systemId, "performance.suspend", `tailor:${tp.id}`, {
+            samples,
+            violations,
+            warnedAt: state.warnedAt,
+          })
+          await notifyUser({
+            userId: tp.userId,
+            type: "performance.suspended",
+            title: `Studio suspended — ${tp.businessName}`,
+            body: "Your metrics stayed below the platform thresholds past the warning window, so the studio is suspended from search and new orders. Contact the platform admin about reinstatement.",
+            href: "/studio/reviews",
+          })
+          perfSuspended++
+          // Evict the ISR-cached public storefront (it 404s while suspended).
+          revalidatePath(`/tailors/${tp.slug}`)
+        }
+      }
+    } catch (err) {
+      console.error(`[sweeps] performance ladder failed for ${tp.slug}`, err)
+    }
+  }
+
   return {
     remindedCount,
     released,
     expired,
     releaseFailures,
     expireFailures,
-    scanned: dueSoon.length + releasable.length + stale.length,
+    perfWarned,
+    perfSuspended,
+    perfCleared,
+    scanned: dueSoon.length + releasable.length + stale.length + activeTailors.length,
   }
 }
 

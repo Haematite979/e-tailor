@@ -805,6 +805,20 @@ contrast/legibility defects rather than just re-colouring them.
   KycSubmission/Milestone.photos/Message.attachments row. Milestone and
   chat uploads make this slightly more urgent — the E2Es left
   unreferenced probe photos.
+- **Review photos moderation queue (Step 15):** review photos render
+  publicly immediately (public bucket, D-058) and `Review.approved`
+  exists in the schema but nothing sets it false yet. Step 15's review
+  moderation should gain: a report/flag path on storefront reviews, an
+  admin unapprove action (approved=false hides the review AND removes it
+  from the rating aggregate — the recompute already filters on approved),
+  and the orphaned-upload sweeper should learn the `review` kind.
+- **Seed review dates are timeline-based, not recency-based (cosmetic):**
+  seeded review createdAt derives from each order's due-date chain, so
+  long-turnaround fixtures (e.g. a 45-day gown "placed" 95 days ago)
+  produce review dates in the near future — newest-first lists can show
+  seeded cards above same-day E2E reviews. Cosmetic only; ordering is
+  still strictly by createdAt. If it bothers the demo, backdate
+  completedAt in the seed loop by (daysAgo turnaround days).
 - **Listing blackout dates (spec 3.2):** capacity control is enforced at
   acceptance (Step 10 — active jobs ≥ `maxConcurrentJobs` blocks accept),
   but blackout dates have no UI yet; natural home is the
@@ -839,3 +853,90 @@ contrast/legibility defects rather than just re-colouring them.
   SEO pass (build-order Step 16) lands. No Redis-dependent feature has
   been built so far; any later step that assumes Redis gets revisited
   when it lands.
+
+## D-057 · Step 12 · Performance metrics: one recompute engine, median response time, judge-on-delivery
+**Decision:** all six trust metrics (ratingAvg, ratingCount, completionRate,
+onTimeRate, responseMinutesAvg, disputeRate) are denormalised on
+TailorProfile and recomputed from source rows by ONE function
+(`src/lib/performance.ts`), called inside the caller's transaction at every
+transition that can move a number: review submit, tailor
+accept/counter-offer/decline, delivery, completion (confirm + auto-release),
+refund, cancellation, SLA expiry. Choices that shape the numbers:
+- **median** response minutes (not mean) — one ignored request can't wreck
+  a small tailor, a burst of fast replies can't fake it;
+- response time = the tailor's FIRST action of any kind on an order
+  (quote/accept/decline); unanswered requests never contribute a sample —
+  they punish completion rate instead, which is the honest place;
+- on-time is judged at the DELIVERED event vs dueDate (not completion,
+  which can lag on the customer); rows without a DELIVERED event are
+  excluded from the denominator entirely — never guessed;
+- completion = COMPLETED ÷ (COMPLETED+CANCELLED+REFUNDED), open and
+  disputed orders invisible; dispute = disputes ÷ paid orders (0 until
+  Step 14, code path ready);
+- null ≠ 0: with no sample a metric is null ("no data yet"), never a
+  scary 0% .
+**Why:** the spec (3.8) names exactly these four metrics; recomputing from
+source inside the same transaction means the numbers can never drift from
+the data, and no cron is needed to keep them fresh.
+
+## D-058 · Step 12 · Reviews: structural eligibility, no edits, editable reply
+**Decision:** only customers with a COMPLETED order can review (spec 3.8)
+— enforced STRUCTURALLY: "mine + COMPLETED + no review yet" lives in the
+WHERE clause of the query that finds the order, and Review.orderId is
+@unique so even a double-submit race collapses into P2002 → honest error.
+Overall + 4 sub-scores (fit/quality/communication/timeliness), body
+10–2000 chars, up to 4 photos (public `/api/files/review/…` bucket —
+storefront content, unsigned like portfolio). No customer edit/delete —
+reviews are the trust fabric and moderation belongs to admin (Step 15).
+The tailor reply is ONE slot, editable after posting (typos in your
+livelihood shouldn't be permanent); the customer is notified on the FIRST
+post only, edits are silent. Photos validate against the minted-name
+regex before a Review row references them.
+
+## D-059 · Step 12 · Poor performance: warning → suspension ladder as sweep #4
+**Decision:** spec 3.8's "poor performance triggers warnings, then
+suspension" is a fourth sweep in the existing guarded
+`/api/cron/order-sweeps` (same Bearer CRON_SECRET, system audit actor):
+ACTIVE tailors breaching thresholds (env-tunable, defaults: completion
+< 0.7, on-time < 0.6, disputes > 0.15, rating < 3.0 with ≥ 5 reviews;
+nothing judged below 5 terminal orders) get ONE warning (notification +
+audit + perfState.ladder=WARNED); still breaching after
+PERF_SUSPEND_AFTER_DAYS (default 7) → SUSPENDED — drops from search,
+storefront 404s (ISR evicted), placeOrder already refused non-ACTIVE
+tailors since Step 8. Recovered metrics clear the warning with a friendly
+notification. Un-suspension is an admin action (Step 15 console).
+**Why:** reusing the existing cron route + system actor keeps one guarded
+entry point, and the ladder state lives on TailorProfile.perfState (Json)
+— no new tables.
+
+## D-060 · Step 12 · Seed grows real order history; metrics derive, never display hardcode
+**Decision:** the seed now creates 22 historical orders (20 COMPLETED
+with payments, balanced ledger journals and full event chains; 1 declined;
+1 refunded pre-work) + 20 reviews + 3 tailor replies, and then runs the
+SAME recomputeTailorMetrics engine production uses (via a relative-import
+invocation on the app db client, after the seed client disconnects —
+sequential, no SQLite lock contention). The hardcoded
+ratingAvg/ratingCount/onTimeRate/responseMinutesAvg display values are
+removed from the tailor fixtures. Three plain CUSTOMER users (Bisi,
+Kelechi, Halima) author reviews so storefronts show varied real names.
+**Why:** metrics that production recomputes must be seeded by the same
+math or the demo lies about the mechanism; the search badges
+(TOP_RATED/FAST_RESPONDER) now derive from data too.
+
+## D-061 · Step 12 · Star rating input: native radios, instant fill, transform-only press scale
+**Decision:** spec Section 9's rating-input motion rules ("press scale;
+keyboard arrow navigation, no animation on keyboard changes") map to: real
+radio inputs (sr-only) inside fieldset+legend+radiogroup — arrows move and
+check natively, screen readers announce "n of 5" — with the star labels
+swapping fill via an INSTANT class change (no color transition in any
+modality) and press scale carried by `transition-transform` only
+(160ms, transform property only — never transition-all). Focus ring rides
+the global :focus-visible style via peer selectors.
+
+## D-062 · Step 12 · Escalation notifications are a new event family, orders-category
+**Decision:** four new NotifyEventType values — review.received,
+review.reply_posted, performance.warning, performance.suspended — all
+categorised "orders" for the prefs matrix (email on by default, SMS off).
+The recovery notice reuses performance.warning with positive copy rather
+than inventing a fifth type. Suspension notices point at /studio/reviews
+where the numbers live.

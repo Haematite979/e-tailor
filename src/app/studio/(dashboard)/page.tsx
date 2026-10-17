@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
 import { parseRejection } from "@/lib/kyc"
+import { parsePerfState } from "@/lib/performance"
 import { requireUser } from "@/lib/rbac"
 
 export const metadata: Metadata = { title: "My studio" }
@@ -52,6 +53,9 @@ export default async function StudioPage() {
       ratingCount: true,
       responseMinutesAvg: true,
       onTimeRate: true,
+      completionRate: true,
+      disputeRate: true,
+      perfState: true,
       verifiedAt: true,
       kyc: { select: { reason: true } },
       _count: {
@@ -83,6 +87,7 @@ export default async function StudioPage() {
   }
 
   const badge = STATUS_BADGE[tailor.status] ?? STATUS_BADGE.DRAFT
+  const perf = parsePerfState(tailor.perfState)
 
   // Live workload split (Step 10): requests waiting on this tailor vs.
   // paid jobs moving through the pipeline.
@@ -133,6 +138,28 @@ export default async function StudioPage() {
           </div>
           <Button asChild size="sm" variant="secondary">
             <Link href="/studio/onboarding">Fix &amp; resubmit</Link>
+          </Button>
+        </div>
+      ) : null}
+
+      {tailor.status === "ACTIVE" && perf.ladder === "WARNED" ? (
+        <div
+          className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-4"
+          role="alert"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+            <div className="text-small">
+              <p className="font-semibold text-foreground">Performance warning</p>
+              <p className="text-muted-foreground">
+                Your recent numbers are below the platform&apos;s thresholds
+                {perf.violations?.length ? ` (${perf.violations.join("; ")})` : ""}. Improve
+                them within the warning window or the studio is suspended from search.
+              </p>
+            </div>
+          </div>
+          <Button asChild size="sm" variant="secondary">
+            <Link href="/studio/reviews">See the numbers</Link>
           </Button>
         </div>
       ) : null}
@@ -193,6 +220,24 @@ export default async function StudioPage() {
                 On-time rate: <span className="tabular-nums">{Math.round(tailor.onTimeRate * 100)}%</span>
               </p>
             ) : null}
+            {tailor.completionRate != null ? (
+              <p className="flex items-center gap-2 text-body">
+                <BadgeCheckIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                Completion: <span className="tabular-nums">{Math.round(tailor.completionRate * 100)}%</span>
+              </p>
+            ) : null}
+            {tailor.disputeRate != null && tailor.disputeRate > 0 ? (
+              <p className="flex items-center gap-2 text-body">
+                <AlertTriangleIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                Disputes: <span className="tabular-nums">{Math.round(tailor.disputeRate * 100)}%</span>
+              </p>
+            ) : null}
+            <Link
+              href="/studio/reviews"
+              className="mt-1 inline-flex items-center gap-1.5 text-small font-medium text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Read &amp; reply to reviews
+            </Link>
           </CardContent>
         </Card>
 
@@ -220,8 +265,8 @@ export default async function StudioPage() {
       </div>
 
       <p className="text-small text-muted-foreground">
-        Calendar, earnings and reviews get their own pages in later build
-        steps. Order requests, milestones and hand-overs live on the{" "}
+        Calendar and earnings get their own pages in later build steps. Order
+        requests, milestones and hand-overs live on the{" "}
         <Link
           href="/studio/orders"
           className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

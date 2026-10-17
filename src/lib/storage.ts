@@ -14,6 +14,7 @@
  *   uploads/listing/<32-hex>.<ext>     — public content (service photos)
  *   uploads/kyc/<32-hex>.<ext>         — private, admin-only + signed URL
  *   uploads/milestone/<32-hex>.<ext>   — order-scoped, signed URL
+ *   uploads/review/<32-hex>.<ext>      — public content (storefront reviews)
  *
  * Filenames are unguessable random hex; KYC reads additionally require
  * an HMAC signature derived from NEXTAUTH_SECRET with a short expiry.
@@ -24,7 +25,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-export type UploadKind = "portfolio" | "listing" | "kyc" | "milestone" | "chat"
+export type UploadKind = "portfolio" | "listing" | "kyc" | "milestone" | "chat" | "review"
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -48,6 +49,10 @@ export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
   kyc: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
   milestone: ["image/jpeg", "image/png", "image/webp"],
   chat: ["image/jpeg", "image/png", "image/webp"],
+  // Review photos render on the PUBLIC storefront — public bucket
+  // semantics (Step 12, spec 3.8); the submit action re-verifies order
+  // ownership before a Review row references them.
+  review: ["image/jpeg", "image/png", "image/webp"],
 }
 
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
@@ -56,6 +61,7 @@ export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   kyc: 10 * 1024 * 1024,
   milestone: 8 * 1024 * 1024,
   chat: 8 * 1024 * 1024,
+  review: 8 * 1024 * 1024,
 }
 
 export function uploadRoot(): string {

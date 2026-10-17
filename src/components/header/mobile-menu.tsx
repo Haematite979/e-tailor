@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { CheckIcon, LogOutIcon, MessageSquareIcon, ScissorsIcon, ShieldIcon, ShoppingBagIcon, UserIcon } from "lucide-react"
+import { CheckIcon, LogOutIcon, MessageSquareIcon, ScissorsIcon, ShieldIcon, ShoppingBagIcon, StarIcon, UserIcon } from "lucide-react"
 
 import { switchRoleAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
@@ -133,13 +133,22 @@ export function MobileMenu({
                   <MessageSquareIcon className="size-4" aria-hidden="true" /> Messages
                 </Link>
                 {isTailor ? (
-                  <Link
-                    href="/studio"
-                    onClick={close}
-                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
-                  >
-                    <ScissorsIcon className="size-4" aria-hidden="true" /> My studio
-                  </Link>
+                  <>
+                    <Link
+                      href="/studio"
+                      onClick={close}
+                      className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
+                    >
+                      <ScissorsIcon className="size-4" aria-hidden="true" /> My studio
+                    </Link>
+                    <Link
+                      href="/studio/reviews"
+                      onClick={close}
+                      className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
+                    >
+                      <StarIcon className="size-4" aria-hidden="true" /> My reviews
+                    </Link>
+                  </>
                 ) : (
                   <Link
                     href="/studio/onboarding"

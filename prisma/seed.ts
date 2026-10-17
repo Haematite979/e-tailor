@@ -8,7 +8,7 @@
  * Run with: bun prisma/seed.ts   (or: bun run db:seed)
  */
 import { deflateSync } from "node:zlib"
-import { PrismaClient } from "@prisma/client"
+import { PrismaClient, type OrderStatus } from "@prisma/client"
 
 import { saveBuffer } from "../src/lib/storage"
 
@@ -202,7 +202,7 @@ async function main() {
   const cat = Object.fromEntries(categories.map((c) => [c.slug, c.id]))
 
   // --- Users -------------------------------------------------------------
-  const [admin, amaka, chinedu, fatima, tunde, ngozi] = await Promise.all([
+  const [admin, amaka, chinedu, fatima, tunde, ngozi, bisi, kelechi, halima] = await Promise.all([
     prisma.user.create({
       data: {
         name: "Platform Admin",
@@ -225,6 +225,17 @@ async function main() {
     }),
     prisma.user.create({
       data: { name: "Ngozi Eze", email: "ngozi@etailor.test", phone: "+2348012345678", roles: ["CUSTOMER", "TAILOR"] },
+    }),
+    // Review authors for the seeded order history (Step 12) — plain
+    // customers so storefront reviews show varied, real names.
+    prisma.user.create({
+      data: { name: "Bisi Adeyinka", email: "bisi@etailor.test", phone: "+2348000000006", roles: ["CUSTOMER"] },
+    }),
+    prisma.user.create({
+      data: { name: "Kelechi Nwosu", email: "kelechi@etailor.test", phone: "+2348000000007", roles: ["CUSTOMER"] },
+    }),
+    prisma.user.create({
+      data: { name: "Halima Sani", email: "halima@etailor.test", phone: "+2348000000008", roles: ["CUSTOMER"] },
     }),
   ])
 
@@ -257,10 +268,9 @@ async function main() {
           sun: null,
         },
         maxConcurrentJobs: 6,
-        ratingAvg: 4.9,
-        ratingCount: 47,
-        onTimeRate: 0.97,
-        responseMinutesAvg: 12,
+        // Trust metrics (rating/completion/on-time/response) are NOT set
+        // here anymore — they are recomputed from the seeded order history
+        // + reviews at the end of the seed (Step 12), exactly like production.
         verifiedAt: new Date("2025-11-20"),
         bank: {
           create: {
@@ -307,10 +317,6 @@ async function main() {
           sun: null,
         },
         maxConcurrentJobs: 8,
-        ratingAvg: 4.8,
-        ratingCount: 63,
-        onTimeRate: 0.95,
-        responseMinutesAvg: 18,
         verifiedAt: new Date("2025-10-02"),
         bank: {
           create: {
@@ -357,10 +363,6 @@ async function main() {
         },
         maxConcurrentJobs: 3,
         commissionBps: 1200, // 12% — premium category tier
-        ratingAvg: 4.95,
-        ratingCount: 28,
-        onTimeRate: 0.99,
-        responseMinutesAvg: 8,
         verifiedAt: new Date("2026-01-15"),
         bank: {
           create: {
@@ -703,14 +705,250 @@ async function main() {
     },
   })
 
+  // --- Order history + reviews (Step 12) ----------------------------------
+  // Real COMPLETED orders (payments + balanced ledger journals + full event
+  // chains + reviews) so every trust metric — rating, completion, on-time,
+  // response time — is derived by the SAME performance engine production
+  // uses, from data that went through the same shapes. One declined
+  // request and one pre-work refund round out the completion denominators.
+  const historyListings = await prisma.listing.findMany({
+    where: {
+      slug: {
+        in: [
+          "bespoke-ankara-midi-dress",
+          "two-piece-iro-buba-set",
+          "two-piece-suit-fully-canvassed",
+          "senator-style-precision-cut",
+          "suit-trouser-alterations",
+          "custom-wedding-gown",
+          "evening-occasion-gown",
+        ],
+      },
+    },
+    select: { id: true, slug: true, basePriceMinor: true, tailorId: true },
+  })
+  const listingBySlug = new Map(historyListings.map((l) => [l.slug, l]))
+
+  type HistOrder = {
+    tailor: "amaka" | "chinedu" | "fatima"
+    customer: { id: string; name: string | null }
+    listing: string
+    priceNaira: number
+    deliveryFeeNaira: number
+    fulfilment: string
+    turnaroundDays: number
+    responseMin: number
+    onTime: boolean
+    daysAgo: number
+    fate?: "declined" | "refunded"
+    rating?: number
+    subs?: [number, number, number, number]
+    body?: string
+    reply?: string
+  }
+
+  const TAILOR_USERS = { amaka, chinedu, fatima } as const
+  const TAILOR_PROFILES = { amaka: amakaProfile, chinedu: chineduProfile, fatima: fatimaProfile } as const
+
+  const HISTORY: HistOrder[] = [
+    // ── Amaka — 10 completed + reviewed → TOP_RATED (≥10 reviews, ≥4.5)
+    { tailor: "amaka", customer: bisi, listing: "bespoke-ankara-midi-dress", priceNaira: 38000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 10, responseMin: 8, onTime: true, daysAgo: 72, rating: 5, subs: [5, 5, 5, 5], body: "The fit is PERFECT. I sent one photo and Amaka nailed every measurement. The pleats sit exactly where they should and the finishing is cleaner than anything I've bought off a rack." },
+    { tailor: "amaka", customer: kelechi, listing: "two-piece-iro-buba-set", priceNaira: 52000, deliveryFeeNaira: 2500, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 14, responseMin: 15, onTime: true, daysAgo: 64, rating: 5, subs: [5, 5, 4, 5], body: "Wore it for my sister's engagement and everybody asked for her number. Silk drapes beautifully. Delivery to Yaba was on the exact day promised.", reply: "Thank you Kelechi! The silk was a joy to work with — enjoy the owambe season." },
+    { tailor: "amaka", customer: halima, listing: "bespoke-ankara-midi-dress", priceNaira: 36000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 12, responseMin: 22, onTime: true, daysAgo: 55, rating: 5, subs: [5, 5, 5, 4], body: "Second dress from Amaka and the consistency is what gets me. Same measurements, same perfect result. Communication is quick and honest about timing." },
+    { tailor: "amaka", customer: ngozi, listing: "two-piece-iro-buba-set", priceNaira: 55000, deliveryFeeNaira: 3000, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 14, responseMin: 40, onTime: false, daysAgo: 47, rating: 4, subs: [5, 5, 4, 3], body: "Beautiful work as always, but this one came two days after the agreed date. She told me beforehand and the delivery fee was waived, so no hard feelings — just plan ahead if you have a hard deadline." },
+    { tailor: "amaka", customer: bisi, listing: "bespoke-ankara-midi-dress", priceNaira: 40000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 10, responseMin: 12, onTime: true, daysAgo: 39, rating: 5, subs: [5, 4, 5, 5], body: "Bright ankara for a Friday office thing. Collected from the Lekki studio — the space is professional and she had it wrapped and ready. Inside seams are French-finished." },
+    { tailor: "amaka", customer: halima, listing: "two-piece-iro-buba-set", priceNaira: 48000, deliveryFeeNaira: 2000, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 16, responseMin: 30, onTime: true, daysAgo: 31, rating: 5, subs: [4, 5, 5, 5], body: "Agbada-style iro and buba for my aunt's 60th. Amaka suggested a stiffer fabric for the structure and she was right. Photos on request — it photographed beautifully." },
+    { tailor: "amaka", customer: kelechi, listing: "bespoke-ankara-midi-dress", priceNaira: 37000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 11, responseMin: 18, onTime: true, daysAgo: 24, rating: 4, subs: [4, 5, 5, 4], body: "Great dress, minor grumble: the zip could be a heavier gauge for the price. Everything else — cutting, lining, delivery of updates — was top notch." },
+    { tailor: "amaka", customer: ngozi, listing: "two-piece-iro-buba-set", priceNaira: 50000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 13, responseMin: 25, onTime: true, daysAgo: 17, rating: 5, subs: [5, 5, 5, 5], body: "Milestone photos before delivery gave me so much peace of mind. This is what ordering custom should feel like." },
+    { tailor: "amaka", customer: bisi, listing: "bespoke-ankara-midi-dress", priceNaira: 42000, deliveryFeeNaira: 2500, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 10, responseMin: 11, onTime: true, daysAgo: 11, rating: 5, subs: [5, 5, 4, 5], body: "Rushed order for a wedding guest look. She confirmed the date before accepting and delivered a day early. Escrow made paying a stranger online feel safe." },
+    { tailor: "amaka", customer: halima, listing: "two-piece-iro-buba-set", priceNaira: 46000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 15, responseMin: 35, onTime: true, daysAgo: 6, rating: 5, subs: [5, 5, 5, 5], body: "Third order, three perfect garments. The measurement profile saves so much back and forth. Lekki studio pickup is easy to find." },
+
+    // ── Chinedu — 5 completed + reviewed, 1 declined
+    { tailor: "chinedu", customer: kelechi, listing: "two-piece-suit-fully-canvassed", priceNaira: 145000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 28, responseMin: 45, onTime: true, daysAgo: 68, rating: 5, subs: [5, 5, 4, 5], body: "Fully canvassed navy two-piece that holds its shape through a full workday. Chinedu talked me through fabric weights on chat before I paid a kobo. Worth every naira." },
+    { tailor: "chinedu", customer: bisi, listing: "senator-style-precision-cut", priceNaira: 55000, deliveryFeeNaira: 2000, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 12, responseMin: 20, onTime: true, daysAgo: 52, rating: 5, subs: [5, 5, 5, 5], body: "Senator with tonal embroidery for my dad's birthday. He has never had clothes that fit like this. Chinedu even called to confirm cuff details.", reply: "Thank you! Your dad's measurements are saved — next order is faster." },
+    { tailor: "chinedu", customer: ngozi, listing: "suit-trouser-alterations", priceNaira: 12000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 5, responseMin: 60, onTime: true, daysAgo: 41, rating: 4, subs: [4, 5, 4, 4], body: "Tapered two pairs of trousers and re-hemmed them. Good work, honest price. Took one day longer than quoted but he messaged to say so, which I appreciate." },
+    { tailor: "chinedu", customer: halima, listing: "senator-style-precision-cut", priceNaira: 60000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 14, responseMin: 15, onTime: true, daysAgo: 22, rating: 5, subs: [5, 4, 5, 5], body: "Cashmere senator for my husband. The cutting is surgical — clean shoulder line, no pulling at the buttons. Surulere workshop pickup was smooth." },
+    { tailor: "chinedu", customer: kelechi, listing: "two-piece-suit-fully-canvassed", priceNaira: 150000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 30, responseMin: 90, onTime: true, daysAgo: 9, rating: 4, subs: [5, 5, 3, 4], body: "The suit itself is excellent — canvassed, balanced, beautifully pressed. Response at the start was slower than I expected (a day+), so drop one star for communication, not craft." },
+    { tailor: "chinedu", customer: bisi, listing: "senator-style-precision-cut", priceNaira: 58000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 12, responseMin: 30, onTime: true, daysAgo: 27, fate: "declined" },
+
+    // ── Fatima — 5 completed + reviewed, 1 refunded before work
+    { tailor: "fatima", customer: halima, listing: "custom-wedding-gown", priceNaira: 280000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 45, responseMin: 10, onTime: true, daysAgo: 95, rating: 5, subs: [5, 5, 5, 5], body: "FB Bridal made my church wedding gown and I cried when I first tried it on. Two fittings included, French lace over mikado, and the corset held all day without pinching. Guests kept asking if it was shipped in.", reply: "Halima, you were a dream bride. Congratulations again to you and yours!" },
+    { tailor: "fatima", customer: ngozi, listing: "evening-occasion-gown", priceNaira: 68000, deliveryFeeNaira: 3000, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 21, responseMin: 25, onTime: true, daysAgo: 70, rating: 5, subs: [5, 5, 4, 5], body: "Corseted crepe gown for an award night. The built-in corset means no visible shapewear lines. Delivered to my door, pressed and in a garment bag." },
+    { tailor: "fatima", customer: bisi, listing: "evening-occasion-gown", priceNaira: 65000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 24, responseMin: 120, onTime: false, daysAgo: 58, rating: 4, subs: [5, 5, 3, 4], body: "Gorgeous gown, worth the money — but the first reply took two days and delivery slipped a week in harmattan season (her excuse, and fabrics do misbehave). She kept me informed once work started." },
+    { tailor: "fatima", customer: kelechi, listing: "custom-wedding-gown", priceNaira: 250000, deliveryFeeNaira: 0, fulfilment: "DROPOFF", turnaroundDays: 40, responseMin: 8, onTime: true, daysAgo: 33, rating: 5, subs: [5, 5, 5, 5], body: "My sister's gown plus a beaded belt add-on. The fitting rounds were calm and unhurried — never felt rushed into approving. Preserved in the box exactly as ordered." },
+    { tailor: "fatima", customer: halima, listing: "evening-occasion-gown", priceNaira: 70000, deliveryFeeNaira: 2000, fulfilment: "TAILOR_DELIVERY", turnaroundDays: 22, responseMin: 15, onTime: true, daysAgo: 12, rating: 5, subs: [4, 5, 5, 5], body: "Asoebi-quality gown in three weeks. Rush fee add-on was worth it — best-dressed at the gala, and the beaded belt tied the whole look." },
+    { tailor: "fatima", customer: kelechi, listing: "evening-occasion-gown", priceNaira: 62000, deliveryFeeNaira: 0, fulfilment: "PICKUP", turnaroundDays: 24, responseMin: 12, onTime: true, daysAgo: 45, fate: "refunded" },
+  ]
+
+  const MIN = 60_000
+  const HOUR = 60 * MIN
+  const DAY = 24 * HOUR
+
+  let orderSeq = 100_000
+  let completedSeeded = 0
+  let reviewsSeeded = 0
+  let journalsSeeded = 0
+
+  for (const h of HISTORY) {
+    const listing = listingBySlug.get(h.listing)
+    if (!listing) throw new Error(`seed history: unknown listing ${h.listing}`)
+
+    const profile = TAILOR_PROFILES[h.tailor]
+    const tailorUser = TAILOR_USERS[h.tailor]
+    const feeBps = profile.commissionBps ?? 1000 // platform default 10%
+
+    const placedAt = new Date(Date.now() - h.daysAgo * DAY - 3 * HOUR)
+    const respondedAt = new Date(placedAt.getTime() + h.responseMin * MIN)
+    const paidAt = new Date(respondedAt.getTime() + 45 * MIN)
+    const dueDate = new Date(placedAt.getTime() + h.turnaroundDays * DAY)
+    const deliveredAt = new Date(dueDate.getTime() + (h.onTime ? -6 * HOUR : 26 * HOUR))
+    const completedAt = new Date(deliveredAt.getTime() + 3 * HOUR)
+
+    const subtotalMinor = price(h.priceNaira)
+    const deliveryFeeMinor = price(h.deliveryFeeNaira)
+    const totalMinor = subtotalMinor + deliveryFeeMinor
+    const feeMinor = Math.round((subtotalMinor * feeBps) / 10_000)
+
+    const number = `ET-${(orderSeq++).toString(36).toUpperCase().padStart(6, "0")}`
+
+    const status =
+      h.fate === "declined" ? "CANCELLED" : h.fate === "refunded" ? "REFUNDED" : "COMPLETED"
+
+    const order = await prisma.order.create({
+      data: {
+        number,
+        customerId: h.customer.id,
+        tailorId: profile.id,
+        status,
+        subtotalMinor,
+        deliveryFeeMinor,
+        platformFeeMinor: status === "COMPLETED" ? feeMinor : 0,
+        totalMinor,
+        currency: NGN,
+        dueDate: h.fate === "declined" ? null : dueDate,
+        fulfilment: h.fulfilment,
+        createdAt: placedAt,
+        items: {
+          create: {
+            listingId: listing.id,
+            quantity: 1,
+            priceMinor: subtotalMinor,
+            refImages: [],
+          },
+        },
+      },
+    })
+
+    // Full event chain — the performance engine reads these (response
+    // time = first tailor-actor event; on-time = DELIVERED vs dueDate).
+    const events: { orderId: string; status: OrderStatus; actorId: string | null; note: string; createdAt: Date }[] = [
+      { orderId: order.id, status: "REQUESTED", actorId: h.customer.id, note: "Order placed", createdAt: placedAt },
+      h.fate === "declined"
+        ? { orderId: order.id, status: "CANCELLED", actorId: tailorUser.id, note: "Tailor declined — fully booked that week, nothing was charged", createdAt: respondedAt }
+        : { orderId: order.id, status: "ACCEPTED", actorId: tailorUser.id, note: `Order accepted — due ${dueDate.toLocaleDateString("en-NG", { dateStyle: "medium" })}. The customer pays into escrow next.`, createdAt: respondedAt },
+    ]
+    if (h.fate !== "declined") {
+      events.push(
+        { orderId: order.id, status: "PAID_ESCROW", actorId: null, note: "Escrow deposit received (Paystack)", createdAt: paidAt },
+      )
+      if (h.fate === "refunded") {
+        events.push({
+          orderId: order.id,
+          status: "REFUNDED",
+          actorId: null,
+          note: "Full refund — cancelled by the customer before work started",
+          createdAt: new Date(paidAt.getTime() + 2 * DAY),
+        })
+      } else {
+        events.push(
+          { orderId: order.id, status: "IN_PROGRESS", actorId: tailorUser.id, note: "Work started", createdAt: new Date(paidAt.getTime() + 1 * DAY) },
+          { orderId: order.id, status: "READY_FOR_DELIVERY", actorId: tailorUser.id, note: "Work finished — ready for hand-over", createdAt: new Date(deliveredAt.getTime() - 1 * DAY) },
+          { orderId: order.id, status: "DELIVERED", actorId: tailorUser.id, note: h.fulfilment === "TAILOR_DELIVERY" ? "Delivered to the customer (confirmation code verified)" : "Handed over at the studio", createdAt: deliveredAt },
+          { orderId: order.id, status: "COMPLETED", actorId: h.customer.id, note: "Delivery confirmed by the customer — escrow released to the tailor", createdAt: completedAt },
+        )
+      }
+    }
+    await prisma.orderEvent.createMany({ data: events })
+
+    // Paid orders: payment row + balanced journals (deposit always;
+    // release on completion, refund on refund) — production shapes.
+    if (h.fate !== "declined") {
+      await prisma.payment.create({
+        data: {
+          orderId: order.id,
+          provider: "paystack",
+          providerRef: `seed-${number.toLowerCase()}`,
+          amountMinor: totalMinor,
+          kind: "ESCROW_DEPOSIT",
+          status: "SUCCESS",
+          createdAt: paidAt,
+        },
+      })
+      const ledgerLines = [
+        { account: "CASH", debitMinor: totalMinor, creditMinor: 0, memo: `provider settlement — ${number}`, orderId: order.id },
+        { account: "ESCROW", debitMinor: 0, creditMinor: totalMinor, memo: `escrow held — ${number}`, orderId: order.id },
+      ]
+      if (h.fate === "refunded") {
+        ledgerLines.push(
+          { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow refunded — ${number} (cancelled before work started)`, orderId: order.id },
+          { account: "CASH", debitMinor: 0, creditMinor: totalMinor, memo: `refund paid out — ${number}`, orderId: order.id },
+        )
+      } else {
+        ledgerLines.push(
+          { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow released — ${number}`, orderId: order.id },
+          { account: "PLATFORM_FEE", debitMinor: 0, creditMinor: feeMinor, memo: `platform commission — ${number}`, orderId: order.id },
+          { account: "TAILOR_AVAILABLE", debitMinor: 0, creditMinor: totalMinor - feeMinor, memo: `owed to tailor — ${number}`, orderId: order.id },
+        )
+      }
+      await prisma.ledgerEntry.createMany({ data: ledgerLines })
+      journalsSeeded += ledgerLines.length
+    }
+
+    if (status === "COMPLETED") {
+      completedSeeded++
+      if (h.rating && h.subs && h.body) {
+        await prisma.review.create({
+          data: {
+            orderId: order.id,
+            rating: h.rating,
+            fit: h.subs[0],
+            quality: h.subs[1],
+            communication: h.subs[2],
+            timeliness: h.subs[3],
+            body: h.body,
+            photos: [],
+            tailorReply: h.reply ?? null,
+            createdAt: new Date(completedAt.getTime() + 5 * HOUR),
+          },
+        })
+        reviewsSeeded++
+      }
+    }
+  }
+
   // --- Coupon -------------------------------------------------------------
   await prisma.coupon.create({
     data: { code: "WELCOME10", percentOff: 10, maxUses: 500, expiresAt: new Date("2026-12-31") },
   })
 
+  // Metrics from the same engine production uses (Step 12). Runs on the
+  // app's db client (tsconfig paths resolve under bun), after the seed
+  // client's writes complete — sequential, so no SQLite lock contention.
+  await prisma.$disconnect()
+  const { recomputeTailorMetrics } = await import("../src/lib/performance")
+  const { db } = await import("../src/lib/db")
+  for (const profile of [amakaProfile, chineduProfile, fatimaProfile]) {
+    const m = await recomputeTailorMetrics(profile.id)
+    console.log(
+      `[seed] ${profile.businessName}: rating ${m.ratingAvg} (${m.ratingCount}), completion ${m.completionRate ?? "—"}, on-time ${m.onTimeRate ?? "—"}, response ${m.responseMinutesAvg ?? "—"} min`,
+    )
+  }
+  await db.$disconnect()
+
   console.log(
-    `Seeded ${categories.length} categories, 6 users, 5 tailors (3 ACTIVE, 1 PENDING_REVIEW, 1 DRAFT dual-role), ` +
-      `${listings.length} listings, ${portfolio.length} portfolio items, 1 coupon.`,
+    `Seeded ${categories.length} categories, 9 users, 5 tailors (3 ACTIVE, 1 PENDING_REVIEW, 1 DRAFT dual-role), ` +
+      `${listings.length} listings, ${portfolio.length} portfolio items, 1 coupon, ` +
+      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews, ${journalsSeeded} ledger lines).`,
   )
 }
 

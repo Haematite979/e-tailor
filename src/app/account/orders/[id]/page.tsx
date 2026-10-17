@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PayEscrowButton } from "@/components/orders/pay-escrow-button"
 import { OrderChatCard } from "@/components/chat/order-chat-card"
+import { ReviewForm } from "@/components/reviews/review-form"
+import { ReviewCard } from "@/components/reviews/review-card"
 import type { ChatMessageDTO } from "@/app/actions/chat"
 import {
   CancelPanel,
@@ -97,6 +99,20 @@ export default async function OrderDetailPage({
       events: {
         orderBy: { createdAt: "asc" },
         select: { id: true, status: true, note: true, createdAt: true },
+      },
+      review: {
+        select: {
+          id: true,
+          rating: true,
+          fit: true,
+          quality: true,
+          communication: true,
+          timeliness: true,
+          body: true,
+          photos: true,
+          tailorReply: true,
+          createdAt: true,
+        },
       },
       payments: {
         orderBy: { createdAt: "asc" },
@@ -458,6 +474,41 @@ export default async function OrderDetailPage({
               code={deliveryCode(order.id)}
               autoreleaseHours={autoreleaseHours()}
               showCode={showCode}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* ── Review (COMPLETED, Step 12 spec 3.8) ─────────────── */}
+      {order.status === "COMPLETED" && !order.review ? (
+        <Card className="border-accent/50">
+          <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+            <div>
+              <h2 className="font-display text-h3">How did {order.tailor.businessName} do?</h2>
+              <p className="text-small text-muted-foreground">
+                Rate the fit, the quality, the communication and the timing.
+                Your review is public on their storefront — only customers
+                with a completed order can leave one.
+              </p>
+            </div>
+            <ReviewForm orderId={order.id} tailorName={order.tailor.businessName} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {order.review ? (
+        <Card>
+          <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Your review</h2>
+            <ReviewCard
+              review={{
+                ...order.review,
+                photos: Array.isArray(order.review.photos)
+                  ? (order.review.photos as string[])
+                  : [],
+                authorName: user.name,
+                orderNumber: order.number,
+              }}
             />
           </CardContent>
         </Card>
