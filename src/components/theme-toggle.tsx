@@ -17,7 +17,7 @@ export function ThemeToggle() {
       type="button"
       aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-      className="pressable inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-accent"
+      className="pressable inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
     >
       <SunIcon className="size-5 dark:hidden" aria-hidden="true" />
       <MoonIcon className="hidden size-5 dark:block" aria-hidden="true" />

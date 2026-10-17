@@ -582,7 +582,7 @@ scripts/
 
 ## Build order (spec Section 14)
 
-1. ✅ Scaffold: tokens, fonts (Fraunces + Geist), dark mode, layout shell, Toaster
+1. ✅ Scaffold: tokens, dark mode, layout shell, Toaster (fonts re-skinned post-Step-11: Figtree + Geist Mono, see DECISIONS D-056)
 2. ✅ UI kit (verified against Sections 7–12 on the homepage playground)
 3. ✅ Prisma schema + seed
 4. ✅ Auth, roles, role switching, RBAC helpers (phone OTP, dev delivery)

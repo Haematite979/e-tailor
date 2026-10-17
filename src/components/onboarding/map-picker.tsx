@@ -178,7 +178,7 @@ export function MapPicker({
         <button
           type="submit"
           disabled={disabled || searching || query.trim().length < 3}
-          className="pressable h-11 rounded-md border border-border bg-surface px-4 text-small font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          className="pressable h-11 rounded-md border border-border bg-surface px-4 text-small font-medium text-foreground hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
         >
           {searching ? "Searching…" : "Find"}
         </button>
@@ -192,7 +192,7 @@ export function MapPicker({
             <li key={`${r.lat}-${r.lng}-${i}`}>
               <button
                 type="button"
-                className="w-full border-b border-border/60 px-3 py-2.5 text-left text-small text-foreground last:border-b-0 hover:bg-accent"
+                className="w-full border-b border-border/60 px-3 py-2.5 text-left text-small text-foreground last:border-b-0 hover:bg-surface-hover"
                 onClick={() => {
                   mapRef.current?.setView([r.lat, r.lng], 16)
                   markerRef.current?.setLatLng([r.lat, r.lng])

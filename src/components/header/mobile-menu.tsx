@@ -79,7 +79,7 @@ export function MobileMenu({
               key={link.href}
               href={link.href}
               onClick={close}
-              className="flex min-h-11 items-center rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+              className="flex min-h-11 items-center rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
             >
               {link.label}
             </Link>
@@ -88,7 +88,7 @@ export function MobileMenu({
           <Link
             href="/cart"
             onClick={close}
-            className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+            className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
           >
             <ShoppingBagIcon className="size-4" aria-hidden="true" /> Cart
           </Link>
@@ -108,7 +108,7 @@ export function MobileMenu({
                         <input type="hidden" name="next" value="/account" />
                         <button
                           type="submit"
-                          className="flex min-h-11 w-full items-center rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                          className="flex min-h-11 w-full items-center rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                         >
                           Switch to {ROLE_LABELS[role]}
                           {activeRole === role ? (
@@ -121,14 +121,14 @@ export function MobileMenu({
                 <Link
                   href="/account"
                   onClick={close}
-                  className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                  className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                 >
                   <UserIcon className="size-4" aria-hidden="true" /> My account
                 </Link>
                 <Link
                   href={activeRole === "TAILOR" ? "/studio/messages" : "/messages"}
                   onClick={close}
-                  className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                  className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                 >
                   <MessageSquareIcon className="size-4" aria-hidden="true" /> Messages
                 </Link>
@@ -136,7 +136,7 @@ export function MobileMenu({
                   <Link
                     href="/studio"
                     onClick={close}
-                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                   >
                     <ScissorsIcon className="size-4" aria-hidden="true" /> My studio
                   </Link>
@@ -144,7 +144,7 @@ export function MobileMenu({
                   <Link
                     href="/studio/onboarding"
                     onClick={close}
-                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                   >
                     <ScissorsIcon className="size-4" aria-hidden="true" /> Become a tailor
                   </Link>
@@ -153,7 +153,7 @@ export function MobileMenu({
                   <Link
                     href="/admin"
                     onClick={close}
-                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-accent"
+                    className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                   >
                     <ShieldIcon className="size-4" aria-hidden="true" /> Admin console
                   </Link>

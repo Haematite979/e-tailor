@@ -85,7 +85,7 @@ export function CartLineControls({
           onClick={() => void setQty(localQty - 1)}
           disabled={disabled || pending}
           aria-label={localQty <= 1 ? "Remove item" : "Decrease quantity"}
-          className="pressable flex size-11 items-center justify-center rounded-l-md text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          className="pressable flex size-11 items-center justify-center rounded-l-md text-foreground hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
         >
           {localQty <= 1 ? <Trash2Icon className="size-4" aria-hidden="true" /> : <MinusIcon className="size-4" aria-hidden="true" />}
         </button>
@@ -97,7 +97,7 @@ export function CartLineControls({
           onClick={() => void setQty(localQty + 1)}
           disabled={disabled || pending || localQty >= MAX_ITEM_QTY}
           aria-label="Increase quantity"
-          className="pressable flex size-11 items-center justify-center rounded-r-md text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          className="pressable flex size-11 items-center justify-center rounded-r-md text-foreground hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
         >
           <PlusIcon className="size-4" aria-hidden="true" />
         </button>

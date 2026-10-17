@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Fraunces, Geist, Geist_Mono } from "next/font/google"
+import { Figtree, Geist_Mono } from "next/font/google"
 import "./globals.css"
 
 import { ThemeProvider } from "@/components/theme-provider"
@@ -7,16 +7,10 @@ import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { Toaster } from "@/components/ui/sonner"
 
-/* Display serif for headings; self-hosted by next/font, swap fallback. */
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin"],
-  display: "swap",
-  axes: ["SOFT", "WONK"],
-})
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/* Figtree — geometric sans in the spirit of Spotify's Circular; variable
+   weight 300–900 so display sizes can go bold. Self-hosted, swap fallback. */
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
   display: "swap",
 })
@@ -49,8 +43,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf8f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#14120f" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f7f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#121212" },
   ],
 }
 
@@ -62,7 +56,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} bg-background font-sans text-foreground antialiased`}
+        className={`${figtree.variable} ${geistMono.variable} bg-background font-sans text-foreground antialiased`}
       >
         <ThemeProvider>
           {/* Keyboard-only reveal — intentionally unanimated (Section 7.2) */}

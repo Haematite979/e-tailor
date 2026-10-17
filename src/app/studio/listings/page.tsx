@@ -30,7 +30,7 @@ export default async function StudioListingsPage() {
         </p>
         <a
           href="/studio/onboarding"
-          className="text-small font-medium text-accent underline underline-offset-4"
+          className="text-small font-medium text-accent-text underline underline-offset-4"
         >
           Go to onboarding →
         </a>

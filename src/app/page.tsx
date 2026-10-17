@@ -130,7 +130,7 @@ function TopTailors() {
           </div>
           <Link
             href="/search"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-small font-semibold text-accent transition-colors duration-150 ease-out hoverfine:bg-surface-2"
+            className="inline-flex min-h-11 items-center rounded-full px-4 text-small font-semibold text-accent-text transition-colors duration-150 ease-out hoverfine:bg-surface-2"
           >
             Browse all tailors →
           </Link>
@@ -216,7 +216,7 @@ function HowItWorks() {
             >
               <span
                 aria-hidden="true"
-                className="font-display text-h1 font-semibold text-accent"
+                className="font-display text-h1 font-semibold text-accent-text"
               >
                 {String(i + 1).padStart(2, "0")}
               </span>

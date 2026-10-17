@@ -239,7 +239,7 @@ export function SearchBar({
                 onClick={submitQuery}
                 className={cn(
                   "flex w-full items-center gap-3 border-t border-border px-4 py-2.5 text-left text-small font-medium",
-                  active === rowCount - 1 ? "bg-surface-2 text-foreground" : "text-accent",
+                  active === rowCount - 1 ? "bg-surface-2 text-foreground" : "text-accent-text",
                 )}
               >
                 <ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" />

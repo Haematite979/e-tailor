@@ -63,7 +63,7 @@ function Chip({
       className={cn(
         "pressable inline-flex h-11 items-center rounded-full border px-4 text-small font-medium",
         active
-          ? "border-accent bg-accent/10 text-accent"
+          ? "border-accent bg-accent/10 text-accent-text"
           : "border-border bg-surface text-foreground hoverfine:bg-surface-2",
       )}
       {...props}
@@ -267,7 +267,7 @@ function NearbyField({
       {hasLocation ? (
         <div className="flex flex-col gap-2.5">
           <p className="flex items-center gap-2 text-small text-foreground">
-            <MapPinIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            <MapPinIcon className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <span className="truncate">{state.loc || "Pinned location"}</span>
             <button
               type="button"

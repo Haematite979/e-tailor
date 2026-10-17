@@ -43,7 +43,7 @@ export function CartBadge({ initialCount }: { initialCount: number }) {
     <Link
       href="/cart"
       aria-label={label}
-      className="pressable relative flex size-11 items-center justify-center rounded-full text-foreground hover:bg-accent"
+      className="pressable relative flex size-11 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
     >
       <ShoppingBagIcon className="size-5" aria-hidden="true" />
       {count > 0 ? (

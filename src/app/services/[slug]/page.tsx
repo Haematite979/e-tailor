@@ -316,7 +316,7 @@ export default async function ServicePage({
             ) : (
               <div
                 aria-hidden="true"
-                className="flex size-14 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 font-display text-h3 text-accent"
+                className="flex size-14 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 font-display text-h3 text-accent-text"
               >
                 {service.tailor.businessName.charAt(0)}
               </div>

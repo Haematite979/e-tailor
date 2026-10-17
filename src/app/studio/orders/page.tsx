@@ -105,12 +105,12 @@ export default async function StudioOrdersPage({
               aria-current={active ? "page" : undefined}
               className={`flex h-9 items-center gap-2 rounded-full border px-4 text-small font-medium transition-colors duration-150 ease-out ${
                 active
-                  ? "border-accent bg-accent text-white"
-                  : "border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground"
               }`}
             >
               {f.label}
-              <span className={`tnum rounded-full px-1.5 text-xs ${active ? "bg-white/20" : "bg-surface-2"}`}>
+              <span className={`tnum rounded-full px-1.5 text-xs ${active ? "bg-black/15" : "bg-surface-2"}`}>
                 {n}
               </span>
             </Link>

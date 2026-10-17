@@ -570,7 +570,7 @@ export function ListingWizard({
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={uploading || saving || media.length >= MAX_PHOTOS}
-            className="pressable flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 p-4 text-center hover:bg-accent disabled:opacity-60"
+            className="pressable flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 p-4 text-center hover:bg-surface-hover disabled:opacity-60"
           >
             <PlusIcon className="size-6 text-muted-foreground" aria-hidden="true" />
             <span className="text-small font-medium text-foreground">

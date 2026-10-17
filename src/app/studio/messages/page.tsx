@@ -74,7 +74,7 @@ export default async function StudioMessagesPage() {
         </div>
         <Link
           href="/studio/orders"
-          className="text-small font-medium text-accent underline-offset-4 transition-colors duration-150 ease-out hover:underline"
+          className="text-small font-medium text-accent-text underline-offset-4 transition-colors duration-150 ease-out hover:underline"
         >
           Go to orders →
         </Link>

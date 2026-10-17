@@ -242,10 +242,10 @@ function OverlaysDemo() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => togglePrice(label)}
-                    className="flex min-h-11 items-center justify-between rounded-md px-3 text-small font-medium hoverfine:bg-accent"
+                    className="flex min-h-11 items-center justify-between rounded-md px-3 text-small font-medium hoverfine:bg-surface-hover"
                   >
                     <span className="tnum">{label}</span>
-                    {active ? <CheckIcon className="size-4 text-accent" aria-hidden="true" /> : null}
+                    {active ? <CheckIcon className="size-4 text-accent-text" aria-hidden="true" /> : null}
                   </button>
                 )
               })}
@@ -275,7 +275,7 @@ function OverlaysDemo() {
                 { icon: InfoIcon, text: "Your measurements profile was updated.", time: "Yesterday" },
               ].map((n) => (
                 <li key={n.text} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-b-0">
-                  <n.icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                  <n.icon className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
                   <div className="flex flex-col gap-0.5">
                     <p className="text-small text-foreground">{n.text}</p>
                     <p className="text-xs text-muted-foreground">{n.time}</p>

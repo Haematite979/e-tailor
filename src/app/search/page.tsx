@@ -86,7 +86,7 @@ export default async function SearchPage({
         <h1 className="font-display text-h1 font-semibold text-foreground">
           {q ? (
             <>
-              Results for “<span className="text-accent">{q}</span>”
+              Results for “<span className="text-accent-text">{q}</span>”
             </>
           ) : (
             "Browse tailors"

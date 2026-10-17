@@ -86,7 +86,7 @@ export async function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className="flex h-11 items-center rounded-full px-4 text-small font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground"
+              className="flex h-11 items-center rounded-full px-4 text-small font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-foreground"
             >
               {link.label}
             </Link>

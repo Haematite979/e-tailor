@@ -54,7 +54,7 @@ export function ConversationsList({
         <li key={row.id}>
           <Link
             href={row.href}
-            className="flex items-center gap-3 px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            className="flex items-center gap-3 px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           >
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-small font-semibold text-accent-foreground">
               {row.otherName.slice(0, 2).toUpperCase()}

@@ -723,6 +723,48 @@ messages from the badge without a refetch.
 **Why:** one event, two consumers, no polling; the count-in-payload
 keeps the badge exact under multi-tab use.
 
+## D-056 · Post-Step-11 · Spotify-inspired re-skin (user-directed)
+**Decision:** replaced the spec Section 6 warm/terracotta palette and the
+Fraunces display serif with a Spotify-inspired system, per the user's
+explicit request to take colour + typography inspiration from spotify.com
+and redesign the UI:
+- **Palette:** neutral gray surfaces (`#f6f7f6`/`#ffffff`/`#ececec` light;
+  `#121212`/`#181818`/`#242424` dark) with the signature green brand
+  (`#1db954` light / `#1ed760` dark) paired with **black** contrast text
+  everywhere (8.6:1+). Dark-mode semantics are now vivid with black
+  foregrounds (`#ffc53d` warning, `#ff5b66` danger, `#5ba4ff` info) —
+  the old tokens never overrode success/warning/danger/info for dark,
+  leaving light-mode colors on near-black surfaces.
+- **Typography:** Figtree (closest free match to Spotify's proprietary
+  Circular; variable 300–900) replaces Fraunces + Geist for body AND
+  display; Geist Mono kept for `font-mono`. Display scale is larger and
+  tighter (-0.03em at display); weight contrast (bold sans headings over
+  regular body) replaces serif-vs-sans contrast.
+- **Shape:** buttons + badges are pills; radii tightened 8/12/20/24 →
+  6/10/14/18; shadows re-tinted neutral black.
+- **Slot surgery (fixes latent bugs):** the shadcn `accent` slot was
+  mapped to `surface-2` (gray) while ~100 call sites used `*-accent`
+  utilities as the BRAND color — focus rings, "View all" links, timeline
+  steps, active package chips, the tailor avatar initials and the
+  customer's own chat bubble all silently rendered gray (own vs other
+  chat bubbles were literally identical). Now `--color-accent` = brand
+  green; hover/highlight conventions (`focus:bg-accent`, menu
+  `data-[highlighted]`, ghost hovers) moved to a new `surface-hover`
+  token (`#e4e4e4`/`#2f2f2f`) via `scripts/reskin-sweep.py` (108
+  substitutions, 41 files). Selection states (toggle ON, calendar
+  selected day, active chips) intentionally stay brand green.
+- **AA compliance:** bright green text on white is 2.9:1 (Spotify
+  themselves avoid it), so brand-colored TEXT/icons use a dedicated
+  `--color-accent-text` token: `#148a08` (Spotify's darker green, 4.5:1)
+  in light, `#1ed760` in dark. Missing `--color-accent-contrast` mapping
+  added (its utilities were dead classes).
+- **Untouched:** the entire motion system (Sections 7–12 primitives,
+  easings, all verified behaviour), all logic, schema, routes.
+**Why:** the user directed the visual refresh after approving Step 11;
+the token-driven architecture made it a ~6-file core change plus one
+mechanical sweep, and the slot audit surfaced and fixed real
+contrast/legibility defects rather than just re-colouring them.
+
 ---
 
 ### Open questions for later steps

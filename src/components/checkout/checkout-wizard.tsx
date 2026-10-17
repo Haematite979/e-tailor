@@ -446,7 +446,7 @@ export function CheckoutWizard({
                             type="button"
                             onClick={() => stepField(field, -1)}
                             aria-label={`Decrease ${info.label}`}
-                            className="pressable flex w-11 items-center justify-center rounded-l-md border border-r-0 border-border bg-surface text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            className="pressable flex w-11 items-center justify-center rounded-l-md border border-r-0 border-border bg-surface text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                           >
                             −
                           </button>
@@ -464,7 +464,7 @@ export function CheckoutWizard({
                             type="button"
                             onClick={() => stepField(field, 1)}
                             aria-label={`Increase ${info.label}`}
-                            className="pressable flex w-11 items-center justify-center rounded-r-md border border-l-0 border-border bg-surface text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            className="pressable flex w-11 items-center justify-center rounded-r-md border border-l-0 border-border bg-surface text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                           >
                             +
                           </button>

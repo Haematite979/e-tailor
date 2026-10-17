@@ -386,3 +386,24 @@ Stage Summary:
 - Key decisions: D-051 SSE over in-process bus (Redis one-file swap), D-052 structural membership + lazy unique-keyed order chats, D-053 bell always rings + 2×3 prefs matrix + message badge, D-054 nudge-never-block pre-payment only, D-055 read-receipt conditional flip with count echo.
 - Verification artifacts: scripts/check-chat.ts (65/65), screenshots verify-67…82, tsc clean (src/), eslint exit 0, motion audit clean (msg-in 150ms + typing-dot keyframes only; zero transition-all/ease-in/scale(0) in new code).
 - Next: Step 12 (reviews + performance scoring — builds on the COMPLETED orders Steps 9–10 now produce) pending user "go".
+
+---
+Task ID: 18
+Agent: Super Z (main agent)
+Task: User-directed Spotify-inspired UI re-skin (colours + typography) across the whole app, after Step 11 was confirmed already complete + pushed (04ed90a).
+
+Work Log:
+- Reconnaissance: confirmed Step 11 fully delivered (local == remote == 04ed90a, clean tree); audited the token architecture — discovered the systemic latent bug: `--color-accent` (shadcn slot) was mapped to surface-2 gray while ~100 call sites used `*-accent` utilities as BRAND color (focus rings, links, timeline steps, active chips, tailor avatar initials, own chat bubble — own vs other bubbles rendered identically gray). Also: `--color-accent-contrast` utilities were dead (token never mapped), dark mode never overrode success/warning/danger/info, and `text-white` sat on the active filter chip.
+- Core re-skin (globals.css): Spotify palette — neutral grays + signature green (#1db954 light / #1ed760 dark) with black contrast text; new --surface-hover (#e4e4e4/#2f2f2f) for hover conventions; vivid dark semantics with black foregrounds; AA-compliant --accent-text (#148a08 light — bright green on white is 2.9:1) for brand-colored text/icons; Spotify extended palette for charts; radii 6/10/14/18; neutral-black shadows; bigger tighter display scale.
+- Typography (layout.tsx): Figtree (variable 300-900, Circular-like) replaces Fraunces + Geist for sans AND display; Geist Mono kept for font-mono; viewport themeColors updated.
+- Kit: buttons + badges → pills; secondary = raised surface-2 pill with surface-hover; ghost hover → surface-hover; CardTitle font-bold; logo wordmark font-extrabold; active studio filter chip text-accent-foreground.
+- Sweep (scripts/reskin-sweep.py, 108 substitutions / 41 files): state-prefixed `bg-accent` → `bg-surface-hover` and `text-accent-foreground` → `text-foreground` (hover/focus/menu-highlight conventions), all brand-text `text-accent` → `text-accent-text`; guards kept selection states (toggle ON, calendar selected day, active chips, tints, -strong) brand green.
+- Environment incident (documented): the long-lived dev server's Turbopack watcher had silently died after the sandbox suspended — it served STALE css even after a plain restart (font swap applied, palette did not). Fixed by `rm -rf .next` + cold restart; served CSS then matched disk. Lesson: after sandbox resume, verify served CSS vars via getComputedStyle, not just HTTP 200.
+- Verification: tsc clean for src/ (examples/ + a Step-11 checker-script type quirk remain pre-existing, out of scope); eslint exit 0; motion audit clean (zero new transitions/keyframes — only colour/shape/font changes). Browser sweep (agent-browser, signed in as Ngozi via dev OTP): light + dark home (green #1db954 / #1ed760 pixels confirmed by scripts/probe-palette.py), search/listing/storefront (logo mark computes rgb(20,138,8) exactly), chat thread — own bubble rgb(29,185,84) + black text vs gray other side (the identical-bubbles bug fixed), studio + orders board, messages inbox light/dark/mobile, account menu popover with surface-hover hovers, focus ring = 2px solid green with :focus-visible matching, buttons = pills (rounded-full), 390px mobile no h-scroll (home + messages), zero console/page errors. Screenshots verify-83…97.
+- Docs: DECISIONS.md D-056 (full rationale + slot-surgery record); README fonts note; scripts/probe-palette.py + scripts/reskin-sweep.py kept as artifacts.
+
+Stage Summary:
+- Deliverables: complete Spotify-inspired re-skin (palette, Figtree typography, pills, radii, dark-mode semantics) with three real contrast/legibility bug classes fixed in passing (accent slot misresolution incl. identical chat bubbles, missing accent-contrast mapping, unthemed dark semantics); zero logic/motion/schema changes.
+- Key decisions: D-056 (accent slot = brand green + surface-hover for hovers + accent-text for AA green text + black-on-green contrast everywhere).
+- Verification artifacts: screenshots verify-83…97, probe-palette.py reports, tsc/eslint/motion audits clean.
+- Next: Step 12 (reviews + performance scoring) pending user "go"; PAT rotation still advised (token has appeared in chat multiple times).

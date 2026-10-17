@@ -93,7 +93,7 @@ export default async function CategoryPage({
         </div>
         {fields.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
-            <RulerIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            <RulerIcon className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <span className="font-medium text-foreground">What we&apos;ll measure:</span>
             {fields.map((field) => measurementLabel(field)).map((label, i) => (
               <span key={label} className="flex items-center gap-2">

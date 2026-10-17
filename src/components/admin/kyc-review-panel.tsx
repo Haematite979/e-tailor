@@ -202,7 +202,7 @@ export function KycReviewPanel({
                     className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-small ${
                       rejectCode === r.code
                         ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border bg-surface text-muted-foreground hover:bg-accent"
+                        : "border-border bg-surface text-muted-foreground hover:bg-surface-hover"
                     }`}
                   >
                     <input
@@ -254,7 +254,7 @@ function DocFigure({ url, label }: { url: string; label: string }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="pressable flex min-h-48 flex-col items-center justify-center gap-2 rounded-md border border-border bg-surface-2 p-6 text-center hover:bg-accent"
+      className="pressable flex min-h-48 flex-col items-center justify-center gap-2 rounded-md border border-border bg-surface-2 p-6 text-center hover:bg-surface-hover"
     >
       <FileTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
       <span className="text-small font-medium text-foreground">Open PDF document</span>

@@ -130,7 +130,7 @@ export function LiveBadges({
       <Link
         href={messagesHref}
         aria-label={`Messages${unreadMessages > 0 ? ` — ${unreadMessages} unread` : ""}`}
-        className="pressable relative flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground"
+        className="pressable relative flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-foreground"
       >
         <MessageSquareIcon className="size-5" aria-hidden />
         {unreadMessages > 0 && (
@@ -149,7 +149,7 @@ export function LiveBadges({
       <Popover open={bellOpen} onOpenChange={setBellOpen}>
         <PopoverTrigger
           aria-label={`Notifications${unreadNotifications > 0 ? ` — ${unreadNotifications} unread` : ""}`}
-          className="pressable relative flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="pressable relative flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <BellIcon className="size-5" aria-hidden />
           {unreadNotifications > 0 && (

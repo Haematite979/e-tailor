@@ -5,18 +5,21 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 /**
- * Button — Section 9 spec:
+ * Button — Section 9 spec + D-056 re-skin:
  * - variants: primary / secondary / ghost / destructive
  * - sizes sm/md/lg with ≥44px tap targets (md default)
- * - press feedback `scale(0.97)` via `.pressable` (160ms ease-out)
- * - hover states gated to hover-capable devices (`hoverfine:`)
+ * - pill-shaped (Spotify signature), press feedback `scale(0.97)` via
+ *   `.pressable` (160ms ease-out)
+ * - hover states gated to hover-capable devices (`hoverfine:`); brand
+ *   brightens on hover (accent-strong), secondary/ghost take the
+ *   surface-hover gray
  * - loading swaps spinner with label via blur crossfade — width never jumps
  */
 
 const buttonVariants = cva(
   [
     "pressable shrink-0 select-none",
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full",
     "text-small font-semibold outline-none",
     "disabled:pointer-events-none disabled:opacity-50",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
@@ -27,8 +30,8 @@ const buttonVariants = cva(
       variant: {
         primary: "bg-primary text-primary-foreground shadow-sm hoverfine:bg-accent-strong",
         secondary:
-          "border border-border bg-surface text-foreground shadow-sm hoverfine:border-accent/40 hoverfine:bg-surface-2",
-        ghost: "text-foreground hoverfine:bg-accent",
+          "border border-transparent bg-surface-2 text-foreground shadow-sm hoverfine:bg-surface-hover",
+        ghost: "text-foreground hoverfine:bg-surface-hover",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hoverfine:brightness-110",
       },

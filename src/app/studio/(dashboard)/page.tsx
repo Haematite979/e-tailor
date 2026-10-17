@@ -204,7 +204,7 @@ export default async function StudioPage() {
                 href={stat.href}
                 className="group rounded-lg border border-border bg-surface p-5 transition-colors duration-150 ease-out hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                <p className="font-display text-h3 tabular-nums group-hover:text-accent">{stat.value}</p>
+                <p className="font-display text-h3 tabular-nums group-hover:text-accent-text">{stat.value}</p>
                 <p className="text-small text-muted-foreground">{stat.label}</p>
               </Link>
             ) : (

@@ -10,7 +10,7 @@ export function Logo({ className }: { className?: string }) {
       <svg
         viewBox="0 0 32 32"
         aria-hidden="true"
-        className="size-8 shrink-0 text-accent"
+        className="size-8 shrink-0 text-accent-text"
         fill="none"
       >
         {/* Needle */}
@@ -32,7 +32,7 @@ export function Logo({ className }: { className?: string }) {
         {/* Eye of the needle */}
         <circle cx="23" cy="9" r="1.6" fill="currentColor" />
       </svg>
-      <span className="font-display text-xl font-semibold tracking-tight text-foreground">
+      <span className="font-display text-xl font-extrabold tracking-tight text-foreground">
         E&#8209;Tailor
       </span>
     </span>

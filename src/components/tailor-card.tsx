@@ -112,7 +112,7 @@ export function TailorCard({
                 )}
                 {badge === "NEW" && (
                   <>
-                    <SparklesIcon className="size-3 text-accent" aria-hidden="true" />
+                    <SparklesIcon className="size-3 text-accent-text" aria-hidden="true" />
                     New
                   </>
                 )}

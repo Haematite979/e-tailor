@@ -486,7 +486,7 @@ export function OnboardingWizard({
                     className={`pressable min-h-11 rounded-full border px-4 text-small font-medium ${
                       on
                         ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border bg-surface text-muted-foreground hover:bg-accent"
+                        : "border-border bg-surface text-muted-foreground hover:bg-surface-hover"
                     }`}
                   >
                     {on ? <CheckIcon className="mr-1.5 inline size-3.5" aria-hidden="true" /> : null}
@@ -640,7 +640,7 @@ export function OnboardingWizard({
             type="button"
             onClick={() => portfolioInputRef.current?.click()}
             disabled={uploadingPortfolio || saving}
-            className="pressable flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 p-4 text-center hover:bg-accent disabled:opacity-60"
+            className="pressable flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 p-4 text-center hover:bg-surface-hover disabled:opacity-60"
           >
             <PlusIcon className="size-6 text-muted-foreground" aria-hidden="true" />
             <span className="text-small font-medium text-foreground">

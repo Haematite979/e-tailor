@@ -106,7 +106,7 @@ export function UploadSlot({
             ? "border-primary bg-primary/5"
             : filled
               ? "border-success/60 bg-success/5"
-              : "border-border bg-surface-2 hover:bg-accent"
+              : "border-border bg-surface-2 hover:bg-surface-hover"
         } ${disabled ? "pointer-events-none opacity-60" : ""}`}
       >
         <input

@@ -590,7 +590,7 @@ export default async function OrderDetailPage({
               <li key={i} className="flex gap-3">
                 <span
                   aria-hidden="true"
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent tnum"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent-text tnum"
                 >
                   {i + 1}
                 </span>

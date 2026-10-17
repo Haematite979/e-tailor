@@ -97,7 +97,7 @@ export default async function StorefrontPage({
         <div className="flex flex-wrap items-center gap-4">
           <div
             aria-hidden="true"
-            className="flex size-16 items-center justify-center rounded-full border border-border bg-surface-2 font-display text-h2 text-accent"
+            className="flex size-16 items-center justify-center rounded-full border border-border bg-surface-2 font-display text-h2 text-accent-text"
           >
             {store.businessName.charAt(0)}
           </div>

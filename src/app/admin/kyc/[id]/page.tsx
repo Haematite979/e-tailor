@@ -61,7 +61,7 @@ export default async function AdminKycReviewPage({
       <div className="flex items-center gap-3">
         <Link
           href="/admin/kyc"
-          className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+          className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
           aria-label="Back to the queue"
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />

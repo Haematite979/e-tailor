@@ -145,7 +145,7 @@ function DesktopFilters({ categories }: { categories: FilterCategory[] }) {
           <button
             type="button"
             onClick={() => navigate(filtersToUrl(EMPTY_FILTERS, params))}
-            className="min-h-11 rounded-full px-3 text-small font-medium text-accent hoverfine:bg-surface-2"
+            className="min-h-11 rounded-full px-3 text-small font-medium text-accent-text hoverfine:bg-surface-2"
           >
             Clear all
           </button>
@@ -342,7 +342,7 @@ function Toolbar({ categories, total }: { categories: FilterCategory[]; total: n
             <button
               type="button"
               onClick={() => navigate(buildSearchUrl({ q: params.get("q") ?? undefined }))}
-              className="min-h-9 px-2 text-small font-medium text-accent hoverfine:underline"
+              className="min-h-9 px-2 text-small font-medium text-accent-text hoverfine:underline"
             >
               Clear all
             </button>
