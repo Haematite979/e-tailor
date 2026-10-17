@@ -342,3 +342,19 @@ Stage Summary:
 - Key decisions: D-046 fee at acceptance (unpaid-only), D-047 refund ledger-now/transfer-Step-14, D-048 stateless codes, D-049 single guarded sweep + system user, D-050 signed milestone URLs + MAX-revision policy.
 - Verification artifacts: scripts/check-order-flow.ts (59/59), screenshots verify-50…66, tsc clean (src/), eslint exit 0, motion audit clean (transition-colors 150ms ease-out + existing spinner idiom only).
 - Next: Step 11 (chat: realtime per-order + pre-order inquiry, notifications in-app/email/SMS) — off-platform leakage guardrails land there too; Step 12 reviews build on COMPLETED orders this step now produces.
+
+---
+Task ID: 16 (closure)
+Agent: Super Z (main agent)
+Task: Complete Step 10 delivery — the previous context window ended right after committing 5e90aa2, before the push.
+
+Work Log:
+- Confirmed repo state: working tree clean, local HEAD 5e90aa2 one commit ahead of cached origin/main (82ba23e) — implementation + worklog entry were already complete, only the push was missing.
+- Re-verified before pushing: tsc clean across src/ (the examples/ + skills/ errors are outside the project scope and predate this step).
+- Pushed 5e90aa2 → origin/main using the fine-grained PAT with the one-time extraheader pattern (`base64 -w 0`); push accepted (82ba23e..5e90aa2).
+- Verified remote: ls-remote HEAD == local HEAD (5e90aa24eb034ad5d012ad4e9903e4b556817b0b); no credential residue in git config (extraheader empty after the one-shot `-c` flag); token never written to disk.
+
+Stage Summary:
+- Step 10 fully delivered and pushed. Local == remote at 5e90aa2.
+- Standing reminder: the fine-grained PAT has now appeared in chat plaintext twice — rotate it again once Step 11 lands (or sooner if desired).
+- Next: Step 11 (chat + notifications) pending user "go".
