@@ -92,6 +92,7 @@ model User {
   messages        Message[]             @relation("MessageAuthors")
   notifications   Notification[]
   disputesOpened  Dispute[]             @relation("DisputeOpeners")
+  disputeMessages DisputeMessage[]      @relation("DisputeMessageAuthors")
   auditLogs       AuditLog[]
   favorites       Favorite[]
 }
@@ -552,11 +553,37 @@ model Dispute {
   resolution  String? // FULL_REFUND | PARTIAL_REFUND | REDO | RELEASE (TS union)
   refundMinor Int?
   resolvedBy  String?
+  // When the ruling was made (Step 14) — the thread below stays
+  // append-only forever, including post-resolution context.
+  resolvedAt  DateTime?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  opener   User  @relation("DisputeOpeners", fields: [openedBy], references: [id], onDelete: Restrict)
+  order    Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  opener   User             @relation("DisputeOpeners", fields: [openedBy], references: [id], onDelete: Restrict)
+  messages DisputeMessage[]
+}
+
+/// The dispute evidence thread (Step 14, spec 3.9 "tailor responds; both
+/// can add evidence"). The Section 4 sketch's single reason + evidence
+/// array cannot hold a conversation, so this is an additive spec-mandated
+/// table (D-031/D-071 precedent). Append-only like the order event log —
+/// rows are never edited or deleted.
+model DisputeMessage {
+  id        String   @id @default(cuid())
+  disputeId String
+  authorId  String
+  // Which side posted — derived + stored at insert; "TAILOR" here means
+  // the studio side of the order, ADMIN reserved for future admin notes.
+  role      String // CUSTOMER | TAILOR | ADMIN
+  body      String?
+  photos    Json // string[] — signed-URL evidence photos
+  createdAt DateTime @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author  User    @relation("DisputeMessageAuthors", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([disputeId, createdAt])
 }
 
 model Coupon {

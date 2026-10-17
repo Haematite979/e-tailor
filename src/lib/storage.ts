@@ -15,6 +15,8 @@
  *   uploads/kyc/<32-hex>.<ext>         — private, admin-only + signed URL
  *   uploads/milestone/<32-hex>.<ext>   — order-scoped, signed URL
  *   uploads/review/<32-hex>.<ext>      — public content (storefront reviews)
+ *   uploads/dispute/<32-hex>.<ext>    — private, dispute parties + admin,
+ *                                       signed URL (Step 14)
  *
  * Filenames are unguessable random hex; KYC reads additionally require
  * an HMAC signature derived from NEXTAUTH_SECRET with a short expiry.
@@ -25,7 +27,14 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-export type UploadKind = "portfolio" | "listing" | "kyc" | "milestone" | "chat" | "review"
+export type UploadKind =
+  | "portfolio"
+  | "listing"
+  | "kyc"
+  | "milestone"
+  | "chat"
+  | "review"
+  | "dispute"
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -53,6 +62,11 @@ export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
   // semantics (Step 12, spec 3.8); the submit action re-verifies order
   // ownership before a Review row references them.
   review: ["image/jpeg", "image/png", "image/webp"],
+  // Dispute evidence is PRIVATE — readable only by the two parties and
+  // admins via short-lived signed URLs (Step 14, spec 3.9; chat-mode
+  // semantics, D-075). The message action re-verifies dispute membership
+  // before a DisputeMessage row references them.
+  dispute: ["image/jpeg", "image/png", "image/webp"],
 }
 
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
@@ -62,6 +76,7 @@ export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   milestone: 8 * 1024 * 1024,
   chat: 8 * 1024 * 1024,
   review: 8 * 1024 * 1024,
+  dispute: 8 * 1024 * 1024,
 }
 
 export function uploadRoot(): string {
@@ -215,6 +230,36 @@ export function verifyChatSignature(url: string, exp: string | null, sig: string
   const expNum = Number(exp)
   if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
   const expected = createHmac("sha256", chatSigningKey()).update(`${url}:${exp}`).digest("hex")
+  if (!/^[a-f0-9]{64}$/.test(sig)) return false
+  const a = Buffer.from(expected, "hex")
+  const b = Buffer.from(sig, "hex")
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+// ---------------------------------------------------------------------------
+// Signed URLs (dispute evidence) — same construction, "dispute" domain
+// label. Minted only by pages that proved dispute membership (a party or
+// an admin); the files route re-verifies signature + session on every
+// read. 30-minute TTL keeps leaked links short-lived (Step 14, D-075).
+// ---------------------------------------------------------------------------
+
+function disputeSigningKey(): string {
+  return createHmac("sha256", process.env.NEXTAUTH_SECRET ?? "dev-only-insecure-key")
+    .update("dispute-url-signing:v1")
+    .digest("hex")
+}
+
+export function signDisputeUrl(url: string, ttlSec = 1800): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec
+  const sig = createHmac("sha256", disputeSigningKey()).update(`${url}:${exp}`).digest("hex")
+  return `${url}?exp=${exp}&sig=${sig}`
+}
+
+export function verifyDisputeSignature(url: string, exp: string | null, sig: string | null): boolean {
+  if (!exp || !sig) return false
+  const expNum = Number(exp)
+  if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
+  const expected = createHmac("sha256", disputeSigningKey()).update(`${url}:${exp}`).digest("hex")
   if (!/^[a-f0-9]{64}$/.test(sig)) return false
   const a = Buffer.from(expected, "hex")
   const b = Buffer.from(sig, "hex")

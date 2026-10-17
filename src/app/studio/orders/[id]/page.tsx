@@ -12,6 +12,7 @@ import { signChatUrl, signMilestoneUrl } from "@/lib/storage"
 import { autoreleaseHours } from "@/lib/order-flow"
 import { Card, CardContent } from "@/components/ui/card"
 import { OrderChatCard } from "@/components/chat/order-chat-card"
+import { DisputeCard, loadDisputeForOrder } from "@/components/disputes/dispute-card"
 import type { ChatMessageDTO } from "@/app/actions/chat"
 import { RespondPanel } from "@/components/studio/orders/respond-panel"
 import { MilestoneForm } from "@/components/studio/orders/milestone-form"
@@ -125,6 +126,9 @@ export default async function StudioOrderPage({
     : null
 
   const paid = order.payments.length > 0
+  // Step 14: the dispute thread renders at the top — when an order is
+  // disputed the tailor's next move is their response, not the pipeline.
+  const dispute = await loadDisputeForOrder(order.id)
   const snapshot = (order.measurementSnapshot ?? null) as {
     label: string
     unit: string
@@ -164,6 +168,9 @@ export default async function StudioOrderPage({
             : ""}
         </p>
       </header>
+
+      {/* ── Dispute (Step 14, spec 3.9) — top slot on purpose ── */}
+      {dispute ? <DisputeCard dispute={dispute} viewerRole="TAILOR" /> : null}
 
       {/* ── Respond to a new request ─────────────────────────────── */}
       {order.status === "REQUESTED" ? (

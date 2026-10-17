@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
@@ -7,11 +8,11 @@ export const metadata: Metadata = { title: "Admin console" }
 
 /**
  * Admin overview (Step 4 shell) — real counts from the database. The
- * verification queue, disputes console, payouts and audit log get their own
- * routes in Steps 5, 14 and 15.
+ * verification queue (Step 5) and disputes console (Step 14) have their
+ * own routes; payouts and the audit log land in Step 15.
  */
 export default async function AdminPage() {
-  const [users, tailorsByStatus, activeListings, orders, coupons, pendingKyc] =
+  const [users, tailorsByStatus, activeListings, orders, coupons, pendingKyc, activeDisputes] =
     await Promise.all([
       db.user.count(),
       db.tailorProfile.groupBy({ by: ["status"], _count: { _all: true } }),
@@ -19,6 +20,7 @@ export default async function AdminPage() {
       db.order.count(),
       db.coupon.count(),
       db.kycSubmission.count({ where: { status: "PENDING" } }),
+      db.dispute.count({ where: { status: { in: ["OPEN", "TAILOR_RESPONDED", "UNDER_REVIEW"] } } }),
     ])
 
   const statusCount = (status: string) =>
@@ -32,6 +34,7 @@ export default async function AdminPage() {
     { label: "Active listings", value: activeListings, hint: "Services bookable" },
     { label: "Orders", value: orders, hint: "All-time" },
     { label: "Coupons", value: coupons, hint: "Platform-funded" },
+    { label: "Active disputes", value: activeDisputes, hint: "Escrow frozen" },
     { label: "Suspended", value: statusCount("SUSPENDED"), hint: "Action taken" },
   ]
 
@@ -59,10 +62,24 @@ export default async function AdminPage() {
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href="/admin/kyc"
+          className="inline-flex items-center rounded-full border border-border px-4 py-2 text-small font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Verification queue
+        </Link>
+        <Link
+          href="/admin/disputes"
+          className="inline-flex items-center rounded-full border border-border px-4 py-2 text-small font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Disputes console{activeDisputes > 0 ? ` (${activeDisputes})` : ""}
+        </Link>
+      </div>
+
       <p className="text-small text-muted-foreground">
-        The tailor verification queue, listings moderation, escrow ledger,
-        disputes, payouts, coupons and the audit log get their own pages in
-        the coming build steps.
+        Listings moderation, the escrow ledger, payouts, coupons and the audit
+        log get their own pages in the coming build steps.
       </p>
     </div>
   )

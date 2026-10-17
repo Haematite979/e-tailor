@@ -141,6 +141,67 @@ export function postFullRefund(
   )
 }
 
+/**
+ * Partial refund (Step 14, D-073): the admin rules that the customer gets
+ * `refundMinor` back and the tailor keeps the rest. Four lines, one
+ * journal — ESCROW is fully drained for the order in a single balanced
+ * move, so no lingering half-state can ever be read by a later ruling:
+ *
+ *   DR  ESCROW            held            (everything the order held)
+ *   CR  CASH              refundMinor     (back to the customer)
+ *   CR  PLATFORM_FEE      feeMinor        (commission on what the tailor
+ *                                          actually keeps — the refunded
+ *                                          share is never commissioned)
+ *   CR  TAILOR_AVAILABLE  tailorMinor     (the tailor's kept share)
+ *
+ * The caller computes feeMinor from the SUBTOTAL base (spec Section 5) net
+ * of the refund and guarantees refund + fee + tailor === held.
+ */
+export function postPartialRefund(
+  tx: Tx,
+  args: {
+    orderId: string
+    orderNumber: string
+    heldMinor: number
+    refundMinor: number
+    feeMinor: number
+    reason: string
+  },
+): Promise<LedgerEntry[]> {
+  if (args.refundMinor <= 0) throw new Error("partial refund must be > 0")
+  const tailorMinor = args.heldMinor - args.refundMinor - args.feeMinor
+  if (args.feeMinor < 0 || args.refundMinor >= args.heldMinor || tailorMinor <= 0) {
+    throw new Error("refund and fee must leave the tailor a positive share")
+  }
+  // A zero fee posts NO line — the ledger records movements, not zero
+  // placeholders (a refund covering the whole commission base is legal).
+  const lines: JournalLine[] = [
+    {
+      account: "ESCROW",
+      debitMinor: args.heldMinor,
+      memo: `escrow resolved — ${args.orderNumber} (${args.reason})`,
+    },
+    {
+      account: "CASH",
+      creditMinor: args.refundMinor,
+      memo: `partial refund paid out — ${args.orderNumber}`,
+    },
+  ]
+  if (args.feeMinor > 0) {
+    lines.push({
+      account: "PLATFORM_FEE",
+      creditMinor: args.feeMinor,
+      memo: `platform commission — ${args.orderNumber}`,
+    })
+  }
+  lines.push({
+    account: "TAILOR_AVAILABLE",
+    creditMinor: tailorMinor,
+    memo: `owed to tailor — ${args.orderNumber} (kept share after partial refund)`,
+  })
+  return postJournal(tx, lines, { orderId: args.orderId })
+}
+
 // ---------------------------------------------------------------------------
 // Payout journals (Step 13) — two-phase, D-064
 //

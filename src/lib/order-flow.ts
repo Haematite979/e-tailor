@@ -36,8 +36,8 @@ type Tx = Prisma.TransactionClient
  * READY_FOR_DELIVERY → DELIVERED → COMPLETED, plus CANCELLED / DISPUTED /
  * REFUNDED.
  *
- * DISPUTED edges exist in the table so Step 14's dispute opener doesn't
- * need a migration of this map; nothing sets DISPUTED in Step 10.
+ * DISPUTED edges exist so Step 14's dispute opener and the admin rulings
+ * (incl. REDO → ADJUSTMENTS) never need a migration of this map.
  */
 export const ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   REQUESTED: ["QUOTED", "ACCEPTED", "CANCELLED"],
@@ -51,7 +51,10 @@ export const ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatu
   DELIVERED: ["COMPLETED", "DISPUTED", "REFUNDED"],
   COMPLETED: [],
   CANCELLED: [],
-  DISPUTED: ["COMPLETED", "REFUNDED", "CANCELLED"],
+  // REDO (Step 14, D-073): the admin rules the tailor reworks the garment —
+  // back down the pipeline to ADJUSTMENTS, no money moves, and the order
+  // later completes through the normal release path.
+  DISPUTED: ["COMPLETED", "REFUNDED", "CANCELLED", "ADJUSTMENTS"],
   REFUNDED: [],
 }
 
@@ -103,15 +106,20 @@ export async function adjustmentsUsed(tx: Tx, orderId: string): Promise<number> 
 }
 
 // ---------------------------------------------------------------------------
-// Orchestrators — the only escrow exits in Step 10
+// Orchestrators — the only escrow exits (Steps 10 + 14 rulings)
 // ---------------------------------------------------------------------------
 
 export type ReleaseOutcome = "released" | "not-delivered" | "already-completed"
 
 /**
- * DELIVERED → COMPLETED and release escrow (fee frozen to the order row at
+ * Release escrow and complete the order (fee frozen to the order row at
  * release time, D-045; fee base is the SUBTOTAL per spec Section 5 — the
  * delivery fee is the tailor's cost pass-through, not commissioned).
+ *
+ * Shared by the Step 10 delivery confirmation (`from` defaults to
+ * DELIVERED) and the Step 14 admin RELEASE ruling (`from: ["DISPUTED"]`) —
+ * one code path, so fee math, journals, events and metric hooks can never
+ * drift between the two.
  *
  * Returns "not-delivered"/"already-completed" when the conditional flip
  * loses; the caller decides whether that is an error. All writes share the
@@ -123,8 +131,11 @@ export async function completeOrderAndRelease(
     orderId: string
     actorId: string | null
     note?: string
+    /** Statuses the release may start from (default: DELIVERED). */
+    from?: readonly OrderStatus[]
   },
 ): Promise<ReleaseOutcome> {
+  const allowedFrom = args.from ?? ["DELIVERED"]
   const order = await tx.order.findUnique({
     where: { id: args.orderId },
     select: {
@@ -140,7 +151,7 @@ export async function completeOrderAndRelease(
   if (!order) throw new Error("order not found")
 
   if (order.status === "COMPLETED") return "already-completed"
-  if (order.status !== "DELIVERED") return "not-delivered"
+  if (!allowedFrom.includes(order.status)) return "not-delivered"
 
   // The tailor's commission profile is read at release time (D-045).
   const tailor = await tx.tailorProfile.findUnique({
@@ -151,7 +162,7 @@ export async function completeOrderAndRelease(
   const feeMinor = Math.round((order.subtotalMinor * bps) / 10_000)
 
   const flipped = await tx.order.updateMany({
-    where: { id: order.id, status: "DELIVERED" },
+    where: { id: order.id, status: order.status },
     data: { status: "COMPLETED", platformFeeMinor: feeMinor },
   })
   if (flipped.count === 0) return "already-completed"

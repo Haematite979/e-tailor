@@ -798,12 +798,19 @@ contrast/legibility defects rather than just re-colouring them.
   leaves the book without one (no auto-reassign) — the UI offers
   "Make default" on the remaining cards. Fine at demo scale; revisit
   if it confuses users.
+- **Admin-initiated refunds outside disputes (Step 15):** the
+  cancellation matrix's "in progress → tailor/admin decision" row has
+  no non-dispute admin path yet — an admin who wants to refund an
+  in-progress order today must ask the customer to open a dispute.
+  The Step 15 orders console gets a refund action reusing
+  `refundPaidOrder` (D-073 already parameterised `from`).
 - **Orphaned upload cleanup (launch hardening):** files uploaded but never
   submitted (abandoned wizard sessions) accumulate in `uploads/`
-  (portfolio, listing, kyc, milestone, chat). Queue a sweeper that deletes
-  files older than N days not referenced by any PortfolioItem/Listing.media/
-  KycSubmission/Milestone.photos/Message.attachments row. Milestone and
-  chat uploads make this slightly more urgent — the E2Es left
+  (portfolio, listing, kyc, milestone, chat, review, dispute). Queue a
+  sweeper that deletes files older than N days not referenced by any
+  PortfolioItem/Listing.media/KycSubmission/Milestone.photos/
+  Message.attachments/Review.photos/DisputeMessage.photos row. Milestone
+  and chat uploads make this slightly more urgent — the E2Es left
   unreferenced probe photos.
 - **Review photos moderation queue (Step 15):** review photos render
   publicly immediately (public bucket, D-058) and `Review.approved`
@@ -1038,3 +1045,116 @@ scale. Also recorded: Prisma's SQLite connector stores DateTime as INTEGER
 epoch-ms — TEXT writes (ISO or space format) read back fine but silently never
 match the engine's numeric lt/gt filters (found while testing the sweep;
 backdating in tests must bind numbers).
+
+## D-071 · Step 14 · DisputeMessage: the evidence thread is its own append-only table
+**Decision:** the Section 4 sketch's single `reason` + `evidence` array cannot
+hold "tailor responds; both can add evidence" (spec 3.9), so disputes get an
+additive spec-mandated table (D-031 precedent): `DisputeMessage(disputeId,
+authorId, role, body?, photos Json, createdAt)`, append-only exactly like
+OrderEvent — rows are never edited or deleted. The Dispute itself gains one
+nullable column (`resolvedAt`) so the ruling timestamp survives next to
+`resolvedBy`. `role` is derived + stored at insert (CUSTOMER | TAILOR | ADMIN —
+admin reserved for platform notes; the ruling note lands in the thread as the
+timeline's natural end). Threads close on resolve: `addDisputeMessage` refuses
+after RESOLVED, but the rows live forever as the record the ruling was made
+from.
+
+## D-072 · Step 14 · Dispute window = the five paid-work DISPUTED edges; AUTORELEASE_HOURS is the knob
+**Decision:** a dispute may be opened from exactly the five statuses the Step 10
+transition table pre-declared (IN_PROGRESS / READY_FOR_FITTING / ADJUSTMENTS /
+READY_FOR_DELIVERY / DELIVERED) — paid-work states through delivery, not
+strictly "after delivery" (spec 3.9), because the cancellation matrix (Section
+5) also routes in-progress conflicts to an admin decision and a customer needs
+a remedy when a paid order stalls. The window's far end is structural: escrow
+auto-release completes the order, COMPLETED has no DISPUTED edge, and the
+sweep's `status: "DELIVERED"` scan never sees a DISPUTED row — one knob
+(AUTORELEASE_HOURS, default 72h) governs both freeze and close, so they can
+never drift. Eligibility is structural in the flip's WHERE clause (my order +
+openable status + no dispute yet + a SUCCESS deposit exists); the conditional
+updateMany makes the opener lose the race against the auto-release sweep
+honestly, and Dispute.orderId @unique collapses double-opens (P2002 answered).
+
+## D-073 · Step 14 · The ruling: four escrow exits sharing the Step 10 orchestrators
+**Decision:** frozen means frozen — zero journals touch a disputed order between
+the flip and the ruling. RELEASE reuses `completeOrderAndRelease` via a new
+`from` parameter (one code path, so fee math, journals, events and metric hooks
+cannot drift between delivery confirmation and admin release); FULL_REFUND
+reuses `refundPaidOrder(from: ["DISPUTED"])` with `refundMinor` recorded from
+the ledger BEFORE the drain; REDO is a pure code edge (DISPUTED → ADJUSTMENTS,
+no money — the order later completes through the normal path, and the check
+suite proves the pipeline resumes end-to-end); PARTIAL_REFUND posts a single
+four-line journal that drains ESCROW completely in one balanced move
+(DR ESCROW held / CR CASH refund / CR PLATFORM_FEE / CR TAILOR_AVAILABLE kept)
+with fee = bps × max(0, subtotal − refund) — the refunded share is never
+commissioned — and the invariant refund + fee + kept = held with kept > 0
+enforced before any write. A zero fee posts no PLATFORM_FEE line (the ledger
+records movements, not zero placeholders — found when a near-total refund
+legitimately zeroed the commission base). Every ruling writes
+resolution/refundMinor/resolvedBy/resolvedAt, an OrderEvent with the money
+story, an audit row, and a recompute (dispute rate moved at OPEN, result-
+independent — D-077); the conditional dispute flip (status in active set)
+makes a double ruling impossible.
+
+## D-074 · Step 14 · One append action, role-aware; state machine advances on the tailor's first word
+**Decision:** a single `addDisputeMessage` serves both parties and admins —
+membership is structural (the order's customer, the order's tailor, or a user
+with the ADMIN role), the role is derived at insert, body OR at least one photo
+is required, photos must be minted `/api/files/dispute/` names. The state
+machine is OPEN → TAILOR_RESPONDED (conditional flip on the tailor's FIRST
+message only — customer evidence and admin notes never advance it) →
+UNDER_REVIEW (optional admin bookkeeping, conditional) → RESOLVED. Four
+notification types join the catalog: dispute.opened (tailor), dispute.responded
+(customer), dispute.evidence_added (counterparty of the author),
+dispute.resolved (both — the admin is the actor, so notifyOrderEvent's
+counterparty resolution naturally reaches the two parties).
+
+## D-075 · Step 14 · Dispute evidence is private: chat-mode signed URLs
+**Decision:** a `dispute` upload kind (images, 8MB, magic-byte sniffed, any
+signed-in user — the message action re-verifies membership before a row
+references them) lands in `uploads/dispute/`, served by
+`/api/files/dispute/[name]` with the chat route's exact discipline: session
+required, HMAC domain `dispute-url-signing:v1` (derived from NEXTAUTH_SECRET —
+the chat key cannot verify a dispute URL and vice versa), 30-minute TTL,
+`Cache-Control: private, no-store`, unguessable 32-hex names + FILENAME_RE
+(no directory reads). Signatures are minted only by pages that proved dispute
+membership (either party's order page, the admin console) and re-verified on
+every read — never the public-bucket semantics review photos use.
+
+## D-076 · Step 14 · Admin disputes console: ledger-truth context, optional review flag, hold-to-confirm ruling
+**Decision:** `/admin/disputes` (status-filter tabs with live counts, active
+cases oldest-first because frozen escrow ages, ledger-derived amounts per row —
+never the order row) + `/admin/disputes/[id]` (order context, both parties
+with dispute rate, the shared thread with platform-note posting, and the ruling
+panel: four plain-language radio options with consequences, a whole-naira
+partial-refund input with live kept-share preview (customer X · fee Y · tailor
+keeps Z), a ruling note that lands in the thread + notifications + audit, and
+hold-to-confirm submission — the same spec §8 affordance as the customer's
+opener). "Mark as under review" is optional bookkeeping (a ruling is valid from
+any active state — an obvious case shouldn't require a fake intermediate
+click). The admin home gains an "Active disputes" stat + console link. The
+actions re-verify the ADMIN role against the DB per Section 13 (admin-kyc
+pattern) with rate limits; partial refunds are validated against ledger-held
+escrow, and a refund that would swallow the tailor's whole share is refused
+with "rule a full refund instead".
+
+## D-077 · Step 14 · Seed: two adjudicated histories; result-independent dispute rate; 78-check suite
+**Decision:** the seed adds two fully-adjudicated cases on fresh orders
+(Amaka's Step-13-verified numbers untouched): Chinedu PARTIAL_REFUND (collar/
+sleeve deviation, ₦10,000 back, 4-line journal + 4-message thread) ending
+COMPLETED, and Fatima FULL_REFUND (wrong fabric, uncontested) ending REFUNDED
+— so the console, thread UI and dispute rate have real history. disputeRate
+counts OPENED disputes regardless of outcome (a tailor who wins five disputes
+still caused five frozen escrows; outcome weighting is a Phase 2 metric with
+the Review approved flag). `scripts/check-disputes.ts` runs 78 adversarial
+checks: open eligibility (not-mine/unpaid/REQUESTED/COMPLETED-refused, double-
+open), thread semantics (first-response single flip, outsider refused, admin
+notes, closed threads), under-review races, all four rulings' journal math
+(incl. the deposit+balance shape where kept-share is actually reachable —
+with held = subtotal and bps < 100% it never is), REDO round-trip, sweep
+interplay over HTTP (disputed DELIVERED frozen; undisputed auto-released;
+post-release open refused; Bearer gate), evidence URL signing (expiry, tamper,
+cross-domain, no-session, traversal), and the global ledger balanced after
+every group. Browser E2E (three sessions: Ngozi/Amaka/admin) walked a live
+order from placement through dispute → response → UNDER_REVIEW → PARTIAL_
+REFUND ruling, with SSE notifications on both sides, the kept share landing in
+the earnings balance, dark mode + 390px clean.

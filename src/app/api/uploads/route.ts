@@ -7,7 +7,7 @@
  *
  * multipart/form-data:
  *   file  — the binary
- *   kind  — "portfolio" | "listing" | "kyc" | "milestone" | "chat" | "review"
+ *   kind  — "portfolio" | "listing" | "kyc" | "milestone" | "chat" | "review" | "dispute"
  *
  * milestone uploads (Step 10) additionally require the TAILOR role —
  * they are order progress photos; the milestone action re-verifies
@@ -20,6 +20,10 @@
  * review uploads (Step 12) are available to any signed-in user; the
  * submit action re-verifies COMPLETED-order ownership before a Review
  * row references them.
+ *
+ * dispute uploads (Step 14) are available to any signed-in user; the
+ * open/message actions re-verify dispute membership before a row
+ * references them.
  */
 import { NextResponse } from "next/server"
 
@@ -34,7 +38,7 @@ import {
   type UploadKind,
 } from "@/lib/storage"
 
-const KINDS: UploadKind[] = ["portfolio", "listing", "kyc", "milestone", "chat", "review"]
+const KINDS: UploadKind[] = ["portfolio", "listing", "kyc", "milestone", "chat", "review", "dispute"]
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()

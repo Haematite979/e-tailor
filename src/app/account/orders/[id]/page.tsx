@@ -16,6 +16,8 @@ import { PrintReceiptButton } from "@/components/orders/print-receipt-button"
 import { OrderChatCard } from "@/components/chat/order-chat-card"
 import { ReviewForm } from "@/components/reviews/review-form"
 import { ReviewCard } from "@/components/reviews/review-card"
+import { DisputeCard, loadDisputeForOrder } from "@/components/disputes/dispute-card"
+import { DisputeOpener } from "@/components/disputes/open-dispute-form"
 import type { ChatMessageDTO } from "@/app/actions/chat"
 import {
   CancelPanel,
@@ -32,6 +34,7 @@ import {
   autoreleaseHours,
   revisionsIncluded,
 } from "@/lib/order-flow"
+import { DISPUTE_OPENABLE_STATUSES } from "@/lib/disputes"
 import { deliveryCode } from "@/lib/delivery-code"
 import { signChatUrl, signMilestoneUrl } from "@/lib/storage"
 import { requireUser } from "@/lib/rbac"
@@ -192,6 +195,14 @@ export default async function OrderDetailPage({
   const showCode =
     order.fulfilment === "TAILOR_DELIVERY" &&
     ["READY_FOR_DELIVERY", "DELIVERED"].includes(order.status)
+
+  // Step 14: the dispute thread when one exists, else the calm opener
+  // affordance on paid in-work/delivered orders (D-072 window).
+  const dispute = await loadDisputeForOrder(order.id)
+  const disputeOpenable =
+    !dispute &&
+    paidDeposit &&
+    (DISPUTE_OPENABLE_STATUSES as readonly string[]).includes(order.status)
 
   const snapshot = (order.measurementSnapshot ?? null) as {
     label: string
@@ -563,6 +574,18 @@ export default async function OrderDetailPage({
             />
           </CardContent>
         </Card>
+      ) : null}
+
+      {/* ── Dispute thread (Step 14, spec 3.9) ────────────── */}
+      {dispute ? <DisputeCard dispute={dispute} viewerRole="CUSTOMER" /> : null}
+
+      {/* ── Calm dispute affordance (paid, in-work/delivered) ─ */}
+      {disputeOpenable ? (
+        <DisputeOpener
+          orderId={order.id}
+          tailorName={order.tailor.businessName}
+          delivered={order.status === "DELIVERED"}
+        />
       ) : null}
 
       {/* ── Review (COMPLETED, Step 12 spec 3.8) ─────────────── */}

@@ -936,6 +936,178 @@ async function main() {
     data: { code: "WELCOME10", percentOff: 10, maxUses: 500, expiresAt: new Date("2026-12-31") },
   })
 
+  // --- Historical disputes (Step 14) --------------------------------------
+  // Two fully-adjudicated cases so the console, the thread UI and the
+  // dispute-rate metric have real history on a fresh database. Both use
+  // the PRODUCTION journal shapes (D-073): the partial refund is the
+  // 4-line escrow drain, the full refund the 2-line reversal. Amaka's
+  // verified Step-13 numbers are deliberately untouched — the two new
+  // orders belong to Chinedu and Fatima, whose dispute rates now derive
+  // from these rows like production would.
+  let disputesSeeded = 0
+
+  {
+    // Chinedu — PARTIAL_REFUND: collar/sleeve issues on a senator,
+    // customer keeps the (repairable) garment, ₦10,000 back.
+    const listing = listingBySlug.get("senator-style-precision-cut")!
+    const feeBps = chineduProfile.commissionBps ?? 1000
+    const subtotalMinor = price(48000)
+    const deliveryFeeMinor = price(2000)
+    const totalMinor = subtotalMinor + deliveryFeeMinor
+    const refundMinor = price(10000)
+    const feeMinor = Math.round(((subtotalMinor - refundMinor) * feeBps) / 10_000)
+    const keptMinor = totalMinor - refundMinor - feeMinor
+
+    const placedAt = new Date(Date.now() - 35 * DAY - 5 * HOUR)
+    const paidAt = new Date(placedAt.getTime() + 80 * MIN)
+    const deliveredAt = new Date(placedAt.getTime() + 12 * DAY)
+    const disputedAt = new Date(deliveredAt.getTime() + 6 * HOUR)
+    const resolvedAt = new Date(disputedAt.getTime() + 2 * DAY)
+    const number = `ET-${(orderSeq++).toString(36).toUpperCase().padStart(6, "0")}`
+
+    const order = await prisma.order.create({
+      data: {
+        number,
+        customerId: halima.id,
+        tailorId: chineduProfile.id,
+        status: "COMPLETED",
+        subtotalMinor,
+        deliveryFeeMinor,
+        platformFeeMinor: feeMinor,
+        totalMinor,
+        currency: NGN,
+        dueDate: new Date(placedAt.getTime() + 12 * DAY),
+        fulfilment: "TAILOR_DELIVERY",
+        createdAt: placedAt,
+        items: { create: { listingId: listing.id, quantity: 1, priceMinor: subtotalMinor, refImages: [] } },
+      },
+    })
+    await prisma.orderEvent.createMany({
+      data: [
+        { orderId: order.id, status: "REQUESTED", actorId: halima.id, note: "Order placed", createdAt: placedAt },
+        { orderId: order.id, status: "ACCEPTED", actorId: chinedu.id, note: "Order accepted — the customer pays into escrow next.", createdAt: new Date(placedAt.getTime() + 30 * MIN) },
+        { orderId: order.id, status: "PAID_ESCROW", actorId: null, note: "Escrow deposit received (Paystack)", createdAt: paidAt },
+        { orderId: order.id, status: "IN_PROGRESS", actorId: chinedu.id, note: "Work started", createdAt: new Date(paidAt.getTime() + 1 * DAY) },
+        { orderId: order.id, status: "READY_FOR_DELIVERY", actorId: chinedu.id, note: "Work finished — ready for hand-over", createdAt: new Date(deliveredAt.getTime() - 1 * DAY) },
+        { orderId: order.id, status: "DELIVERED", actorId: chinedu.id, note: "Delivered to the customer (confirmation code verified)", createdAt: deliveredAt },
+        { orderId: order.id, status: "DISPUTED", actorId: halima.id, note: "Dispute opened — escrow is frozen while the platform reviews: collar sits uneven and the left sleeve is 2cm short.", createdAt: disputedAt },
+        { orderId: order.id, status: "COMPLETED", actorId: admin.id, note: `Dispute ruling — partial refund of ₦${(refundMinor / 100).toLocaleString("en-NG")} to the customer, ₦${(keptMinor / 100).toLocaleString("en-NG")} kept by the tailor, ₦${(feeMinor / 100).toLocaleString("en-NG")} platform fee: the collar deviation is visible in the evidence, but the fabric and cutting match the listing.`, createdAt: resolvedAt },
+      ],
+    })
+    await prisma.payment.create({
+      data: { orderId: order.id, provider: "paystack", providerRef: `seed-${number.toLowerCase()}`, amountMinor: totalMinor, kind: "ESCROW_DEPOSIT", status: "SUCCESS", createdAt: paidAt },
+    })
+    await prisma.ledgerEntry.createMany({
+      data: [
+        { account: "CASH", debitMinor: totalMinor, creditMinor: 0, memo: `provider settlement — ${number}`, orderId: order.id, createdAt: paidAt },
+        { account: "ESCROW", debitMinor: 0, creditMinor: totalMinor, memo: `escrow held — ${number}`, orderId: order.id, createdAt: paidAt },
+        { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow resolved — ${number} (dispute ruling: collar deviation, partial refund)`, orderId: order.id, createdAt: resolvedAt },
+        { account: "CASH", debitMinor: 0, creditMinor: refundMinor, memo: `partial refund paid out — ${number}`, orderId: order.id, createdAt: resolvedAt },
+        { account: "PLATFORM_FEE", debitMinor: 0, creditMinor: feeMinor, memo: `platform commission — ${number}`, orderId: order.id, createdAt: resolvedAt },
+        { account: "TAILOR_AVAILABLE", debitMinor: 0, creditMinor: keptMinor, memo: `owed to tailor — ${number} (kept share after partial refund)`, orderId: order.id, createdAt: resolvedAt },
+      ],
+    })
+    const dispute = await prisma.dispute.create({
+      data: {
+        orderId: order.id,
+        openedBy: halima.id,
+        reason: "The collar sits uneven on the neck and the left sleeve is a good 2cm shorter than the right. I asked for it to be fixed before delivery.",
+        evidence: [],
+        status: "RESOLVED",
+        resolution: "PARTIAL_REFUND",
+        refundMinor,
+        resolvedBy: admin.id,
+        resolvedAt,
+        createdAt: disputedAt,
+        updatedAt: resolvedAt,
+      },
+    })
+    await prisma.disputeMessage.createMany({
+      data: [
+        { disputeId: dispute.id, authorId: halima.id, role: "CUSTOMER", body: "The collar sits uneven on the neck and the left sleeve is a good 2cm shorter than the right. I asked for it to be fixed before delivery.", photos: [], createdAt: disputedAt },
+        { disputeId: dispute.id, authorId: chinedu.id, role: "TAILOR", body: "The sleeve discrepancy is on me — the pattern was cut before the final measurement update came through on chat. I can correct both issues in three days if the customer is willing.", photos: [], createdAt: new Date(disputedAt.getTime() + 4 * HOUR) },
+        { disputeId: dispute.id, authorId: halima.id, role: "CUSTOMER", body: "I need it for this weekend, so a rework won't land in time. A partial refund so my own repair tailor can fix it works better for me.", photos: [], createdAt: new Date(disputedAt.getTime() + 6 * HOUR) },
+        { disputeId: dispute.id, authorId: admin.id, role: "ADMIN", body: `Ruling — partial refund to the customer (₦${(refundMinor / 100).toLocaleString("en-NG")} refunded): the collar deviation is clear in the evidence, but the fabric and cutting match the listing. The kept share reflects the wearable garment and the tailor's acknowledged pattern error.`, photos: [], createdAt: resolvedAt },
+      ],
+    })
+    disputesSeeded++
+  }
+
+  {
+    // Fatima — FULL_REFUND: wrong fabric shipped entirely, order REFUNDED.
+    const listing = listingBySlug.get("evening-occasion-gown")!
+    const subtotalMinor = price(62000)
+    const totalMinor = subtotalMinor
+
+    const placedAt = new Date(Date.now() - 52 * DAY - 2 * HOUR)
+    const paidAt = new Date(placedAt.getTime() + 55 * MIN)
+    const disputedAt = new Date(paidAt.getTime() + 5 * DAY)
+    const resolvedAt = new Date(disputedAt.getTime() + 2 * DAY)
+    const number = `ET-${(orderSeq++).toString(36).toUpperCase().padStart(6, "0")}`
+
+    const order = await prisma.order.create({
+      data: {
+        number,
+        customerId: bisi.id,
+        tailorId: fatimaProfile.id,
+        status: "REFUNDED",
+        subtotalMinor,
+        deliveryFeeMinor: 0,
+        platformFeeMinor: 0,
+        totalMinor,
+        currency: NGN,
+        dueDate: new Date(placedAt.getTime() + 24 * DAY),
+        fulfilment: "PICKUP",
+        createdAt: placedAt,
+        items: { create: { listingId: listing.id, quantity: 1, priceMinor: subtotalMinor, refImages: [] } },
+      },
+    })
+    await prisma.orderEvent.createMany({
+      data: [
+        { orderId: order.id, status: "REQUESTED", actorId: bisi.id, note: "Order placed", createdAt: placedAt },
+        { orderId: order.id, status: "ACCEPTED", actorId: fatima.id, note: "Order accepted — the customer pays into escrow next.", createdAt: new Date(placedAt.getTime() + 10 * MIN) },
+        { orderId: order.id, status: "PAID_ESCROW", actorId: null, note: "Escrow deposit received (Paystack)", createdAt: paidAt },
+        { orderId: order.id, status: "IN_PROGRESS", actorId: fatima.id, note: "Work started", createdAt: new Date(paidAt.getTime() + 1 * DAY) },
+        { orderId: order.id, status: "DISPUTED", actorId: bisi.id, note: "Dispute opened — escrow is frozen while the platform reviews: the gown arrived in polyester crepe-back, not the matte crepe in the listing photos.", createdAt: disputedAt },
+        { orderId: order.id, status: "REFUNDED", actorId: admin.id, note: `Dispute ruling — full refund (₦${(totalMinor / 100).toLocaleString("en-NG")} returned from escrow): the fabric delivered does not match the listing.`, createdAt: resolvedAt },
+      ],
+    })
+    await prisma.payment.create({
+      data: { orderId: order.id, provider: "paystack", providerRef: `seed-${number.toLowerCase()}`, amountMinor: totalMinor, kind: "ESCROW_DEPOSIT", status: "SUCCESS", createdAt: paidAt },
+    })
+    await prisma.ledgerEntry.createMany({
+      data: [
+        { account: "CASH", debitMinor: totalMinor, creditMinor: 0, memo: `provider settlement — ${number}`, orderId: order.id, createdAt: paidAt },
+        { account: "ESCROW", debitMinor: 0, creditMinor: totalMinor, memo: `escrow held — ${number}`, orderId: order.id, createdAt: paidAt },
+        { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow refunded — ${number} (dispute ruling: wrong fabric)`, orderId: order.id, createdAt: resolvedAt },
+        { account: "CASH", debitMinor: 0, creditMinor: totalMinor, memo: `refund paid out — ${number}`, orderId: order.id, createdAt: resolvedAt },
+      ],
+    })
+    const dispute = await prisma.dispute.create({
+      data: {
+        orderId: order.id,
+        openedBy: bisi.id,
+        reason: "The gown arrived in polyester crepe-back instead of the matte crepe shown in the listing. Under studio lighting it looks completely different.",
+        evidence: [],
+        status: "RESOLVED",
+        resolution: "FULL_REFUND",
+        refundMinor: totalMinor,
+        resolvedBy: admin.id,
+        resolvedAt,
+        createdAt: disputedAt,
+        updatedAt: resolvedAt,
+      },
+    })
+    await prisma.disputeMessage.createMany({
+      data: [
+        { disputeId: dispute.id, authorId: bisi.id, role: "CUSTOMER", body: "The gown arrived in polyester crepe-back instead of the matte crepe shown in the listing. Under studio lighting it looks completely different.", photos: [], createdAt: disputedAt },
+        { disputeId: dispute.id, authorId: fatima.id, role: "TAILOR", body: "My fabric supplier swapped two bolts and I did not catch it before cutting — this is entirely on my workshop, not the customer. I have no objection to a full refund and I am changing suppliers.", photos: [], createdAt: new Date(disputedAt.getTime() + 3 * HOUR) },
+        { disputeId: dispute.id, authorId: admin.id, role: "ADMIN", body: "Ruling — full refund of ₦62,000 to the customer: the delivered fabric does not match the listing, and the tailor does not contest it. The refund returns to the original payment method.", photos: [], createdAt: resolvedAt },
+      ],
+    })
+    disputesSeeded++
+  }
+
   // Metrics from the same engine production uses (Step 12). Runs on the
   // app's db client (tsconfig paths resolve under bun), after the seed
   // client's writes complete — sequential, so no SQLite lock contention.
@@ -1033,7 +1205,7 @@ async function main() {
   console.log(
     `Seeded ${categories.length} categories, 9 users, 5 tailors (3 ACTIVE, 1 PENDING_REVIEW, 1 DRAFT dual-role), ` +
       `${listings.length} listings, ${portfolio.length} portfolio items, 1 coupon, ` +
-      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews, ${journalsSeeded} ledger lines, ${payoutsSeeded} settled payouts).`,
+      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews, ${journalsSeeded} ledger lines, ${payoutsSeeded} settled payouts, ${disputesSeeded} resolved disputes).`,
   )
 }
 

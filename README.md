@@ -200,6 +200,9 @@ scripts/
 - **Admin queue** at `/admin/kyc`: pending applications oldest-first,
   side-by-side ID/selfie review, approve (→ ACTIVE + Verified) or
   reject with a reason code + note. Both rulings are audit-logged.
+  `/admin/disputes` (Step 14) is the second console: live case counts
+  on the tabs, ledger-truth escrow per row, full case pages with the
+  evidence thread and the four-outcome ruling panel.
 - **Demo flow**: sign in as Ngozi → complete the wizard → sign in as
   Admin → review & approve → Ngozi's studio is live. Tunde
   (`0800000005`) starts PENDING_REVIEW in the queue.
@@ -684,6 +687,63 @@ forgery/tamper/replay, sweep eligibility + backoff + stuck recovery,
 statement math and CSV escaping — 94 checks, ledger balanced after
 every group.
 
+## Disputes & admin rulings (Step 14)
+
+- **Opening a dispute** (D-072): a customer with a paid order can open
+  one from the five in-work/delivered statuses — a calm collapsed
+  affordance on the order page expands into the spec §8 step form
+  (reason + evidence photos, review step, 2s hold-to-confirm).
+  Eligibility is structural (my order + openable status + no dispute
+  yet + a successful deposit), the conditional flip loses honestly
+  against the auto-release sweep, and `Dispute.orderId` being unique
+  collapses double-opens. The far end of the window IS the escrow
+  auto-release: once the sweep completes the order, no dispute.
+- **Evidence threads** (D-071/D-074): an append-only
+  `DisputeMessage` table holds the conversation (customer opening,
+  tailor response, both sides' evidence, platform notes). The
+  tailor's FIRST message advances OPEN → TAILOR_RESPONDED (one
+  conditional flip); admins can mark the case UNDER_REVIEW; threads
+  close on resolve but rows live forever.
+- **Private evidence** (D-075): dispute photos are a `dispute` upload
+  kind served from `/api/files/dispute/[name]` with session + HMAC
+  signature (30-min TTL, own signing domain, `private, no-store`) —
+  readable only by the two parties and admins, unlike the public
+  review photos.
+- **The ruling** (D-073): escrow is frozen (zero journals) until an
+  admin rules. RELEASE reuses the delivery-completion release path
+  (`completeOrderAndRelease` grew a `from` parameter — one code path,
+  zero drift); FULL_REFUND reuses `refundPaidOrder`; PARTIAL_REFUND
+  posts one balanced four-line journal with fee = bps × (subtotal −
+  refund) — the refunded share is never commissioned; REDO sends the
+  order back to ADJUSTMENTS with no money moving (it later completes
+  through the normal path). Double rulings are structurally
+  impossible (conditional dispute flip).
+- **Disputes console** (D-076): `/admin/disputes` (status tabs with
+  counts, oldest-active-first, ledger-truth escrow per row) and
+  `/admin/disputes/[id]` (both parties with dispute rates, order
+  context, the thread with platform notes, and the ruling panel —
+  four plain-language options, whole-naira partial input with a live
+  kept-share preview, a note that lands in the thread/notifications/
+  audit, hold-to-confirm). The admin home gains an "Active disputes"
+  stat and console link.
+- **Notifications** (D-074): `dispute.opened` / `dispute.responded` /
+  `dispute.evidence_added` / `dispute.resolved` — SSE-live on both
+  sides, prefs-gated email/SMS as usual.
+- **Seed** (D-077): two fully-adjudicated histories (Chinedu
+  PARTIAL_REFUND ending COMPLETED, Fatima FULL_REFUND ending
+  REFUNDED) with complete journals and threads; the dispute rate
+  counts OPENED disputes, result-independent.
+
+Try it: sign in as Ngozi (`08012345678`), order from Amaka, pay (dev
+sim), let Amaka start work — then "Open a dispute" on the order page.
+Respond as Amaka (`0800000002`) from Studio → Orders (the thread card
+sits at the top). Rule as the admin (`0800000001`) at
+`/admin/disputes` — try a partial refund and watch the live preview.
+`bun scripts/check-disputes.ts` (dev server up) runs 78 adversarial
+checks: eligibility, thread semantics, ruling journal math on all four
+outcomes, REDO round-trip, sweep-freeze interplay over HTTP, evidence
+URL signing — ledger balanced after every group.
+
 ## Build order (spec Section 14)
 
 1. ✅ Scaffold: tokens, dark mode, layout shell, Toaster (fonts re-skinned post-Step-11: Figtree + Geist Mono, see DECISIONS D-056)
@@ -704,4 +764,13 @@ every group.
 12. ✅ Reviews + performance scoring: eligibility-gated reviews with
     photos + replies, the metrics recompute engine, and the
     warning→suspension escalation sweep
+13. ✅ Payouts, earnings dashboard, statements, customer receipts
+14. ✅ Disputes + admin rulings: evidence threads with private signed
+    photos, four-outcome rulings sharing the Step 10 escrow exits,
+    sweep-freeze interplay, disputes console
+15. Admin dashboard: GMV, moderation, fees, coupons, audit log, CSV
+    exports (payout console, review moderation, orders/refund tools)
+16. SEO, performance, accessibility, motion audit; Playwright for the
+    full order→payout path
+17. Deploy, env vars, webhooks, domains, monitoring, backups
 …(see the spec for the full ladder; each step lands with its own review)

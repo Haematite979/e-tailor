@@ -24,7 +24,7 @@ import { publish, type LiveNotification } from "@/lib/events"
 import { getEmailProvider } from "@/lib/email"
 
 // ---------------------------------------------------------------------------
-// Event catalog (spec 3.11 key events; dispute events land in Step 14)
+// Event catalog (spec 3.11 key events, completed through Step 14)
 // ---------------------------------------------------------------------------
 
 export type NotifyEventType =
@@ -50,6 +50,10 @@ export type NotifyEventType =
   | "performance.suspended" // tailor: suspended for poor performance
   | "payout.sent" // tailor: payout settled at the provider (Step 13)
   | "payout.failed" // tailor (+ admin when terminal): payout failed
+  | "dispute.opened" // tailor: customer opened a dispute — escrow frozen (Step 14)
+  | "dispute.responded" // customer: the tailor responded to the dispute
+  | "dispute.evidence_added" // counterparty: new evidence/note in the thread
+  | "dispute.resolved" // both: admin ruling delivered (all four outcomes)
 
 export type PrefCategory = "orders" | "messages" | "money"
 
@@ -76,6 +80,10 @@ const CATEGORY_BY_EVENT: Record<NotifyEventType, PrefCategory> = {
   "performance.suspended": "orders",
   "payout.sent": "money",
   "payout.failed": "money",
+  "dispute.opened": "orders",
+  "dispute.responded": "orders",
+  "dispute.evidence_added": "orders",
+  "dispute.resolved": "money",
 }
 
 // ---------------------------------------------------------------------------
