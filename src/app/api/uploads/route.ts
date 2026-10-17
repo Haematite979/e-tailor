@@ -7,13 +7,17 @@
  *
  * multipart/form-data:
  *   file  — the binary
- *   kind  — "portfolio" | "kyc"
+ *   kind  — "portfolio" | "kyc" | "milestone"
+ *
+ * milestone uploads (Step 10) additionally require the TAILOR role —
+ * they are order progress photos; the milestone action re-verifies
+ * ownership before any row references them.
  */
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
-import { getCurrentUser } from "@/lib/rbac"
+import { getCurrentUser, hasRole } from "@/lib/rbac"
 import {
   ALLOWED_MIME,
   MAX_UPLOAD_BYTES,
@@ -22,7 +26,7 @@ import {
   type UploadKind,
 } from "@/lib/storage"
 
-const KINDS: UploadKind[] = ["portfolio", "listing", "kyc"]
+const KINDS: UploadKind[] = ["portfolio", "listing", "kyc", "milestone"]
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
@@ -51,6 +55,9 @@ export async function POST(request: Request) {
   const kind = String(form.get("kind") ?? "")
   if (!KINDS.includes(kind as UploadKind)) {
     return NextResponse.json({ error: "Unknown upload kind." }, { status: 400 })
+  }
+  if (kind === "milestone" && !hasRole(user, "TAILOR")) {
+    return NextResponse.json({ error: "Only tailors can upload progress photos." }, { status: 403 })
   }
 
   const file = form.get("file")

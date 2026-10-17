@@ -13,15 +13,18 @@
  *   uploads/portfolio/<32-hex>.<ext>   — public content
  *   uploads/listing/<32-hex>.<ext>     — public content (service photos)
  *   uploads/kyc/<32-hex>.<ext>         — private, admin-only + signed URL
+ *   uploads/milestone/<32-hex>.<ext>   — order-scoped, signed URL
  *
  * Filenames are unguessable random hex; KYC reads additionally require
  * an HMAC signature derived from NEXTAUTH_SECRET with a short expiry.
+ * Milestone photos get the same treatment with their own domain label —
+ * readable only by that order's customer and tailor (Step 10, spec 3.5).
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-export type UploadKind = "portfolio" | "listing" | "kyc"
+export type UploadKind = "portfolio" | "listing" | "kyc" | "milestone"
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -43,12 +46,14 @@ export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
   portfolio: ["image/jpeg", "image/png", "image/webp"],
   listing: ["image/jpeg", "image/png", "image/webp"],
   kyc: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+  milestone: ["image/jpeg", "image/png", "image/webp"],
 }
 
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   portfolio: 8 * 1024 * 1024,
   listing: 8 * 1024 * 1024,
   kyc: 10 * 1024 * 1024,
+  milestone: 8 * 1024 * 1024,
 }
 
 export function uploadRoot(): string {
@@ -145,6 +150,34 @@ export function verifyKycSignature(url: string, exp: string | null, sig: string 
   const expNum = Number(exp)
   if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
   const expected = createHmac("sha256", signingKey()).update(`${url}:${exp}`).digest("hex")
+  if (!/^[a-f0-9]{64}$/.test(sig)) return false
+  const a = Buffer.from(expected, "hex")
+  const b = Buffer.from(sig, "hex")
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+// ---------------------------------------------------------------------------
+// Signed URLs (milestone photos) — same construction, different domain
+// label, minted only by pages that already proved order membership.
+// ---------------------------------------------------------------------------
+
+function milestoneSigningKey(): string {
+  return createHmac("sha256", process.env.NEXTAUTH_SECRET ?? "dev-only-insecure-key")
+    .update("milestone-url-signing:v1")
+    .digest("hex")
+}
+
+export function signMilestoneUrl(url: string, ttlSec = 1800): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec
+  const sig = createHmac("sha256", milestoneSigningKey()).update(`${url}:${exp}`).digest("hex")
+  return `${url}?exp=${exp}&sig=${sig}`
+}
+
+export function verifyMilestoneSignature(url: string, exp: string | null, sig: string | null): boolean {
+  if (!exp || !sig) return false
+  const expNum = Number(exp)
+  if (!Number.isInteger(expNum) || expNum < Math.floor(Date.now() / 1000)) return false
+  const expected = createHmac("sha256", milestoneSigningKey()).update(`${url}:${exp}`).digest("hex")
   if (!/^[a-f0-9]{64}$/.test(sig)) return false
   const a = Buffer.from(expected, "hex")
   const b = Buffer.from(sig, "hex")

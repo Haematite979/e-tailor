@@ -59,9 +59,10 @@ src/
     account/              # customer area (RBAC: signed-in)
     admin/                # admin console (RBAC: ADMIN)
     studio/
-      (dashboard)/        # tailor dashboard (RBAC: TAILOR)
+      (dashboard)/        # tailor dashboard (RBAC: TAILOR) + live counters
       onboarding/         # become-a-tailor wizard (any signed-in user)
       listings/           # service manager + new/[id]/edit wizard
+      orders/             # order board + [id] tailor workspace (Step 10)
     tailors/[slug]/       # public storefront (ISR, JSON-LD, tabs)
     services/[slug]/      # public service page (ISR, JSON-LD, order panel)
     cart/                 # per-tailor cart groups (cookie-backed, D-036)
@@ -69,16 +70,19 @@ src/
     signin/               # 2-step phone-OTP form
     after-signin/         # role-aware post-login bounce
     account/orders/       # order list + [id]: confirmation, pay-into-escrow,
-                          # receipts, timeline
+                          # quote/fitting/delivery cards, receipts, timeline
     account/measurements/ # measurement profile manager
     account/addresses/    # address book (map pin)
     actions/              # server actions: auth, onboarding, admin-kyc,
-                          # listings, cart, measurements, addresses, orders
+                          # listings, cart, measurements, addresses, orders,
+                          # payments, order-tailor, order-customer
     api/auth/             # NextAuth handler + OTP request endpoint
-    api/uploads/          # multipart upload (portfolio | listing | kyc)
-    api/files/            # public assets + signed private KYC reads
+    api/uploads/          # multipart upload (portfolio | listing | kyc |
+                          # milestone — tailor-only)
+    api/files/            # public assets + signed private KYC/milestone reads
     api/geocode/          # Nominatim proxy (rate-limited, cached)
     api/webhooks/paystack/  # signature-verified, idempotent payment webhook
+    api/cron/order-sweeps/  # guarded auto-release + SLA sweeps (Step 10)
     dev/pay/              # DEV-ONLY payment simulator (404s with real keys)
   components/
     auth/signin-form.tsx  # phone → code steps, dev-code display
@@ -352,8 +356,10 @@ scripts/
   (default 1000 = 10%) with per-tailor `commissionBps` overrides,
   capped 0–5000 bps.
 - **Order page**: a Payment card with the Pay-into-escrow CTA while
-  the order is payable (D-043: REQUESTED/QUOTED/ACCEPTED now; Step 10
-  tightens to ACCEPTED), a payments list (reference, amount, status —
+  the order is payable (**ACCEPTED only since Step 10**, D-043 — the
+  tailor confirms the job and the delivery fee before any money
+  moves; REQUESTED/QUOTED show "waiting for the tailor" copy), a
+  payments list (reference, amount, status —
   Started/Failed/Paid), and a post-payment banner that only renders
   when a SUCCESS deposit actually exists (webhook = source of truth,
   not the redirect param). The action re-reads amount + ownership and
@@ -378,6 +384,98 @@ scripts/
   success)" → order shows "Paid — in escrow", the payment receipt and
   the timeline event. With real Paystack keys in `.env` the same
   clicks go to Paystack's hosted checkout instead.
+
+## Order lifecycle (Step 10)
+
+- **State machine** (`src/lib/order-flow.ts`): the transition table is
+  the single source of truth for which status may follow which
+  (REQUESTED → QUOTED/ACCEPTED/CANCELLED → … → DELIVERED → COMPLETED,
+  with DISPUTED edges reserved for Step 14). Every flip everywhere —
+  actions, webhook, cron sweeps — goes through a CONDITIONAL
+  `updateMany` keyed on the expected current status: concurrent calls
+  race safely, the loser matches zero rows and no-ops. Two
+  orchestrators are the ONLY escrow exits this step:
+  `completeOrderAndRelease` (flip + fee freeze + release journal +
+  event, one transaction) and `refundPaidOrder` (flip + full-refund
+  journal computed from ACTUAL escrow held, never the order row).
+- **Accept / decline / counter-offer** (tailor): accepting a REQUEST
+  takes an optional delivery fee (₦0–50k, only while unpaid — D-046)
+  and a due date, then asks the customer to pay. A counter-offer
+  (fee + turnaround + note) moves the order to QUOTED and waits on
+  the customer; declining cancels. Capacity is enforced at accept:
+  active jobs ≥ `maxConcurrentJobs` blocks acceptance (spec 3.2).
+- **Pay gate tightened** (D-043, as approved in the Step 9 review):
+  the action, the webhook and the order page all gate escrow funding
+  on ACCEPTED. A late charge on anything else falls through to the
+  duplicate-deposit guard — recorded, flagged, never posted.
+- **Milestones** (D-050): tailors post title + note + up to 6 photos
+  (`milestone` upload kind, tailor-only, magic-byte sniffed). Photos
+  serve through `/api/files/milestone/[name]` with 30-min HMAC signed
+  URLs minted only after order-membership checks — the KYC pattern
+  with its own signing domain. Both sides see the photos in the
+  order pages.
+- **Fitting rounds** (D-050): tailor invites (IN_PROGRESS →
+  READY_FOR_FITTING); the customer approves (→ IN_PROGRESS) or
+  requests adjustments (→ ADJUSTMENTS, note in the timeline).
+  Included rounds = MAX(`revisionsIncluded`) across the order's
+  listings; used rounds count from ADJUSTMENTS events; the guard
+  blocks extra rounds with a clear error (agree extras with the
+  tailor, or dispute). The tailor can finish from IN_PROGRESS,
+  ADJUSTMENTS or straight past a silent fitting.
+- **Delivery + confirmation** (D-048): READY_FOR_DELIVERY → DELIVERED
+  sets `autoReleaseAt` (env `AUTORELEASE_HOURS`, default 72h).
+  TAILOR_DELIVERY hand-overs require the customer's 6-digit code — a
+  stateless per-order HMAC (zero schema, re-derived both sides,
+  timing-safe compare); DROPOFF/PICKUP mark delivered directly. The
+  customer confirms receipt ("Received, looks good") → COMPLETED +
+  `postEscrowRelease` — the first production caller of the release
+  journal. Fee = bps × SUBTOTAL (spec Section 5); the tailor's credit
+  = total − fee.
+- **Cancellation matrix** (D-047): unpaid REQUESTED/QUOTED/ACCEPTED →
+  CANCELLED (either side, reason recorded); PAID_ESCROW → REFUNDED
+  with a full escrow refund journal; IN_PROGRESS+ → dispute path
+  (Step 14). The provider-side refund transfer lands with Step 14.
+- **Cron sweeps** (D-049): `POST /api/cron/order-sweeps` (Bearer
+  `CRON_SECRET`, timing-safe; 401 without it) auto-releases DELIVERED
+  orders past their window and expires REQUESTED/QUOTED orders past
+  `ORDER_SLA_HOURS` (default 24h) with an honest "nothing was
+  charged" event. Per-order transactions; audits run as a system
+  service user (FK-honest). Dev/cron runner: `bun scripts/run-sweeps.ts`.
+- **Studio order board + workspace**: `/studio/orders` (filter chips
+  with live counts + table, D-048-adjacent kanban deferred) and
+  `/studio/orders/[id]` (respond panel, pipeline buttons, milestone
+  composer, hand-over with code entry, the frozen job details, the
+  event timeline). The studio overview now shows live "requests
+  waiting / jobs in progress" counters that link into the board.
+- **Customer order page**: status-gated cards for each stage —
+  waiting-for-tailor, counter-offer (accept/keep original), payment,
+  fitting response, delivery confirmation with the hand-over code,
+  progress photos, receipts, cancel — so only the legal next move
+  ever renders.
+- **Verification** (`scripts/check-order-flow.ts`, 59 checks):
+  transition legality + terminality; code format/determinism/timing-
+  safe verify; release no-ops on wrong source, freezes the fee,
+  posts a balanced 3-line journal, zeroes escrow, idempotent re-run,
+  per-tailor override; refund journals and idempotency; `from`
+  guard; cron 401s (no/wrong secret) and both sweeps only touching
+  eligible orders; global DR == CR after every group; conditional
+  flips match zero rows on stale status. Browser E2E (two parallel
+  sessions — Ngozi customer, Amaka tailor): place → accept with fee
+  → pay (₦20,500 = subtotal + fee) → start → milestone photos both
+  sides → fitting → adjustments → revision-guard blocks round 2 →
+  approve → finish → wrong code rejected → code hand-over → confirm
+  → COMPLETED with the exact release journal (fee ₦1,850 on the
+  ₦18,500 subtotal, tailor ₦18,650); plus unpaid cancel, paid cancel
+  with refund journal, cross-tailor 404, dark mode, mobile 390px,
+  no h-scroll. Screenshots `scripts/verify-50…66`.
+- **Demo flow**: sign in as Amaka (`0800000002`) → Orders → accept
+  Ngozi's request with a fee → as Ngozi (`08012345678`) pay into
+  escrow → back as Amaka: start work, post a milestone, invite to a
+  fitting → as Ngozi: approve or request changes → Amaka finishes,
+  enters Ngozi's 6-digit hand-over code → Ngozi confirms receipt →
+  completed and released. Run `bun scripts/run-sweeps.ts` to see the
+  auto-release/SLA sweeps (fixtures in `check-order-flow.ts` cover
+  the backdated cases).
 
 ## Motion & accessibility rules (enforced)
 
@@ -406,4 +504,8 @@ scripts/
 6. ✅ Listings CRUD + public storefront + listing pages
 7. ✅ Search, filters, categories, nearby sorting, favourites
 8. ✅ Measurements profiles + cart per tailor + fulfilment + addresses + checkout
+9. ✅ Payment provider + Paystack/dev-sim + webhook + escrow ledger
+10. ✅ Order lifecycle: accept/counter-offer, status pipeline, event log,
+    milestones, fitting rounds, delivery confirmation code, auto-release +
+    SLA sweeps, cancellation matrix, studio board + workspace
 …(see the spec for the full ladder; each step lands with its own review)

@@ -30,7 +30,10 @@ import type { OrderStatus } from "@prisma/client"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-const PRE_PAID: readonly OrderStatus[] = ["REQUESTED", "QUOTED", "ACCEPTED"]
+// Step 10 (D-043): escrow funding only follows the tailor's acceptance.
+// A late charge on a cancelled/expired/quoted order falls through to the
+// duplicate-deposit guard: recorded, flagged for refund, never posted.
+const PRE_PAID: readonly OrderStatus[] = ["ACCEPTED"]
 
 function signatureOk(rawBody: string, header: string | null): boolean {
   if (!header) return false

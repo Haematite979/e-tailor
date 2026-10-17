@@ -42,6 +42,7 @@ export default async function StudioPage() {
   const tailor = await db.tailorProfile.findUnique({
     where: { userId: user.id },
     select: {
+      id: true,
       businessName: true,
       status: true,
       address: true,
@@ -59,6 +60,10 @@ export default async function StudioPage() {
           portfolio: true,
           orders: true,
         },
+      },
+      orders: {
+        where: { status: { in: ["REQUESTED", "QUOTED"] } },
+        select: { id: true },
       },
     },
   })
@@ -79,11 +84,21 @@ export default async function StudioPage() {
 
   const badge = STATUS_BADGE[tailor.status] ?? STATUS_BADGE.DRAFT
 
+  // Live workload split (Step 10): requests waiting on this tailor vs.
+  // paid jobs moving through the pipeline.
+  const waiting = tailor.orders.length
+  const activeJobs = await db.order.count({
+    where: {
+      tailorId: tailor.id,
+      status: { in: ["ACCEPTED", "PAID_ESCROW", "IN_PROGRESS", "READY_FOR_FITTING", "ADJUSTMENTS", "READY_FOR_DELIVERY", "DELIVERED"] },
+    },
+  })
+
   const stats = [
-    { label: "Active listings", value: String(tailor._count.listings) },
-    { label: "Portfolio pieces", value: String(tailor._count.portfolio) },
-    { label: "Jobs on record", value: String(tailor._count.orders) },
-    { label: "Job capacity", value: String(tailor.maxConcurrentJobs) },
+    { label: "Requests waiting", value: String(waiting), href: "/studio/orders" },
+    { label: "Jobs in progress", value: String(activeJobs), href: "/studio/orders?f=active" },
+    { label: "Active listings", value: String(tailor._count.listings), href: "/studio/listings" },
+    { label: "Portfolio pieces", value: String(tailor._count.portfolio), href: null },
   ]
 
   return (
@@ -182,20 +197,38 @@ export default async function StudioPage() {
         </Card>
 
         <div className="grid grid-cols-2 gap-4">
-          {stats.map((stat) => (
-            <Card key={stat.label}>
-              <CardContent className="flex flex-col gap-1 p-5">
-                <p className="font-display text-h3 tabular-nums">{stat.value}</p>
+          {stats.map((stat) =>
+            stat.href ? (
+              <Link
+                key={stat.label}
+                href={stat.href}
+                className="group rounded-lg border border-border bg-surface p-5 transition-colors duration-150 ease-out hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                <p className="font-display text-h3 tabular-nums group-hover:text-accent">{stat.value}</p>
                 <p className="text-small text-muted-foreground">{stat.label}</p>
-              </CardContent>
-            </Card>
-          ))}
+              </Link>
+            ) : (
+              <Card key={stat.label}>
+                <CardContent className="flex flex-col gap-1 p-5">
+                  <p className="font-display text-h3 tabular-nums">{stat.value}</p>
+                  <p className="text-small text-muted-foreground">{stat.label}</p>
+                </CardContent>
+              </Card>
+            ),
+          )}
         </div>
       </div>
 
       <p className="text-small text-muted-foreground">
-        Listings, the order board, calendar, earnings and reviews get their own
-        pages in the next build steps.
+        Calendar, earnings and reviews get their own pages in later build
+        steps. Order requests, milestones and hand-overs live on the{" "}
+        <Link
+          href="/studio/orders"
+          className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          orders board
+        </Link>
+        .
       </p>
     </div>
   )

@@ -584,6 +584,75 @@ var avoids a PlatformSetting table for a launch-scale constant
 
 ---
 
+## D-046 · Step 10 · Delivery fee is confirmed by the tailor at acceptance, only while unpaid
+**Decision:** accepting a REQUESTED order takes an optional
+`deliveryFeeMinor` (0–₦50,000 ceiling) and a due date; `totalMinor`
+becomes `subtotal + fee`. The fee can only be set while NO successful
+escrow deposit exists — a paid order keeps fee 0 (never retro-charge).
+Counter-offers carry the fee inside `Quote.amountMinor` (the proposed
+total); accepting the quote re-derives `fee = quote − subtotal`.
+**Why:** closes D-039's open thread exactly where it predicted the
+decision belongs (the acceptance flow). The webhook's deposit check runs
+against `totalMinor` as of payment time, so fee and total move together
+in one conditional update.
+
+## D-047 · Step 10 · Cancelling a paid order moves the ledger now; the provider transfer lands with Step 14
+**Decision:** the cancellation matrix v1: unpaid
+REQUESTED/QUOTED/ACCEPTED → CANCELLED (either side); PAID_ESCROW →
+REFUNDED via `refundPaidOrder` (full escrow out, DR ESCROW / CR CASH);
+IN_PROGRESS+ → dispute path only (Step 14). The provider-side refund
+TRANSFER (Paystack Refunds API) is not wired — the ledger + status move
+now and the money movement tooling arrives with disputes.
+**Why:** with the dev provider there is no real money to move; the
+ledger is the internal source of truth and stays honest either way.
+Real-key launch must wire the transfer before Step 14 ships (flagged in
+the open questions).
+
+## D-048 · Step 10 · Delivery confirmation code is a stateless per-order HMAC
+**Decision:** the 6-digit code (spec 3.10 "customer confirmation code")
+is `HMAC-SHA256(DELIVERY_CODE_SECRET-derived key, order id)` → first 32
+bits mod 10^6 — deterministic per order, verified timing-safe at the
+tailor's "mark delivered" action for TAILOR_DELIVERY hand-overs.
+DROPOFF/PICKUP hand-overs mark delivery directly (the customer is
+physically at the shop).
+**Why:** zero schema, zero storage, zero expiry bookkeeping; the code
+re-derives on both sides (customer page displays, tailor action
+verifies). Falls back to NEXTAUTH_SECRET when the dedicated env is
+unset — same derivation discipline as the KYC URL signer (D-022).
+
+## D-049 · Step 10 · Both time rules live in one guarded cron route; audits run as a system service user
+**Decision:** `/api/cron/order-sweeps` (Bearer CRON_SECRET, timing-safe,
+401 without it) runs both sweeps: DELIVERED past `autoReleaseAt` →
+complete + release (spec default 72h, `AUTORELEASE_HOURS`), and
+REQUESTED/QUOTED older than `ORDER_SLA_HOURS` (default 24) → CANCELLED
+with an expiry event. Each order commits in its own transaction. Audit
+rows are written by a dedicated `system@etailor.internal` service user
+(created on first run) because `AuditLog.actorId` is a FK to User.
+`scripts/run-sweeps.ts` is the dev/cron runner; the production schedule
+is a Step 17 deploy task.
+**Why:** one secret, one route, one schedule to monitor; per-order
+transactions keep a single bad row from poisoning the sweep; the FK
+constraint means a fake "system" actor id would silently drop audit
+rows — a real service user is the honest fix.
+
+## D-050 · Step 10 · Milestone photos are order-scoped signed URLs; approvals fold into fitting rounds
+**Decision:** new `milestone` upload kind (images, 8MB, tailor-only
+uploads). Reads go through `/api/files/milestone/[name]?exp&sig` — the
+same HMAC-signed-URL construction as KYC but with its own domain label
+(`milestone-url-signing:v1`, 30-min TTL), minted only by pages that
+already proved order membership. Milestone rows are display-only; the
+customer's approve/comment loop is the READY_FOR_FITTING ⇄ ADJUSTMENTS
+fitting rounds, with included rounds = MAX(`revisionsIncluded`) across
+the order's listings and used rounds counted from ADJUSTMENTS events.
+**Why:** progress photos are two-party content (spec 3.5), so they get
+KYC-grade access control without the admin-only gate; per-milestone
+approval buttons would duplicate the fitting loop the spec also
+mandates — one approval mechanism keeps the timeline legible. MAX (not
+MIN) across listings so a multi-item order never tells a customer they
+ran out of rounds a listing promised.
+
+---
+
 ### Open questions for later steps
 - **Order-reference images (Step 10/11):** `OrderItem.refImages` ships
   as `[]` — the direct-purchase checkout collects notes + fabric
@@ -600,16 +669,16 @@ var avoids a PlatformSetting table for a launch-scale constant
   if it confuses users.
 - **Orphaned upload cleanup (launch hardening):** files uploaded but never
   submitted (abandoned wizard sessions) accumulate in `uploads/`
-  (portfolio, listing, kyc). Queue a sweeper that deletes files older
-  than N days not referenced by any PortfolioItem/Listing.media/
-  KycSubmission row.
-- **Listing blackout dates (spec 3.2):** capacity control is split —
-  `maxConcurrentJobs` lives on TailorProfile and the auto-pause-at-
-  capacity rule is order-time behaviour (Step 10). Blackout dates have no
-  UI yet; natural home is the `/studio/calendar` route ("workload,
-  capacity, days off"), which the build order doesn't assign to a
-  numbered step — fold it into Step 10 or a later hardening pass, stored
-  as a Json date-list on TailorProfile.
+  (portfolio, listing, kyc, milestone). Queue a sweeper that deletes files
+  older than N days not referenced by any PortfolioItem/Listing.media/
+  KycSubmission/Milestone.photos row. Milestone uploads make this
+  slightly more urgent — the E2E itself left unreferenced probe photos.
+- **Listing blackout dates (spec 3.2):** capacity control is enforced at
+  acceptance (Step 10 — active jobs ≥ `maxConcurrentJobs` blocks accept),
+  but blackout dates have no UI yet; natural home is the
+  `/studio/calendar` route ("workload, capacity, days off"), which the
+  build order doesn't assign to a numbered step — fold into a later
+  hardening pass, stored as a Json date-list on TailorProfile.
 - **Production SMS provider (Step 4 → launch):** Termii is wired behind
   `SmsProvider` and dev-mode delivery is active. Before launch: create the
   account, set `SMS_PROVIDER=termii` + `TERMII_API_KEY` (+ sender ID), and
@@ -623,6 +692,15 @@ var avoids a PlatformSetting table for a launch-scale constant
   and run `bun scripts/verify-banks.ts` to check Step 5's static bank
   list against the live /bank endpoint (codes must match for transfer
   recipients, Step 13).
+- **Provider-side refund transfer (D-047, real-keys launch):** the ledger
+  and status move on cancellation today; the Paystack Refunds API call
+  that actually returns money to the customer's card lands with Step 14
+  (disputes). Before real keys go live, a cancelled-and-refunded order
+  must trigger that transfer or the reconciliation job (Step 17) will
+  flag the gap.
+- **Production cron schedule for the sweeps (D-049, Step 17):** the
+  route + `scripts/run-sweeps.ts` exist; the server-side schedule
+  (system cron / Vercel Cron) is a deploy-time task with monitoring.
 - **Category-page structured data (SEO hardening):** storefronts and
   services ship JSON-LD (Step 6); `/categories/[slug]` pages don't yet —
   a `CollectionPage`/`ItemList` schema is the natural follow-up when the

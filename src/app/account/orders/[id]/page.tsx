@@ -12,19 +12,32 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PayEscrowButton } from "@/components/orders/pay-escrow-button"
+import {
+  CancelPanel,
+  DeliveryPanel,
+  FittingPanel,
+  QuotePanel,
+} from "@/components/orders/lifecycle-panels"
 import { db } from "@/lib/db"
 import { fulfilmentLabel, measurementInfo } from "@/lib/catalog"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS_STYLES, orderStatusBadge } from "@/lib/order-status"
+import {
+  adjustmentsUsed,
+  autoreleaseHours,
+  revisionsIncluded,
+} from "@/lib/order-flow"
+import { deliveryCode } from "@/lib/delivery-code"
+import { signMilestoneUrl } from "@/lib/storage"
 import { requireUser } from "@/lib/rbac"
 
 export const metadata: Metadata = { title: "Order" }
 
 /**
- * Order detail / placement confirmation (Step 8; payments in Step 9).
- * Ownership is structural: customerId in the WHERE clause — one customer
- * can never read another's order (spec Section 13). The tailor-side
- * workspace (quotes, milestones, chat, delivery) arrives with Step 10.
+ * Order detail / placement confirmation (Step 8; payments Step 9; full
+ * lifecycle Step 10). Ownership is structural: customerId in the WHERE
+ * clause — one customer can never read another's order (spec Section 13).
+ * Every panel below is status-gated so only the legal next move renders.
  */
 export default async function OrderDetailPage({
   params,
@@ -49,9 +62,21 @@ export default async function OrderDetailPage({
       currency: true,
       fulfilment: true,
       measurementSnapshot: true,
+      dueDate: true,
+      autoReleaseAt: true,
       createdAt: true,
       tailor: { select: { businessName: true, slug: true, address: true } },
       deliveryAddress: { select: { line1: true, city: true, state: true } },
+      quotes: {
+        where: { status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true, amountMinor: true, turnaroundDays: true, note: true },
+      },
+      milestones: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, title: true, note: true, photos: true, createdAt: true },
+      },
       items: {
         // OrderItem carries no timestamps (spec sketch) — insertion order
         // via id keeps the review list stable.
@@ -88,13 +113,20 @@ export default async function OrderDetailPage({
   if (!order) notFound()
 
   const paidDeposit = order.payments.some((p) => p.kind === "ESCROW_DEPOSIT" && p.status === "SUCCESS")
-  const payable =
-    !paidDeposit &&
-    ["REQUESTED", "QUOTED", "ACCEPTED"].includes(order.status) &&
-    order.totalMinor > 0
+  // Step 10 (D-043): escrow payment unlocks only after the tailor accepts
+  // (and confirms the delivery fee). REQUESTED/QUOTED show waiting copy.
+  const payable = !paidDeposit && order.status === "ACCEPTED" && order.totalMinor > 0
   // The ?paid=1 redirect only means the provider flow finished — the
   // banner must reflect money actually received (webhook = source of truth).
   const justPaid = sp.paid === "1" && paidDeposit
+  const quote = order.quotes[0] ?? null
+  const cancelable =
+    ["REQUESTED", "QUOTED", "ACCEPTED", "PAID_ESCROW"].includes(order.status)
+  const roundsIncluded = await revisionsIncluded(db, order.id)
+  const roundsUsed = await adjustmentsUsed(db, order.id)
+  const showCode =
+    order.fulfilment === "TAILOR_DELIVERY" &&
+    ["READY_FOR_DELIVERY", "DELIVERED"].includes(order.status)
 
   const snapshot = (order.measurementSnapshot ?? null) as {
     label: string
@@ -300,21 +332,140 @@ export default async function OrderDetailPage({
         </div>
       </div>
 
-      {/* Pay into escrow (Step 9) */}
+      {/* ── Waiting on the tailor (REQUESTED, unpaid) ───────────── */}
+      {order.status === "REQUESTED" && !paidDeposit ? (
+        <Card>
+          <CardContent className="flex flex-col gap-2 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Waiting for {order.tailor.businessName}</h2>
+            <p className="text-small text-muted-foreground">
+              They usually respond within 24 hours. You&apos;ll pay into escrow
+              once they accept and confirm the delivery fee — nothing is
+              charged while you wait, and a declined request costs nothing.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* ── Counter-offer (QUOTED) ────────────────────────────── */}
+      {order.status === "QUOTED" && quote ? (
+        <Card className="border-accent/50">
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">{order.tailor.businessName} sent a counter-offer</h2>
+            {quote.note ? (
+              <p className="text-small text-foreground">“{quote.note}”</p>
+            ) : null}
+            <QuotePanel
+              orderId={order.id}
+              amountNaira={formatMoney(quote.amountMinor, order.currency)}
+              turnaroundDays={quote.turnaroundDays}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* ── Pay into escrow (ACCEPTED only, D-043) ─────────────── */}
       {payable ? (
         <Card className="border-accent/50">
           <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
             <h2 className="font-display text-h3">Payment</h2>
             <p className="text-small text-muted-foreground">
-              Pay {formatMoney(order.totalMinor, order.currency)} into escrow — the
-              platform holds the money, not {order.tailor.businessName}. It is only
-              released when you confirm delivery (or an admin rules on a dispute).
+              {order.tailor.businessName} accepted the job
+              {order.deliveryFeeMinor > 0
+                ? ` and confirmed a ${formatMoney(order.deliveryFeeMinor, order.currency)} delivery fee`
+                : ""}
+              . Pay {formatMoney(order.totalMinor, order.currency)} into escrow — the
+              platform holds the money, not the tailor. It is only released
+              when you confirm delivery (or an admin rules on a dispute).
             </p>
             <PayEscrowButton orderId={order.id} />
             <p className="text-xs text-muted-foreground">
-              Cards, bank transfer and USSD at checkout. If the tailor declines or
-              the order is cancelled, the money is refunded in full.
+              Cards, bank transfer and USSD at checkout. If the order is
+              cancelled before work starts, the money is refunded in full.
             </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* ── Fitting (READY_FOR_FITTING) ───────────────────────── */}
+      {order.status === "READY_FOR_FITTING" ? (
+        <Card className="border-warning/40">
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Time for a fitting</h2>
+            <p className="text-small text-muted-foreground">
+              {order.tailor.businessName} invited you to try the garment on.
+              Approve to let them finish, or tell them what needs adjusting.
+            </p>
+            <FittingPanel orderId={order.id} roundsUsed={roundsUsed} roundsIncluded={roundsIncluded} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* ── Delivery confirmation (DELIVERED) ─────────────────── */}
+      {order.status === "DELIVERED" ? (
+        <Card className="border-accent/50">
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Confirm delivery</h2>
+            <DeliveryPanel
+              orderId={order.id}
+              code={deliveryCode(order.id)}
+              autoreleaseHours={autoreleaseHours()}
+              showCode={showCode}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* ── Hand-over code while the tailor is on the way ────── */}
+      {showCode && order.status === "READY_FOR_DELIVERY" ? (
+        <Card className="border-info/40">
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
+            <h2 className="font-display text-h3">On its way to you</h2>
+            <div className="flex flex-col gap-1 rounded-md border border-info/40 bg-info/10 p-3">
+              <p className="text-small font-medium text-foreground">Your hand-over code</p>
+              <p className="tnum font-display text-h2 tracking-[0.3em] text-info">
+                {deliveryCode(order.id)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Read this to the tailor when they deliver — it confirms you
+                received the garment and triggers the release window.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Milestones (progress photos, Step 10) */}
+      {order.milestones.length > 0 ? (
+        <Card>
+          <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+            <h2 className="font-display text-h3">Progress</h2>
+            <ul className="flex flex-col divide-y divide-border">
+              {order.milestones.map((m) => (
+                <li key={m.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-small font-medium text-foreground">{m.title}</p>
+                    <p className="tnum text-xs text-muted-foreground">
+                      {new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(m.createdAt)}
+                    </p>
+                  </div>
+                  {m.note ? <p className="text-small text-muted-foreground">{m.note}</p> : null}
+                  {(Array.isArray(m.photos) ? (m.photos as string[]) : []).length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {(m.photos as string[]).map((url) => (
+                         
+                        <img
+                          key={url}
+                          src={signMilestoneUrl(url)}
+                          alt={`Progress photo — ${m.title}`}
+                          className="size-20 rounded-md border border-border object-cover"
+                          loading="lazy"
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       ) : null}
@@ -385,13 +536,11 @@ export default async function OrderDetailPage({
             ))}
           </ol>
           <p className="text-small text-muted-foreground">
-            {order.status === "PAID_ESCROW" || paidDeposit
+            {paidDeposit || ["IN_PROGRESS", "READY_FOR_FITTING", "ADJUSTMENTS", "READY_FOR_DELIVERY", "DELIVERED", "COMPLETED"].includes(order.status)
               ? "Your money is held safely by the platform until you approve the work."
-              : `You'll pay into escrow before work starts${
-                  order.status === "REQUESTED"
-                    ? ` — usually right after ${order.tailor.businessName} accepts`
-                    : ""
-                }.`}
+              : order.status === "QUOTED"
+                ? "Accept or decline the counter-offer above — nothing is charged either way until you pay into escrow."
+                : `You'll pay into escrow once ${order.tailor.businessName} accepts — usually within 24 hours.`}
           </p>
         </CardContent>
       </Card>
@@ -438,13 +587,18 @@ export default async function OrderDetailPage({
         </Card>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="secondary">
           <Link href="/search">Order something else</Link>
         </Button>
         <Button asChild variant="ghost">
           <Link href="/account">Back to account</Link>
         </Button>
+        {cancelable ? (
+          <span className="ml-auto">
+            <CancelPanel orderId={order.id} refundable={order.status === "PAID_ESCROW"} />
+          </span>
+        ) : null}
       </div>
     </div>
   )

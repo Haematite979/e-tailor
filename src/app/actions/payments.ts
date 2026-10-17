@@ -7,10 +7,10 @@
  * - the amount is NEVER taken from the client — it is re-read from the
  *   order row (itself frozen at placement) inside the ownership query
  * - ownership is structural: customerId in the WHERE clause
- * - payment is allowed on REQUESTED/QUOTED/ACCEPTED (approved 2A: the
- *   accept-gate tightens to ACCEPTED-only in Step 10; money safety is
- *   unaffected either way — funds go to the platform escrow account,
- *   never the tailor, and decline/cancel run the refund path)
+ * - payment is allowed on ACCEPTED only (D-043, tightened in Step 10 as
+ *   approved during the Step 9 review: the tailor confirms the job — and
+ *   the delivery fee — before any money moves; REQUESTED/QUOTED orders
+ *   show "waiting for the tailor" copy instead of a pay button)
  * - every initiation mints a fresh unique reference (Paystack rejects
  *   duplicate references on initialize); the webhook's order-level guard
  *   makes any double-completion safe
@@ -30,7 +30,7 @@ export type InitiatePaymentResult =
   | { ok: true; authorizationUrl: string }
   | { ok: false; error: string }
 
-const PAYABLE: readonly OrderStatus[] = ["REQUESTED", "QUOTED", "ACCEPTED"]
+const PAYABLE: readonly OrderStatus[] = ["ACCEPTED"]
 
 async function absoluteOrigin(): Promise<string> {
   const h = await headers()
