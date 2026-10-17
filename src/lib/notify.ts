@@ -24,7 +24,7 @@ import { publish, type LiveNotification } from "@/lib/events"
 import { getEmailProvider } from "@/lib/email"
 
 // ---------------------------------------------------------------------------
-// Event catalog (spec 3.11 key events; payout/dispute land in Steps 13/14)
+// Event catalog (spec 3.11 key events; dispute events land in Step 14)
 // ---------------------------------------------------------------------------
 
 export type NotifyEventType =
@@ -48,6 +48,8 @@ export type NotifyEventType =
   | "review.reply_posted" // customer: the tailor replied to their review
   | "performance.warning" // tailor: metrics below thresholds — fix or suspend
   | "performance.suspended" // tailor: suspended for poor performance
+  | "payout.sent" // tailor: payout settled at the provider (Step 13)
+  | "payout.failed" // tailor (+ admin when terminal): payout failed
 
 export type PrefCategory = "orders" | "messages" | "money"
 
@@ -72,6 +74,8 @@ const CATEGORY_BY_EVENT: Record<NotifyEventType, PrefCategory> = {
   "review.reply_posted": "orders",
   "performance.warning": "orders",
   "performance.suspended": "orders",
+  "payout.sent": "money",
+  "payout.failed": "money",
 }
 
 // ---------------------------------------------------------------------------

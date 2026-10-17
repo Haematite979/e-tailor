@@ -884,20 +884,25 @@ async function main() {
           createdAt: paidAt,
         },
       })
+      // Journals carry the order's own timestamps (Step 13) so the
+      // earnings chart and monthly statements show real months, not a
+      // "now" blob. Deposit at payment, release at completion, refund at
+      // its event — the production shapes.
+      const refundAt = new Date(paidAt.getTime() + 2 * DAY)
       const ledgerLines = [
-        { account: "CASH", debitMinor: totalMinor, creditMinor: 0, memo: `provider settlement — ${number}`, orderId: order.id },
-        { account: "ESCROW", debitMinor: 0, creditMinor: totalMinor, memo: `escrow held — ${number}`, orderId: order.id },
+        { account: "CASH", debitMinor: totalMinor, creditMinor: 0, memo: `provider settlement — ${number}`, orderId: order.id, createdAt: paidAt },
+        { account: "ESCROW", debitMinor: 0, creditMinor: totalMinor, memo: `escrow held — ${number}`, orderId: order.id, createdAt: paidAt },
       ]
       if (h.fate === "refunded") {
         ledgerLines.push(
-          { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow refunded — ${number} (cancelled before work started)`, orderId: order.id },
-          { account: "CASH", debitMinor: 0, creditMinor: totalMinor, memo: `refund paid out — ${number}`, orderId: order.id },
+          { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow refunded — ${number} (cancelled before work started)`, orderId: order.id, createdAt: refundAt },
+          { account: "CASH", debitMinor: 0, creditMinor: totalMinor, memo: `refund paid out — ${number}`, orderId: order.id, createdAt: refundAt },
         )
       } else {
         ledgerLines.push(
-          { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow released — ${number}`, orderId: order.id },
-          { account: "PLATFORM_FEE", debitMinor: 0, creditMinor: feeMinor, memo: `platform commission — ${number}`, orderId: order.id },
-          { account: "TAILOR_AVAILABLE", debitMinor: 0, creditMinor: totalMinor - feeMinor, memo: `owed to tailor — ${number}`, orderId: order.id },
+          { account: "ESCROW", debitMinor: totalMinor, creditMinor: 0, memo: `escrow released — ${number}`, orderId: order.id, createdAt: completedAt },
+          { account: "PLATFORM_FEE", debitMinor: 0, creditMinor: feeMinor, memo: `platform commission — ${number}`, orderId: order.id, createdAt: completedAt },
+          { account: "TAILOR_AVAILABLE", debitMinor: 0, creditMinor: totalMinor - feeMinor, memo: `owed to tailor — ${number}`, orderId: order.id, createdAt: completedAt },
         )
       }
       await prisma.ledgerEntry.createMany({ data: ledgerLines })
@@ -937,6 +942,86 @@ async function main() {
   await prisma.$disconnect()
   const { recomputeTailorMetrics } = await import("../src/lib/performance")
   const { db } = await import("../src/lib/db")
+
+  // --- Historical payouts (Step 13) ---------------------------------------
+  // Each ACTIVE tailor gets 1–2 fully-settled PAID payouts with the
+  // complete two-phase journal (reserve → settle), spread over the past
+  // months so the earnings chart and statements carry real history.
+  // Amaka's withdrawals went to a previous UBA account (the bank snapshot
+  // on the payout rows keeps that truthful) — her current GTBank account
+  // has never received a payout, which is exactly the state the spec §8
+  // hold-to-confirm flow guards. Balances are computed with the SAME
+  // attribution helper the earnings page uses, so the seed can never
+  // overdraw a tailor.
+  const { tailorAvailableMinor } = await import("../src/lib/ledger")
+  const payoutPlans = [
+    {
+      profile: amakaProfile,
+      share: 0.4,
+      bankCode: "033",
+      last4: "7719",
+      daysAgo: [68, 26],
+      reason: "Monthly withdrawal",
+    },
+    {
+      profile: chineduProfile,
+      share: 0.55,
+      bankCode: "011",
+      last4: "8871",
+      daysAgo: [81, 39],
+      reason: "Workshop rent",
+    },
+    {
+      profile: fatimaProfile,
+      share: 0.5,
+      bankCode: "058",
+      last4: "2210",
+      daysAgo: [11],
+      reason: "Fabric restock",
+    },
+  ]
+  let payoutsSeeded = 0
+  for (const plan of payoutPlans) {
+    const available = await tailorAvailableMinor(db, plan.profile.id)
+    if (available < 1_000_000) continue // nothing meaningful to withdraw
+    const per = Math.floor((available * plan.share) / plan.daysAgo.length / 100) * 100
+    if (per < 100_000) continue // keep each seeded payout ≥ ₦1,000
+    for (let i = 0; i < plan.daysAgo.length; i++) {
+      const requestedAt = new Date(Date.now() - plan.daysAgo[i] * DAY - 6 * HOUR)
+      const settledAt = new Date(requestedAt.getTime() + 3 * HOUR)
+      const reference = `ETY-SEED-${plan.profile.slug.toUpperCase().replace(/-/g, "")}-${i + 1}`
+      const payout = await db.payout.create({
+        data: {
+          tailorId: plan.profile.id,
+          amountMinor: per,
+          currency: "NGN",
+          status: "PAID",
+          provider: "paystack",
+          providerRef: reference,
+          reason: plan.reason,
+          bankCode: plan.bankCode,
+          accountNumberLast4: plan.last4,
+          attempts: 1,
+          processedAt: settledAt,
+          createdAt: requestedAt,
+          updatedAt: settledAt,
+        },
+      })
+      await db.ledgerEntry.createMany({
+        data: [
+          { account: "TAILOR_AVAILABLE", debitMinor: per, creditMinor: 0, memo: `payout reserved — ${reference}`, payoutId: payout.id, createdAt: requestedAt },
+          { account: "PAYOUTS", debitMinor: 0, creditMinor: per, memo: `payout in flight — ${reference}`, payoutId: payout.id, createdAt: requestedAt },
+          { account: "PAYOUTS", debitMinor: per, creditMinor: 0, memo: `payout sent to bank — ${reference}`, payoutId: payout.id, createdAt: settledAt },
+          { account: "CASH", debitMinor: 0, creditMinor: per, memo: `transfer settled — ${reference}`, payoutId: payout.id, createdAt: settledAt },
+        ],
+      })
+      payoutsSeeded++
+    }
+    console.log(
+      `[seed] ${plan.profile.businessName}: paid out ${plan.daysAgo.length}× ${per} from an available ${(available / 100).toLocaleString("en-NG")} naira`,
+    )
+  }
+
   for (const profile of [amakaProfile, chineduProfile, fatimaProfile]) {
     const m = await recomputeTailorMetrics(profile.id)
     console.log(
@@ -948,7 +1033,7 @@ async function main() {
   console.log(
     `Seeded ${categories.length} categories, 9 users, 5 tailors (3 ACTIVE, 1 PENDING_REVIEW, 1 DRAFT dual-role), ` +
       `${listings.length} listings, ${portfolio.length} portfolio items, 1 coupon, ` +
-      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews, ${journalsSeeded} ledger lines).`,
+      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews, ${journalsSeeded} ledger lines, ${payoutsSeeded} settled payouts).`,
   )
 }
 

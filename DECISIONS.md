@@ -940,3 +940,101 @@ categorised "orders" for the prefs matrix (email on by default, SMS off).
 The recovery notice reuses performance.warning with positive copy rather
 than inventing a fifth type. Suspension notices point at /studio/reviews
 where the numbers live.
+
+## D-063 · Step 13 · Payout provider interface; bank save resolves + creates the transfer recipient
+**Decision:** `src/lib/payouts.ts` defines a `PayoutProvider` (resolveAccountName /
+createTransferRecipient / initiateTransfer) with a Paystack Transfers implementation
+and a key-less Dev simulator, switched by the SAME `PAYSTACK_SECRET_KEY` presence
+check as the payment side (zero code changes to go live; the simulator 404s under
+real keys). The onboarding bank step (and the new earnings-page bank updater) now
+calls resolve → name-match check (every typed word must appear in the bank's
+record; dev mode honestly returns null and skips the check instead of lying) →
+createTransferRecipient, storing ONLY `providerRecipientCode` + last4 — the full
+account number still never touches the database (D-025 thread closed). The bank
+action stays writable for ACTIVE/SUSPENDED studios too: tailors switch banks in
+real life, and a terminally failed payout needs a recovery path. Paystack's
+duplicate-reference rejection maps to `DuplicateTransferError` — a crash between
+the provider call and our status flip is treated as "in flight", never reversed.
+
+## D-064 · Step 13 · Two-phase payout accounting in the shared ledger
+**Decision:** payouts are journal'd like everything else, in two phases:
+request reserves (DR TAILOR_AVAILABLE / CR PAYOUTS), transfer.success settles
+(DR PAYOUTS / CR CASH), transfer.failed reverses the reservation exactly
+(DR PAYOUTS / CR TAILOR_AVAILABLE), transfer.reversed on a settled payout claws
+back net (DR CASH / CR TAILOR_AVAILABLE). Every status flip is a conditional
+`updateMany` keyed on the expected current status, so replayed or concurrent
+webhooks can never double-post. `TAILOR_PENDING` stays unused — escrow-held
+money is already visible per-tailor through the ESCROW account attribution,
+so a second "pending earnings" account would double-count it.
+
+## D-065 · Step 13 · Per-tailor balances derived by attribution, not by account columns
+**Decision:** ledger accounts stay GLOBAL strings; a tailor's balances are the
+aggregates of lines attributed through their references — earnings lines carry
+`orderId` → `order.tailorId`, payout lines carry `payoutId` → `payout.tailorId`.
+`tailorAvailableMinor` / `tailorInFlightMinor` / `tailorPendingEscrowMinor` /
+`tailorLifetimeEarnedMinor` are the ONLY read path (earnings page, dashboard
+card, sweeps and the seed all call them). Zero schema change, append-only
+history untouched, and the balance re-read inside the creation transaction
+makes "available" unable to go negative under concurrent requests (SQLite
+serializes writers).
+
+## D-066 · Step 13 · createPayout owns the invariant bundle; crash safety via stuck sweep
+**Decision:** one function enforces every guard in a single transaction it owns:
+live studio (DRAFT/REJECTED never went live; SUSPENDED still owns their money),
+bank + recipient code present, integer amount ≥ `PAYOUT_MIN_NAIRA` (default
+₦5,000) and ≤ available (re-read inside the tx), and AT MOST ONE in-flight
+payout per tailor (PENDING or PROCESSING — the anti-double-payment rule).
+Provider calls happen AFTER the commit; a PENDING row whose process died
+between reservation and the provider call is re-driven by the stuck sweep with
+the SAME reference (idempotent at the provider via DuplicateTransferError).
+
+## D-067 · Step 13 · Payout sweep route: weekly auto, backoff retry, stuck recovery
+**Decision:** `/api/cron/payout-sweep` (own route so payout cadence can differ
+from order sweeps; same timing-safe Bearer CRON_SECRET + system audit actor as
+D-049) runs three isolated passes: (A) weekly auto-payout — ACTIVE + banked +
+no in-flight + available ≥ min + last payout older than `PAYOUT_WEEKLY_DAYS`
+(default 6) → pay the FULL balance, `PAYOUT_AUTO=false` disables; (B) FAILED
+payouts with attempts left, past an exponential backoff (2^attempts hours,
+≤ 24h, `PAYOUT_RETRY_MAX` default 3) → re-arm + re-drive; terminal failures
+alert EVERY admin user (money category notification) and tell the tailor to fix
+their bank details; (C) crash-stuck PENDING older than `PAYOUT_STUCK_MINUTES`
+(default 30) → re-drive. `scripts/run-sweeps.ts` now takes `all | orders |
+payout`.
+
+## D-068 · Step 13 · Payout webhook: same safety ladder as charges; /dev/payout simulator
+**Decision:** `POST /api/webhooks/payouts` mirrors the charge webhook:
+timing-safe HMAC-SHA512 against `x-paystack-signature` (shared secret), our
+transfer reference matched on `Payout.providerRef` (unique), amount equality
+enforced (mismatch → audit-flagged, no state change), unknown references
+acknowledged-but-ignored, conditional flips make replays no-ops, processing
+errors 500 so the provider retries. `/dev/payout` lists in-flight/reserved/
+failed payouts with Settle / Fail / Reverse buttons that POST a signed webhook
+to the REAL endpoint — same honest-dev pattern as /dev/pay, 404 under real keys.
+
+## D-069 · Step 13 · Earnings page: ledger-derived numbers, hold-to-confirm first payout to a bank, statements + CSV
+**Decision:** `/studio/earnings` renders four balance cards, a 6-month net
+earnings chart (pure CSS bars, no entry animation), payout history with bank
+snapshots and status chips, and a monthly statement (chronological earnings +
+payouts, fee/net/paid-out totals, month navigation bounded by the app epoch,
+CSV download through a tailor-scoped route — another studio's month is a 404).
+The FIRST payout to a bank that has never received one uses the spec §8
+HoldToConfirmButton (2s hold); subsequent payouts are one click. The studio
+dashboard gains a live earnings card (available + in-flight) linking here.
+`payout.sent` / `payout.failed` join the notification catalog (money category).
+
+## D-070 · Step 13 · Seed history + customer receipts; no admin approval gate this step
+**Decision:** the seed gives each ACTIVE tailor 1–2 fully-settled PAID payouts
+(complete two-phase journals, amounts derived from the SAME attribution helper
+so a tailor can never be overdrawn), backdates ALL order journals to their
+order events (the chart and statements show real months, not a "now" blob), and
+Amaka's withdrawals are snapshotted to a previous UBA account — keeping her
+current GTBank payout-free so the hold-to-confirm flow has a live demo state.
+Customers get a "Receipt" card on paid orders (items, totals, payment reference)
+with a Print button: a `print-receipt` body class + print stylesheet prints ONLY
+the receipt card, black-on-white, buttons hidden. Admin payout console
+(approve/retry/export, spec 3.12) is deferred to Step 15 — recorded as an open
+thread; on-demand + weekly auto payouts make a manual gate optional at launch
+scale. Also recorded: Prisma's SQLite connector stores DateTime as INTEGER
+epoch-ms — TEXT writes (ISO or space format) read back fine but silently never
+match the engine's numeric lt/gt filters (found while testing the sweep;
+backdating in tests must bind numbers).

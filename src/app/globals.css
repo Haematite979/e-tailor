@@ -687,3 +687,39 @@
     transform: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Printing — the customer receipt (Step 13, spec 3.6)                  */
+/* ------------------------------------------------------------------ */
+/* "Print receipt" prints ONLY the receipt card, wherever it sits in
+   the tree: everything else goes invisible, the receipt flows to the
+   top of the page. Plain black-on-white ink-saver, no backgrounds. */
+@media print {
+  body.print-receipt * {
+    visibility: hidden;
+  }
+  body.print-receipt [data-receipt],
+  body.print-receipt [data-receipt] * {
+    visibility: visible;
+  }
+  body.print-receipt [data-receipt] {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  /* Buttons and interactive chrome never belong on paper. */
+  body.print-receipt [data-print-hide] {
+    display: none !important;
+  }
+  body.print-receipt {
+    background: #fff !important;
+  }
+  body.print-receipt [data-receipt] * {
+    background-color: transparent !important;
+    color: #000 !important;
+    border-color: #999 !important;
+  }
+}

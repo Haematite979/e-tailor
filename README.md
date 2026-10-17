@@ -72,6 +72,8 @@ src/
     after-signin/         # role-aware post-login bounce
     messages/             # customer-side inbox + threads (Step 11)
     studio/reviews/       # tailor reviews + metrics + replies (Step 12)
+    studio/earnings/      # balances, payout requests, history, monthly
+                          # statements + CSV (Step 13)
     account/orders/       # order list + [id]: confirmation, pay-into-escrow,
                           # quote/fitting/delivery cards, receipts, timeline,
                           # embedded order chat (Step 11)
@@ -93,7 +95,13 @@ src/
     api/webhooks/paystack/  # signature-verified, idempotent payment webhook
     api/cron/order-sweeps/  # guarded sweeps: due-soon reminders,
                           # auto-release, SLA expiry (Steps 10–11)
+    api/cron/payout-sweep/  # guarded payout sweeps: weekly auto-payout,
+                          # failed-transfer retry, crash-stuck recovery (13)
+    api/webhooks/payouts/   # signature-verified, idempotent payout
+                          # transfer webhook (Step 13)
     dev/pay/              # DEV-ONLY payment simulator (404s with real keys)
+    dev/payout/           # DEV-ONLY payout simulator — posts signed
+                          # transfer webhooks to the real endpoint (13)
   components/
     auth/signin-form.tsx  # phone → code steps, dev-code display
     header/               # account menu (role switcher) + mobile drawer
@@ -450,7 +458,8 @@ scripts/
   orders past their window and expires REQUESTED/QUOTED orders past
   `ORDER_SLA_HOURS` (default 24h) with an honest "nothing was
   charged" event. Per-order transactions; audits run as a system
-  service user (FK-honest). Dev/cron runner: `bun scripts/run-sweeps.ts`.
+  service user (FK-honest). Dev/cron runner: `bun scripts/run-sweeps.ts`
+  (optionally `orders` or `payout` only).
 - **Studio order board + workspace**: `/studio/orders` (filter chips
   with live counts + table, D-048-adjacent kanban deferred) and
   `/studio/orders/[id]` (respond panel, pipeline buttons, milestone
@@ -626,6 +635,54 @@ and watch the storefront update. `bun scripts/check-reviews.ts` runs
 the 59-check adversarial suite (metric math vs fixtures, thresholds,
 the full ladder over HTTP with backdated warnings, review integrity,
 ledger balance).
+
+## Payouts, earnings & statements (Step 13)
+
+- **Payout rail** (D-063/D-064): `src/lib/payouts.ts` (provider
+  interface: Paystack Transfers + dev simulator behind the same
+  `PAYSTACK_SECRET_KEY` switch) and `src/lib/payout-flow.ts` (the one
+  place payouts move — manual requests, weekly sweep, retry/stuck
+  recovery all funnel through the same conditional-flip discipline).
+  Two-phase accounting: request reserves (DR TAILOR_AVAILABLE / CR
+  PAYOUTS), transfer.success settles (DR PAYOUTS / CR CASH), failure
+  reverses exactly, a provider reversal claws back net — the global
+  ledger stays balanced on every path.
+- **Bank accounts** (D-063): the onboarding bank step AND the earnings
+  page's inline updater call resolve → name-match → transfer
+  recipient; only last4 + `providerRecipientCode` are stored (the full
+  account number never touches the DB).
+- **Balances by attribution** (D-065): a tailor's available / in-flight
+  / escrow / lifetime numbers are aggregates over journal lines
+  attributed through `orderId` / `payoutId` — the same helpers the
+  earnings page, the dashboard card, the sweeps and the seed use.
+- **Requesting money** (D-066): `/studio/earnings` — minimum
+  ₦5,000 (`PAYOUT_MIN_NAIRA`), never above available, one in-flight
+  payout per tailor, and the FIRST payout to a bank that has never
+  received one requires a 2-second hold-to-confirm (spec Section 8).
+  6-month net-earnings chart, payout history with bank snapshots, and
+  monthly statements with CSV download (tailor-scoped route).
+- **Webhook + sweeps** (D-067/D-068): `POST /api/webhooks/payouts`
+  (HMAC-SHA512, reference-unique, amount-checked, replay-idempotent)
+  and `POST /api/cron/payout-sweep` (Bearer `CRON_SECRET`): weekly
+  auto-payout of the full balance (`PAYOUT_AUTO`), exponential-backoff
+  retries (`PAYOUT_RETRY_MAX`) with admin alerts on terminal failure,
+  and crash-stuck PENDING recovery. `/dev/payout` simulates transfer
+  settlement by posting signed webhooks to the real endpoint.
+- **Receipts** (D-070): paid orders show a Receipt card with a Print
+  button that prints ONLY the receipt (print stylesheet scoped by a
+  `print-receipt` body class).
+- **Admin payout console** (approve/retry/export, spec 3.12) is
+  deferred to Step 15 — recorded in DECISIONS.md as an open thread.
+
+Try it: sign in as Amaka (`0800000002`) → Studio → Earnings — the
+hold-to-confirm button guards her first payout to the new GTBank
+account (her seeded payouts went to an old UBA account). Request one,
+settle it at `/dev/payout`, then check the notification and the
+statement CSV. `bun scripts/check-payouts.ts` (dev server up) runs the
+adversarial suite: guardrails, journal math on every path, webhook
+forgery/tamper/replay, sweep eligibility + backoff + stuck recovery,
+statement math and CSV escaping — 94 checks, ledger balanced after
+every group.
 
 ## Build order (spec Section 14)
 

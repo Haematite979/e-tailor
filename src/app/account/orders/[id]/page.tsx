@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PayEscrowButton } from "@/components/orders/pay-escrow-button"
+import { PrintReceiptButton } from "@/components/orders/print-receipt-button"
 import { OrderChatCard } from "@/components/chat/order-chat-card"
 import { ReviewForm } from "@/components/reviews/review-form"
 import { ReviewCard } from "@/components/reviews/review-card"
@@ -395,6 +396,91 @@ export default async function OrderDetailPage({
           </Card>
         </div>
       </div>
+
+      {/* ── Receipt (paid orders, Step 13 spec 3.6) ─────────── */}
+      {paidDeposit ? (
+        <Card data-receipt>
+          <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-h3">Receipt</h2>
+                <p className="text-small text-muted-foreground">
+                  Order {order.number} · placed {placed}
+                </p>
+              </div>
+              <PrintReceiptButton />
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-small sm:grid-cols-4">
+              <div>
+                <p className="text-muted-foreground">Tailor</p>
+                <p className="font-medium">{order.tailor.businessName}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Customer</p>
+                <p className="font-medium">{user.name ?? "Customer"}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Fulfilment</p>
+                <p className="font-medium">{fulfilmentLabel(order.fulfilment)}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Status</p>
+                <p className="font-medium">{orderStatusBadge(order.status)}</p>
+              </div>
+            </div>
+
+            <ul className="flex flex-col divide-y divide-border border-y border-border">
+              {order.items.map((item) => {
+                const addons = Array.isArray(item.addonsSnapshot)
+                  ? (item.addonsSnapshot as { id: string; name: string; priceMinor: number }[])
+                  : []
+                const unitMinor = item.priceMinor + addons.reduce((s, a) => s + a.priceMinor, 0)
+                return (
+                  <li key={item.id} className="flex items-baseline justify-between gap-3 py-2">
+                    <span>
+                      <span className="font-medium">{item.listing.title}</span>
+                      {item.package ? ` — ${item.package.name}` : ""}
+                      {addons.length > 0
+                        ? ` (+ ${addons.map((a) => a.name).join(", ")})`
+                        : ""}
+                      {item.quantity > 1 ? ` × ${item.quantity}` : ""}
+                    </span>
+                    <span className="tnum">{formatMoney(unitMinor * item.quantity, order.currency)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+
+            <dl className="flex flex-col gap-1 text-small">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted-foreground">Subtotal</dt>
+                <dd className="tnum">{formatMoney(order.subtotalMinor, order.currency)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted-foreground">Delivery</dt>
+                <dd className="tnum">{formatMoney(order.deliveryFeeMinor, order.currency)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 border-t border-border pt-1 font-medium">
+                <dt>Total paid</dt>
+                <dd className="tnum">{formatMoney(order.totalMinor, order.currency)}</dd>
+              </div>
+            </dl>
+
+            <p className="text-xs text-muted-foreground">
+              {(() => {
+                const pay = order.payments.find(
+                  (p) => p.kind === "ESCROW_DEPOSIT" && p.status === "SUCCESS",
+                )
+                return pay
+                  ? `Paid ${new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(pay.createdAt)} · reference ${pay.providerRef} · held in escrow until delivery was confirmed.`
+                  : ""
+              })()}{" "}
+              E-Tailor Nigeria — support@etailor.ng
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* ── Waiting on the tailor (REQUESTED, unpaid) ───────────── */}
       {order.status === "REQUESTED" && !paidDeposit ? (

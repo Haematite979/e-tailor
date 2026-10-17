@@ -453,19 +453,32 @@ model LedgerEntry {
   @@index([account, createdAt])
 }
 
+/// One withdrawal of accrued earnings to the tailor's bank (Step 13).
+/// providerRef is OUR unique transfer reference — the idempotency key the
+/// payout webhook keys on (same discipline as Payment.providerRef).
+/// bankCode + accountNumberLast4 snapshot the destination at request time
+/// so history stays truthful after the tailor switches banks.
 model Payout {
-  id          String       @id @default(cuid())
-  tailorId    String
-  amountMinor Int
-  status      PayoutStatus @default(PENDING)
-  providerRef String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id                 String       @id @default(cuid())
+  tailorId           String
+  amountMinor        Int
+  currency           String       @default("NGN")
+  status             PayoutStatus @default(PENDING)
+  provider           String       @default("paystack")
+  providerRef        String?      @unique
+  reason             String?
+  bankCode           String?
+  accountNumberLast4 String?
+  attempts           Int          @default(0)
+  processedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   tailor TailorProfile @relation(fields: [tailorId], references: [id], onDelete: Restrict)
   entries LedgerEntry[]
 
   @@index([tailorId, status])
+  @@index([tailorId, createdAt])
 }
 
 // ---------------------------------------------------------------------------

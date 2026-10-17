@@ -142,6 +142,77 @@ export function postFullRefund(
 }
 
 // ---------------------------------------------------------------------------
+// Payout journals (Step 13) — two-phase, D-064
+//
+// PENDING   = reserved:   DR TAILOR_AVAILABLE / CR PAYOUTS   (nothing left
+//             the platform; a failed payout reverses this exactly)
+// PROCESSING→PAID         : DR PAYOUTS / CR CASH             (money left)
+// PROCESSING→FAILED       : DR PAYOUTS / CR TAILOR_AVAILABLE (money back)
+// PAID→reversed (rare)    : DR CASH / CR TAILOR_AVAILABLE    (provider
+//                           clawed a settled transfer back — net journal)
+// ---------------------------------------------------------------------------
+
+/** Reserve the tailor's earnings for an outgoing payout. */
+export function postPayoutInitiate(
+  tx: Tx,
+  args: { payoutId: string; reference: string; amountMinor: number },
+): Promise<LedgerEntry[]> {
+  return postJournal(
+    tx,
+    [
+      { account: "TAILOR_AVAILABLE", debitMinor: args.amountMinor, memo: `payout reserved — ${args.reference}` },
+      { account: "PAYOUTS", creditMinor: args.amountMinor, memo: `payout in flight — ${args.reference}` },
+    ],
+    { payoutId: args.payoutId },
+  )
+}
+
+/** The transfer settled at the provider — money has left the platform. */
+export function postPayoutSettle(
+  tx: Tx,
+  args: { payoutId: string; reference: string; amountMinor: number },
+): Promise<LedgerEntry[]> {
+  return postJournal(
+    tx,
+    [
+      { account: "PAYOUTS", debitMinor: args.amountMinor, memo: `payout sent to bank — ${args.reference}` },
+      { account: "CASH", creditMinor: args.amountMinor, memo: `transfer settled — ${args.reference}` },
+    ],
+    { payoutId: args.payoutId },
+  )
+}
+
+/** The transfer failed after reservation — earnings go back to the tailor. */
+export function postPayoutReverse(
+  tx: Tx,
+  args: { payoutId: string; reference: string; amountMinor: number; cause: string },
+): Promise<LedgerEntry[]> {
+  return postJournal(
+    tx,
+    [
+      { account: "PAYOUTS", debitMinor: args.amountMinor, memo: `payout in flight — ${args.reference}` },
+      { account: "TAILOR_AVAILABLE", creditMinor: args.amountMinor, memo: `payout failed (${args.cause}) — returned — ${args.reference}` },
+    ],
+    { payoutId: args.payoutId },
+  )
+}
+
+/** The provider clawed back an already-settled transfer (rare). */
+export function postPayoutClawback(
+  tx: Tx,
+  args: { payoutId: string; reference: string; amountMinor: number },
+): Promise<LedgerEntry[]> {
+  return postJournal(
+    tx,
+    [
+      { account: "CASH", debitMinor: args.amountMinor, memo: `settled transfer reversed by provider — ${args.reference}` },
+      { account: "TAILOR_AVAILABLE", creditMinor: args.amountMinor, memo: `payout reversed — earnings returned — ${args.reference}` },
+    ],
+    { payoutId: args.payoutId },
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Read-side / reconciliation primitives
 // ---------------------------------------------------------------------------
 
@@ -169,4 +240,68 @@ export async function ledgerBalances(): Promise<boolean> {
     _sum: { debitMinor: true, creditMinor: true },
   })
   return (agg._sum.debitMinor ?? 0) === (agg._sum.creditMinor ?? 0)
+}
+
+// ---------------------------------------------------------------------------
+// Per-tailor attribution (Step 13, D-065)
+//
+// Ledger accounts are GLOBAL strings — a tailor's balances are derived by
+// attributing each line through its references, which the domain journals
+// always set:
+// - earnings lines (escrow releases) carry orderId  → order.tailorId
+// - payout lines (initiate/settle/reverse) carry payoutId → payout.tailorId
+// No per-tailor account columns, no schema change, append-only history
+// untouched — the aggregates below are the ONLY way balances are read.
+// ---------------------------------------------------------------------------
+
+/** Earnings currently withdrawable by this tailor. */
+export async function tailorAvailableMinor(tx: Tx, tailorId: string): Promise<number> {
+  const credits = await tx.ledgerEntry.aggregate({
+    where: {
+      account: "TAILOR_AVAILABLE",
+      creditMinor: { gt: 0 },
+      OR: [{ order: { tailorId } }, { payout: { tailorId } }],
+    },
+    _sum: { creditMinor: true },
+  })
+  const debits = await tx.ledgerEntry.aggregate({
+    where: {
+      account: "TAILOR_AVAILABLE",
+      debitMinor: { gt: 0 },
+      payout: { tailorId },
+    },
+    _sum: { debitMinor: true },
+  })
+  return (credits._sum.creditMinor ?? 0) - (debits._sum.debitMinor ?? 0)
+}
+
+/** Payout money currently in flight (reserved or at the provider). */
+export async function tailorInFlightMinor(tx: Tx, tailorId: string): Promise<number> {
+  const agg = await tx.ledgerEntry.aggregate({
+    where: { account: "PAYOUTS", payout: { tailorId } },
+    _sum: { debitMinor: true, creditMinor: true },
+  })
+  return (agg._sum.creditMinor ?? 0) - (agg._sum.debitMinor ?? 0)
+}
+
+/** Escrow currently held for this tailor's in-work orders. */
+export async function tailorPendingEscrowMinor(tx: Tx, tailorId: string): Promise<number> {
+  const agg = await tx.ledgerEntry.aggregate({
+    where: { account: "ESCROW", order: { tailorId } },
+    _sum: { debitMinor: true, creditMinor: true },
+  })
+  return (agg._sum.creditMinor ?? 0) - (agg._sum.debitMinor ?? 0)
+}
+
+/** Lifetime net earnings: every escrow release credited to this tailor. */
+export async function tailorLifetimeEarnedMinor(tx: Tx, tailorId: string): Promise<number> {
+  const agg = await tx.ledgerEntry.aggregate({
+    where: {
+      account: "TAILOR_AVAILABLE",
+      creditMinor: { gt: 0 },
+      order: { tailorId },
+    },
+    _sum: { creditMinor: true },
+  })
+  return agg._sum.creditMinor ?? 0
 }

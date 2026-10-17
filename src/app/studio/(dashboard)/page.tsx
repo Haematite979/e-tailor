@@ -2,9 +2,11 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import {
   AlertTriangleIcon,
+  ArrowDownToLineIcon,
   BadgeCheckIcon,
   ClockIcon,
   MapPinIcon,
+  PiggyBankIcon,
   ScissorsIcon,
   StarIcon,
   TimerIcon,
@@ -14,6 +16,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
+import { formatMoney } from "@/lib/format"
+import { tailorAvailableMinor, tailorInFlightMinor } from "@/lib/ledger"
 import { parseRejection } from "@/lib/kyc"
 import { parsePerfState } from "@/lib/performance"
 import { requireUser } from "@/lib/rbac"
@@ -34,8 +38,8 @@ const STATUS_BADGE: Record<
 /**
  * Tailor studio overview. Real DB data only; status-aware banners point
  * DRAFT/REJECTED tailors back into the onboarding wizard and PENDING ones
- * to the wait state. Listings CRUD, the order board, calendar and earnings
- * arrive with Steps 6–13.
+ * to the wait state. The earnings card (Step 13) surfaces the ledger's
+ * available number — the same primitive /studio/earnings renders with.
  */
 export default async function StudioPage() {
   const user = await requireUser("/studio")
@@ -98,6 +102,11 @@ export default async function StudioPage() {
       status: { in: ["ACCEPTED", "PAID_ESCROW", "IN_PROGRESS", "READY_FOR_FITTING", "ADJUSTMENTS", "READY_FOR_DELIVERY", "DELIVERED"] },
     },
   })
+  // Ledger-derived balances (Step 13) — live money numbers, not snapshots.
+  const [availableMinor, inFlightMinor] = await Promise.all([
+    tailorAvailableMinor(db, tailor.id),
+    tailorInFlightMinor(db, tailor.id),
+  ])
 
   const stats = [
     { label: "Requests waiting", value: String(waiting), href: "/studio/orders" },
@@ -241,32 +250,72 @@ export default async function StudioPage() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-2 gap-4">
-          {stats.map((stat) =>
-            stat.href ? (
-              <Link
-                key={stat.label}
-                href={stat.href}
-                className="group rounded-lg border border-border bg-surface p-5 transition-colors duration-150 ease-out hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <p className="font-display text-h3 tabular-nums group-hover:text-accent-text">{stat.value}</p>
-                <p className="text-small text-muted-foreground">{stat.label}</p>
-              </Link>
-            ) : (
-              <Card key={stat.label}>
-                <CardContent className="flex flex-col gap-1 p-5">
-                  <p className="font-display text-h3 tabular-nums">{stat.value}</p>
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            {stats.map((stat) =>
+              stat.href ? (
+                <Link
+                  key={stat.label}
+                  href={stat.href}
+                  className="group rounded-lg border border-border bg-surface p-5 transition-colors duration-150 ease-out hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <p className="font-display text-h3 tabular-nums group-hover:text-accent-text">{stat.value}</p>
                   <p className="text-small text-muted-foreground">{stat.label}</p>
-                </CardContent>
-              </Card>
-            ),
-          )}
+                </Link>
+              ) : (
+                <Card key={stat.label}>
+                  <CardContent className="flex flex-col gap-1 p-5">
+                    <p className="font-display text-h3 tabular-nums">{stat.value}</p>
+                    <p className="text-small text-muted-foreground">{stat.label}</p>
+                  </CardContent>
+                </Card>
+              ),
+            )}
+          </div>
+
+          {/* Earnings card (Step 13): the withdrawable number, straight
+              from the ledger — the whole rail lives one click deeper. */}
+          <Link
+            href="/studio/earnings"
+            className="group flex items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5 transition-colors duration-150 ease-out hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-small text-muted-foreground">
+                <PiggyBankIcon className="size-3.5" aria-hidden="true" /> Available balance
+              </span>
+              <span className="font-display text-h3 tabular-nums group-hover:text-accent-text">
+                {formatMoney(availableMinor, "NGN")}
+              </span>
+              <span className="flex items-center gap-1.5 text-small text-muted-foreground">
+                {inFlightMinor > 0 ? (
+                  <>
+                    <ArrowDownToLineIcon className="size-3.5" aria-hidden="true" />
+                    {formatMoney(inFlightMinor, "NGN")} on its way to your bank
+                  </>
+                ) : (
+                  "Ready to withdraw"
+                )}
+              </span>
+            </span>
+            <span
+              className="text-small font-medium text-accent-text underline-offset-4 group-hover:underline"
+              aria-hidden="true"
+            >
+              Earnings →
+            </span>
+          </Link>
         </div>
       </div>
 
       <p className="text-small text-muted-foreground">
-        Calendar and earnings get their own pages in later build steps. Order
-        requests, milestones and hand-overs live on the{" "}
+        Balances, payout requests and monthly statements live on the{" "}
+        <Link
+          href="/studio/earnings"
+          className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          earnings page
+        </Link>
+        . Order requests, milestones and hand-overs live on the{" "}
         <Link
           href="/studio/orders"
           className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

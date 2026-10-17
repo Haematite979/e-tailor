@@ -24,6 +24,7 @@ import { logAudit } from "@/lib/audit"
 import { getCurrentUser, type SessionUser } from "@/lib/rbac"
 import type { Role } from "@/lib/types"
 import { NG_BANKS } from "@/lib/banks"
+import { getPayoutProvider } from "@/lib/payouts"
 import { deleteStored, FILENAME_RE } from "@/lib/storage"
 import { slugify, uniqueSlug } from "@/lib/slug"
 
@@ -55,6 +56,16 @@ async function myTailor(userId: string) {
 /** Wizard-editable statuses: not yet reviewed, or rejected (resubmit). */
 function wizardEditable(status: string): boolean {
   return status === "DRAFT" || status === "REJECTED"
+}
+
+/**
+ * The bank step stays editable for live studios too (Step 13): tailors
+ * switch banks in real life, and a terminally failed payout must have a
+ * recovery path ("check your bank details, request again"). The wizard
+ * itself stays locked — only the bank action accepts live studios.
+ */
+function bankEditable(status: string): boolean {
+  return wizardEditable(status) || status === "ACTIVE" || status === "SUSPENDED"
 }
 
 /** Grant the TAILOR role (idempotent) — roles live in the DB, not the JWT. */
@@ -354,7 +365,46 @@ export async function saveBankAction(input: unknown): Promise<ActionResult> {
 
   const existing = await myTailor(user.id)
   if (!existing) return { ok: false, error: "Finish the first step before this one." }
-  if (!wizardEditable(existing.status)) return { ok: false, error: "This application is locked." }
+  if (!bankEditable(existing.status)) {
+    return { ok: false, error: "Your application is still under review." }
+  }
+  // Step 13 (D-063): verify the account with the payout provider and
+  // create a transfer recipient — the token the payout rail pays into.
+  // The full account number still never touches the database (D-025);
+  // only last4 + the provider's recipient code are stored.
+  const provider = getPayoutProvider()
+  let recipientCode: string
+  try {
+    const resolvedName = await provider.resolveAccountName({
+      bankCode: parsed.data.bankCode,
+      accountNumber: parsed.data.accountNumber,
+    })
+    if (resolvedName !== null) {
+      // Name-verified (spec 3.1): every word of the typed name must
+      // appear in the bank's record — banks often append extra tokens
+      // ("OKONKWO AMAKA GRACE" for "Amaka Okonkwo").
+      const words = parsed.data.accountName.toLowerCase().split(/\s+/).filter(Boolean)
+      const record = resolvedName.toLowerCase()
+      if (!words.every((w) => record.includes(w))) {
+        return {
+          ok: false,
+          error: `The name on this account doesn't match. The bank says "${resolvedName}" — edit the account name or check the number.`,
+          field: "accountName",
+        }
+      }
+    }
+    recipientCode = await provider.createTransferRecipient({
+      bankCode: parsed.data.bankCode,
+      accountNumber: parsed.data.accountNumber,
+      name: parsed.data.accountName,
+    })
+  } catch (err) {
+    console.error("[onboarding] bank verification failed", err)
+    return {
+      ok: false,
+      error: "The payment provider couldn't verify this account right now — try again in a moment.",
+    }
+  }
 
   await db.bankAccount.upsert({
     where: { tailorId: existing.id },
@@ -362,15 +412,20 @@ export async function saveBankAction(input: unknown): Promise<ActionResult> {
       tailorId: existing.id,
       bankCode: parsed.data.bankCode,
       accountNumberLast4: parsed.data.accountNumber.slice(-4),
-      providerRecipientCode: "", // created by the payment provider (Step 9)
+      providerRecipientCode: recipientCode,
     },
     update: {
       bankCode: parsed.data.bankCode,
       accountNumberLast4: parsed.data.accountNumber.slice(-4),
+      providerRecipientCode: recipientCode,
     },
   })
 
-  await logAudit(user.id, "onboarding.bank", existing.id, { bankCode: parsed.data.bankCode })
+  await logAudit(user.id, "onboarding.bank", existing.id, {
+    bankCode: parsed.data.bankCode,
+    recipientCreated: true,
+    nameVerified: provider.name === "paystack",
+  })
   return { ok: true }
 }
 
