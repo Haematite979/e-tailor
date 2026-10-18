@@ -157,16 +157,25 @@ export default async function AdminPage() {
                   height={h}
                   rx={0.8}
                   className={week.gmvMinor > 0 ? "fill-accent" : "fill-border"}
-                  // aria-label, not <title>: React 19 hoists <title> as
-                  // document metadata, so SSR renders the SVG titles empty
-                  // while the flight payload keeps their text — a
-                  // guaranteed hydration mismatch.
-                  aria-label={`${weekLabel(week.start)} — ${moneyCompact(week.gmvMinor)}`}
+                  /* Bars are pure graphics (aria-label on <rect> is
+                     prohibited — Step 16 a11y); the per-week numbers live
+                     in the visually hidden list below, which also avoids
+                     the React 19 SVG <title> hydration mismatch (D-079). */
+                  aria-hidden="true"
                 />
               )
             })}
-            <line x1="0" y1="38.5" x2="100" y2="38.5" className="stroke-border" strokeWidth="0.4" />
+            <line x1="0" y1="38.5" x2="100" y2="38.5" className="stroke-border" strokeWidth="0.4" aria-hidden="true" />
           </svg>
+          {/* Per-week data as text — screen-reader complete, no SVG
+              semantics, hydration-safe. */}
+          <ul className="sr-only" aria-label="Weekly GMV values">
+            {snap.weeks.map((week) => (
+              <li key={week.start.toISOString()}>
+                {weekLabel(week.start)} — {moneyCompact(week.gmvMinor)}
+              </li>
+            ))}
+          </ul>
           <div className="mt-1 flex justify-between text-small text-muted-foreground">
             <span>{weekLabel(snap.weeks[0].start)}</span>
             <span>now</span>

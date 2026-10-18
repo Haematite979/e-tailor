@@ -86,7 +86,7 @@ export default async function AdminTailorsPage({
         <CardHeader className="pb-3">
           <CardTitle>{tailors.length} studios</CardTitle>
           <CardDescription>
-            Commission overrides live in <Link href="/admin/fees" className="text-accent underline-offset-4 hover:underline">Fees</Link>.
+            Commission overrides live in <Link href="/admin/fees" className="text-accent-text underline-offset-4 hover:underline">Fees</Link>.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col divide-y divide-border">

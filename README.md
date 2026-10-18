@@ -773,8 +773,10 @@ URL signing — ledger balanced after every group.
     consoles, moderation (listings/reviews/flags/tailors), coupons with
     the promo top-up journal, editable commission default, audit log,
     CSV exports
-16. SEO, performance, accessibility, motion audit; Playwright for the
-    full order→payout path
+16. ✅ SEO, performance, accessibility, motion audit; Playwright for the
+    full order→payout path (robots/sitemap/icons/OG/JSON-LD/canonicals,
+    contrast + focus + structure hardening, Lighthouse a11y/SEO 100,
+    23-test E2E suite green on the production build)
 17. Deploy, env vars, webhooks, domains, monitoring, backups
 …(see the spec for the full ladder; each step lands with its own review)
 
@@ -829,3 +831,50 @@ discipline):
 Demo coupons: `WELCOME10` (10% live) · `LAGOS5K` (expired) · `FIRST10`
 (exhausted). The seeded ₦45,000 payout failure for Amaka is terminal
 for the automatic retry sweep but retryable by hand from the console.
+
+## SEO, performance, accessibility, motion + E2E (Step 16)
+
+The audit-and-hardening pass over the finished product (spec Section
+15), verified against the PRODUCTION build.
+
+- **SEO**: `robots.txt` via the Next metadata route (private surfaces
+  disallowed, sitemap advertised), `sitemap.xml` (categories, ACTIVE
+  tailors, active listings), brand favicon/app-icon/OG card generated
+  from the needle-and-thread mark, JSON-LD `@graph` on every public
+  page (Service+offers+BreadcrumbList, LocalBusiness+BreadcrumbList,
+  WebSite+SearchAction), canonicals that collapse filter permutations,
+  and `noindex` on every private layout (D-087).
+- **Contrast**: all five light-mode text tokens (accent-text, muted,
+  success, warning, danger) now clear WCAG AA 4.5:1 on white, surfaces
+  AND their own tinted chips; includes the axe clip-path-blindness
+  fixes for the tabs copy layer and hold-to-confirm overlays (D-088).
+- **Focus**: the Button `outline-none` that suppressed every keyboard
+  focus ring is gone; the skip link now MOVES focus (`tabIndex=-1` on
+  `#main`); a keyboard spec asserts skip-link jumps, ten visible tab
+  stops, lightbox Escape, roving tabindex tabs with the wipe disabled,
+  and stepper focus retention (D-089).
+- **Structure**: sr-only h2 panel headings fix every heading-order
+  gap; the account menu reads its full name via sr-only text (D-090).
+  The GMV chart's bars are aria-hidden graphics with an sr-only weekly
+  data list (D-091).
+- **Motion audit**: the full Before/After/Why table for all 15 animated
+  interactions — exactly 7 keyframes, hover effects gated to
+  hover-capable devices, keyboard-driven changes never animate, and a
+  global `prefers-reduced-motion` kill-switch with component-level
+  overrides (D-094).
+- **E2E (Playwright, production build)**: 23 tests — 8 SEO surface, 9
+  axe audits (public + customer/tailor/admin consoles, checkout steps
+  inline), 5 keyboard journeys, and the full chain: one WELCOME10 order
+  placed, accepted, paid into escrow through the dev simulator,
+  started, finished, delivered with the hand-over code, confirmed by
+  the customer, released from escrow, paid out and settled through the
+  dev bank simulator — money asserted at every hop (D-092/D-093).
+  Run it with the production server up:
+  `npm run build && npm start` then `npx playwright test`
+  (auth states auto-managed in `.auth/`, one OTP per role per run).
+
+Lighthouse on the five public pages: a11y 100 and SEO 100 everywhere,
+performance 89-99 across runs (sandbox throttling noise — unthrottled
+loads are console-error clean). Unused dependencies (recharts wrapper,
+framer-motion) are recorded in DECISIONS.md for a later cleanup, not
+removed here (D-095).

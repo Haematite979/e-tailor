@@ -120,10 +120,17 @@ export function HoldConfirmButton({
       aria-live="polite"
     >
       {/* Fill overlay: while holding, the clip tracks the rAF progress
-          exactly (linear by nature); on release it rewinds 200ms ease-out. */}
+          exactly (linear by nature); on release it rewinds 200ms ease-out.
+          The background itself is only painted while a sweep is visible —
+          at rest the span is clipped to nothing and carries no background,
+          so contrast checkers resolve the label against the real surface
+          instead of the hidden fill (Step 16 a11y). */}
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-danger"
+        className={cn(
+          "absolute inset-0",
+          (holding || progress > 0) && "bg-danger",
+        )}
         style={{
           clipPath: `inset(0 ${100 - progress * 100}% 0 0)`,
           transition: holding ? "none" : "clip-path 200ms var(--ease-out)",

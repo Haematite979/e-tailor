@@ -65,3 +65,5 @@ server.log
 /skills/
 # runtime uploads (portfolio + private KYC docs)
 /uploads/
+.auth/
+test-results/

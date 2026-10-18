@@ -95,7 +95,7 @@ export default async function AdminOrderDetailPage({
           {order.dispute ? (
             <Link
               href={`/admin/disputes/${order.dispute.id}`}
-              className="text-small text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="text-small text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               dispute case →
             </Link>

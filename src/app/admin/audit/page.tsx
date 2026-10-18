@@ -145,7 +145,7 @@ export default async function AdminAuditPage({
           {pageNo > 1 ? (
             <a
               href={link(pageNo - 1)}
-              className="text-small text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="text-small text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               ← Newer
             </a>
@@ -155,7 +155,7 @@ export default async function AdminAuditPage({
           {pageNo < pages ? (
             <a
               href={link(pageNo + 1)}
-              className="text-small text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="text-small text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Older →
             </a>

@@ -24,7 +24,10 @@ const Tabs = TabsPrimitive.Root
 const TRIGGER_CLASSES = [
   "relative z-10 inline-flex h-11 items-center justify-center gap-1.5 rounded-full",
   "px-4 text-small font-medium whitespace-nowrap outline-none select-none",
-  "text-muted-foreground",
+  /* Solid foreground — passes 4.5:1 on the list surface AND on the green
+     active pill that sits in the clip layer behind triggers, so contrast
+     holds however a checker resolves the stack (Step 16 a11y). */
+  "text-foreground",
   "data-[state=active]:text-transparent",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
 ].join(" ")

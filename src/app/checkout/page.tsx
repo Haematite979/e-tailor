@@ -8,7 +8,10 @@ import { getCartView } from "@/lib/cart"
 import { requireUser } from "@/lib/rbac"
 import type { MeasurementUnit } from "@/lib/measurements"
 
-export const metadata: Metadata = { title: "Checkout" }
+export const metadata: Metadata = {
+  title: "Checkout",
+  robots: { index: false, follow: false },
+}
 
 /**
  * Checkout (Step 8, spec Section 2: "/checkout — measurements,

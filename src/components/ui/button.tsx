@@ -20,8 +20,11 @@ const buttonVariants = cva(
   [
     "pressable shrink-0 select-none",
     "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full",
-    "text-small font-semibold outline-none",
+    "text-small font-semibold",
     "disabled:pointer-events-none disabled:opacity-50",
+    /* No unconditional outline-none — it out-specified the global
+       :focus-visible ring and suppressed the keyboard indicator on every
+       Button (found by the Step 16 keyboard journey). */
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
     "[&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
   ].join(" "),

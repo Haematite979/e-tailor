@@ -36,6 +36,14 @@ export const metadata: Metadata = {
       "Browse verified tailors, pay safely into escrow, and track your order to delivery.",
     type: "website",
     siteName: "E-Tailor",
+    images: [{ url: "/og-default.png", width: 1200, height: 630, alt: "E-Tailor — trusted tailors, made to measure" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "E-Tailor — Trusted tailors, made to measure",
+    description:
+      "Browse verified tailors, pay safely into escrow, and track your order to delivery.",
+    images: ["/og-default.png"],
   },
 }
 
@@ -68,7 +76,9 @@ export default function RootLayout({
           </a>
           <div className="flex min-h-screen flex-col">
             <SiteHeader />
-            <main id="main" className="flex-1">
+            {/* tabIndex=-1 makes the skip link actually MOVE focus here,
+                not just scroll (Step 16 keyboard journey). */}
+            <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
               {children}
             </main>
             <SiteFooter />

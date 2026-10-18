@@ -120,7 +120,7 @@ export default async function AdminLedgerPage({
           </CardTitle>
           <CardDescription>
             Newest first. {account ? (
-              <Link href="/admin/ledger" className="text-accent underline-offset-4 hover:underline">
+              <Link href="/admin/ledger" className="text-accent-text underline-offset-4 hover:underline">
                 Clear filter
               </Link>
             ) : (
@@ -140,7 +140,7 @@ export default async function AdminLedgerPage({
                   {e.orderId ? (
                     <Link
                       href={`/admin/orders/${e.orderId}`}
-                      className="ml-1 text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="ml-1 text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       order
                     </Link>

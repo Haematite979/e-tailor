@@ -58,9 +58,12 @@ export function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         className="pressable flex size-11 items-center justify-center rounded-full border border-border bg-surface-2 text-small font-semibold text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        aria-label={`Account menu — signed in as ${displayName(user)}`}
       >
-        {initials(user)}
+        {/* Initials are decorative; the sr-only text is the full accessible
+            name. Keeps Label-in-Name valid (visible text ⊂ accessible name)
+            without reading the initials to screen readers (Step 16 a11y). */}
+        <span aria-hidden="true">{initials(user)}</span>
+        <span className="sr-only">Account menu — signed in as {displayName(user)}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel>

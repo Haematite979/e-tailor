@@ -11,6 +11,8 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { cn } from "@/lib/utils"
+
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -123,13 +125,22 @@ function HoldToConfirmButton({
       </span>
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-danger/15"
+        /* Background only while a sweep is visible — at rest the span is
+           clipped to nothing and carries no background, so contrast
+           checkers resolve the label against the real surface (Step 16). */
+        className={cn("absolute inset-0", (holding || progress > 0) && "bg-danger/15")}
         style={{
           clipPath: `inset(0 ${100 - progress * 100}% 0 0)`,
           transition: holding ? "none" : "clip-path 200ms var(--ease-out)",
         }}
       />
-      <span className="relative flex items-center gap-2">
+      <span
+        /* Red one step darker than --danger at rest so the label clears
+           4.5:1 on BOTH the white surface and the 15% tint that sweeps
+           beneath it — checkers resolve that overlay as the background
+           even while it is fully clipped (Step 16 a11y; dark red passes). */
+        className="relative flex items-center gap-2 text-[#b91c1c] dark:text-danger"
+      >
         {done ? <CheckIcon className="size-4" aria-hidden="true" /> : null}
         {done ? confirmLabel : progress > 0 ? "Keep holding…" : label}
       </span>

@@ -28,6 +28,7 @@ export async function generateMetadata({
   return {
     title: `${category.name} tailors`,
     description: `Verified tailors for ${category.name.toLowerCase()} — compare prices, turnaround and ratings, pay safely into escrow.`,
+    alternates: { canonical: `/categories/${slug}` },
   }
 }
 
@@ -119,13 +120,17 @@ export default async function CategoryPage({
           </Button>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          {result.hits.map((hit, i) => (
-            <li key={hit.id}>
-              <TailorCard tailor={hit} priority={i < 3} />
-            </li>
-          ))}
-        </ul>
+        <>
+          {/* Keeps h1 → h2 → card-h3 order valid (Step 16 a11y). */}
+          <h2 className="sr-only">Tailors in {category.name}</h2>
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {result.hits.map((hit, i) => (
+              <li key={hit.id}>
+                <TailorCard tailor={hit} priority={i < 3} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )

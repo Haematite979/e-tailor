@@ -1334,3 +1334,177 @@ CSV export sums matching the console, dark mode + 390px with zero
 horizontal scroll, and zero product console errors on fresh loads (the
 residual hydration warning is the Next 16 dev-tools anchor injection —
 dev-only, production builds don't carry it).
+
+## D-087 · Step 16 · SEO: robots/sitemap routes, brand icons, OG card, JSON-LD graph, canonicals
+**Decision:** the SEO pass replaces the permissive static robots.txt with
+`src/app/robots.ts` (Next metadata route) — public catalogue crawlable,
+`/admin /studio /account /checkout /cart /api /after-signin /dev`
+disallowed, sitemap line tracking NEXTAUTH_URL — plus `src/app/sitemap.ts`
+(home, /search, 8 categories, ACTIVE tailors, active listings capped at
+500, revalidate 1h). Brand assets generated from the Logo component's
+needle-and-thread mark: `src/app/icon.svg`, `apple-icon.png` (180×180
+sharp), `favicon.ico` (ICO wrapping 48/32/16 PNG payloads — every modern
+browser reads PNG-in-ICO; no BMP encoder needed) and a 1200×630
+`public/og-default.png` (dark card, stitch diagonals, escrow chip) wired
+into the root metadata's Open Graph + `summary_large_image` twitter card.
+JSON-LD is a `@graph` everywhere: services keep Service+offers and gain
+BreadcrumbList (Home → tailor → service), tailor storefronts gain
+BreadcrumbList beside LocalBusiness, and the home gains WebSite +
+SearchAction against the URL-driven /search. Canonicals: /search
+collapses every filter permutation onto the clean browse URL;
+/categories/[slug] self-canonical; service OG images fall back to the
+raster default card when the seeded media are SVGs (WhatsApp/Facebook
+don't render SVG OG). Private surfaces carry `robots: noindex` metadata
+in their layouts — belt-and-braces with robots.txt — verified by spec.
+
+## D-088 · Step 16 · Contrast tokens hardened; axe's clip-path blindness
+**Decision:** five light-mode tokens darkened to clear WCAG AA 4.5:1 on
+white, surface, surface-2 AND their own 10%-tinted chips/banners:
+--accent-text #148a08→#107a06 (4.19→5.13 on bg), --text-muted
+#6a6a6a→#5c5c5c (4.42 on tints→5.5+), --success #1a7f37→#157034,
+--warning #a16207→#8a5606, --danger #dc2626→#b91c1c (4.13→5.45 on
+danger/10). Dark-mode vivid tokens are untouched (bright-on-dark math
+already passes). Two lessons: (1) axe-core resolves an element's
+background WITHOUT applying clip-path — the tabs' hidden green copy
+layer and the hold-to-confirm's clipped fill overlay were measured as
+real backgrounds, failing contrast they never visually had. Fix at the
+source: tab triggers use solid text-foreground (passes on surface-2 AND
+on the green pill however the checker resolves the stack), and both
+hold-to-confirm overlays only paint a background while a sweep is
+visible (fully clipped at rest → nothing to misread, zero visual
+change). (2) Raw `text-accent` links (audit pagination, ledger, admin
+order/dispute links) moved to text-accent-text app-wide — zero raw
+accent-text usages remain.
+
+## D-089 · Step 16 · Focus visibility: the outline-none that out-specified the ring
+**Decision:** the ui Button base carried an unconditional `outline-none`
+(class specificity 0,1,0) that beat BOTH its own
+`focus-visible:outline-2` and the global `:where(a,button,…):focus-visible`
+ring (0,0,0) — every Button-linked control rendered with NO keyboard
+focus indicator while :focus-visible matched. The class is removed
+(click-focus still shows nothing — modern browsers only paint default
+outlines on keyboard focus). The skip link's target `<main>` gains
+`tabIndex={-1}` so Enter actually MOVES focus (not just scrolls), with
+`focus:outline-none` on the container. The keyboard spec now asserts:
+skip-link focus jump, ten consecutive tab stops through the header with
+a visible indicator each (outline ≥2px or box-shadow ring — inputs use
+the ring convention), gallery lightbox opens on Enter and closes on
+Escape, storefront tabs rove with Arrow keys AND set data-keyboard
+(disabling the clip transition — Section 7.2's "keyboard actions never
+animate"), and checkout steppers stay focused through Enter.
+
+## D-090 · Step 16 · Document structure: sr-only h2 panels and Label-in-Name
+**Decision:** heading-order violations (h1 → card h3 skipping h2) fixed
+with visually hidden panel headings rather than re-leveling card
+components: /search gains `<h2 class="sr-only">Results</h2>` before the
+grid, /categories/[slug] the same per category, and the tailor
+storefront's three TabsContent panels each carry one (Services /
+Portfolio / Reviews) — visually unchanged, structurally h1→h2→h3. The
+header account menu's trigger had visible initials "NG" against an
+aria-label that didn't contain them (label-content-name-mismatch);
+the initials are now aria-hidden decorative and an sr-only span carries
+"Account menu — signed in as {name}" — the name reads cleanly and the
+visible text no longer has to be a substring of it.
+
+## D-091 · Step 16 · GMV chart: aria-hidden bars + sr-only data list
+**Decision:** D-079 put per-week labels in `aria-label` on the chart's
+`<rect>` elements (React 19 hoists SVG `<title>`, so that path
+hydrates empty). axe flags aria-label on rect as aria-prohibited-attr
+(rects carry no implicit role). The bars and baseline are now
+`aria-hidden="true"` pure graphics under the SVG's own role="img"
+summary label, and the per-week numbers live in an sr-only `<ul>` —
+screen-reader complete, hydration-safe, and the D-079 lesson is
+preserved in the comment.
+
+## D-092 · Step 16 · Production E2E infrastructure: standalone + env, OTP budgets, verified storageState
+**Decision:** Playwright runs against the PRODUCTION standalone build
+(`bun --env-file=.env .next/standalone/server.js`) — the dev-sim
+payment/payout routes are gated on missing Paystack keys, not NODE_ENV,
+so the full journey runs in prod shape. Three environment lessons: the
+standalone server does NOT load .env (OTP_PEPPER/NEXTAUTH_SECRET/
+CRON_SECRET were silently absent after the sandbox reset — every OTP
+request 500'd and cron routes 401'd), fixed by --env-file at start; the
+OTP endpoint rate-limits 1/phone/60s AND 10/IP/hour in-memory, so
+global-setup signs each role in ONCE and saves storageState to `.auth/`
+(root, not test-results/ — Playwright wipes its output dir every run);
+and a state is reused only when younger than 20 minutes AND verified
+signed-in (loading the role home and finding the account-menu marker) —
+a database re-seed rotates every user id and silently invalidates JWT
+sessions no matter how fresh the cookie file is, which previously
+turned half a suite into signed-out redirects that AXE PASSED (the
+signin page is also axe-clean; only the noindex meta check caught it).
+Stale states re-sign-in automatically.
+
+## D-093 · Step 16 · Full-chain E2E: one order, every rail, money asserted per hop
+**Decision:** `tests/e2e/full-chain.spec.ts` walks a single ₦18,500
+Ankara dress through the entire platform in the production build:
+service page → Order now → checkout (six measurement inputs, Tailor
+delivers + seeded address, WELCOME10 preview showing ₦16,650 in the
+Total-due-to-escrow row) → tailor Accept & request payment → Pay into
+escrow → /dev/pay simulator (amount re-read from the DB, "Simulate a
+successful payment" — the aria-label IS the accessible name, visible
+text is not) → Start work → Work finished → hand-over code read from
+the customer's "On its way to you" card → Verify code & mark delivered
+→ "Received, looks good" → escrow release toast → Request payout ₦6,000
+(Enter confirms hold-to-confirm instantly for keyboard) → /dev/payout
+"Settle" → earnings shows the ₦6,000 PAID. Each checkout step also gets
+an inline axe audit (the surface Lighthouse can't reach). Race lessons:
+server actions resolve before their UI refresh — wait for the new
+PROCESSING entry on earnings before navigating to the simulator, and
+wait for "Delivered — waiting on the customer" (a post-commit panel)
+before the customer confirms; a settled payout DROPS OUT of the
+simulator's in-flight list, so "No transfers in flight" is the settle
+assertion and the PAID badge is asserted on the earnings page.
+
+## D-094 · Step 16 · Motion audit — every animated interaction, Before/After/Why
+**Decision:** the full inventory, verified in the production build
+(exactly 7 keyframes, zero forbidden patterns — no transition-all, no
+scale(0) entrances, no bare ease-in; the only grep hits are the home
+page's documentation copy):
+
+| Interaction | Naive build | What ships | Why |
+|---|---|---|---|
+| Card/list entrance | fade+slide every load, or none | `.rise`/`.stagger` 250ms ease-out via @starting-style, one-shot | perceived speed without loop noise; reduced-motion forces opacity 1 / no transform |
+| Search suggest | pop or none | suggest-in 150ms ease-out | hints arrive without stealing focus |
+| Chat messages | none | msg-in 150ms ease-out | reading continuity |
+| Typing indicator | spinner | typing-dot 1.2s ease-in-out, 0.15s stagger | conversational affordance |
+| Skeletons | opacity pulse | skeleton-sweep 1.8s ease-in-out sheen | calmer than blink; sheen removed entirely under reduced-motion |
+| Busy spinners | none | spin 700ms linear | the one looping animation that stays (activity, not decoration) |
+| Money/status flash | none | flash-bg 600ms ease-out, background only | attention without movement |
+| Checkout steps | slide panels | 150ms opacity + ±14px translate per direction, @starting-style | direction cue; reduced-motion keeps a 150ms opacity dip only |
+| Tabs | instant | clip-path wipe 250ms ease-in-out over duplicated active pill | Section 8 colour wipe; data-keyboard disables it — keyboard never animates |
+| Drawers/dialogs | instant | vaul/@starting-style transforms | spatial origin; killed to 0.01ms by the global reduced-motion rule |
+| Button press | :hover colour only | `.pressable` scale(0.97) 160ms ease-out on :active | tactile; transform disabled under reduced-motion |
+| Card hover lift | transform on hover (sticks on touch) | `.hover-lift` inside @media (hover:hover) and (pointer:fine) | no sticky hovers on touch devices |
+| Cart badge | none | data-bump scale pulse, 200ms transition (not keyframes) | one-shot attention |
+| Gallery lightbox | fade | FLIP from thumbnail rect (JS), skipped entirely when prefers-reduced-motion | spatial continuity, opt-out honoured in JS not just CSS |
+| Map picker | leaflet default flyTo | reduced-motion → duration-0 flyTo (JS matchMedia) | same opt-out at the library boundary |
+
+System verification: the global
+`@media (prefers-reduced-motion: reduce)` kill-switch (0.01ms
+durations, iteration 1, scroll-behavior auto) plus component-specific
+overrides (rise/stagger visible, skeleton sheen removed, pressable
+transform off); `html[data-scroll-behavior="smooth"]` with the
+reduced-motion override; 20 `hoverfine:` variant uses + the gated
+.hover-lift; JS checks in lightbox + map-picker (matchMedia).
+
+## D-095 · Step 16 · Lighthouse record; unused dependencies recorded, not removed
+**Decision:** Lighthouse 13.5 (throttled, headless chromium-1200) on
+the five public pages, final: home 91-99 perf / 100 a11y / 96-100 best-
+practices / 100 SEO; search 89-94/100/96/100; category 94/100/96/100;
+tailor 94-96/100/96/100; service 90-96/100/96-100/100. LCP 1.6-3.3s
+across runs — the variance is the sandbox (Chrome tab crashes under
+4x CPU throttling; ERR_INSUFFICIENT_RESOURCES), proven environmental by
+the unthrottled console check: five public pages, zero console errors,
+zero page errors, zero real request failures (only ERR_ABORTED Next
+router prefetch cancellations, which are normal). The two
+"unused-javascript" chunks (69KB+22KB) are Turbopack framework
+router/runtime chunks flagged on every Next app — recorded, not chased.
+Dependencies recorded for a later cleanup pass, deliberately NOT removed
+in this step: recharts (zero imports — an early chart wrapper exists
+unused), framer-motion (zero imports), leaflet is a real dependency of
+the onboarding map picker (dynamic-import candidate if the bundle
+matters). /help and /legal content pages deferred — they need copy,
+not scaffolding. Axe completes the picture Lighthouse can't reach:
+9 spec-driven audits (6 public + customer/tailor/admin surfaces) all
+violation-free.

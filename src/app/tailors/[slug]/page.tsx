@@ -55,27 +55,48 @@ export default async function StorefrontPage({
   if (!store) notFound()
 
   const siteUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000"
-  const jsonLd: Record<string, unknown> = {
-    "@context": "https://schema.org",
+  /* Structured data (spec 3.3/15): LocalBusiness with geo/rating, plus a
+     BreadcrumbList mirroring the visual breadcrumb (Home → storefront). */
+  const business: Record<string, unknown> = {
     "@type": "LocalBusiness",
+    "@id": `${siteUrl}/tailors/${store.slug}#business`,
     name: store.businessName,
     description: store.bio,
     url: `${siteUrl}/tailors/${store.slug}`,
   }
   if (store.address) {
-    jsonLd.address = { "@type": "PostalAddress", streetAddress: store.address }
+    business.address = { "@type": "PostalAddress", streetAddress: store.address }
   }
   if (store.lat != null && store.lng != null) {
-    jsonLd.geo = { "@type": "GeoCoordinates", latitude: store.lat, longitude: store.lng }
+    business.geo = { "@type": "GeoCoordinates", latitude: store.lat, longitude: store.lng }
   }
   if (store.ratingCount > 0) {
-    jsonLd.aggregateRating = {
+    business.aggregateRating = {
       "@type": "AggregateRating",
       ratingValue: Number(store.ratingAvg.toFixed(2)),
       reviewCount: store.ratingCount,
       bestRating: 5,
       worstRating: 1,
     }
+  }
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      business,
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${siteUrl}/tailors/${store.slug}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: store.businessName,
+            item: `${siteUrl}/tailors/${store.slug}`,
+          },
+        ],
+      },
+    ],
   }
 
   return (
@@ -175,6 +196,8 @@ export default async function StorefrontPage({
         </TabsList>
 
         <TabsContent value="services" className="mt-6">
+          {/* Panel heading keeps h1 → h2 → card-h3 order valid (Step 16 a11y) */}
+          <h2 className="sr-only">Services</h2>
           {store.listings.length > 0 ? (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
               {store.listings.map((listing, i) => (
@@ -192,6 +215,7 @@ export default async function StorefrontPage({
         </TabsContent>
 
         <TabsContent value="portfolio" className="mt-6">
+          <h2 className="sr-only">Portfolio</h2>
           {store.portfolio.length > 0 ? (
             <PortfolioGrid items={store.portfolio} />
           ) : (
@@ -202,6 +226,7 @@ export default async function StorefrontPage({
         </TabsContent>
 
         <TabsContent value="reviews" className="mt-6">
+          <h2 className="sr-only">Reviews</h2>
           {store.ratingCount > 0 ? (
             <div className="flex flex-col gap-6">
               {/* Summary: big number + distribution histogram */}

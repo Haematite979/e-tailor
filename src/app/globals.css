@@ -129,16 +129,16 @@
   --surface-hover: #e4e4e4;
   --border: #d8dcdc;
   --text: #121212;
-  --text-muted: #6a6a6a;
+  --text-muted: #5c5c5c; /* ≥4.5:1 on bg/surface/surface-2 and 10% tints (Step 16 a11y) */
   --accent: #1db954;
   --accent-strong: #1ed760;
   --accent-contrast: #000000;
   /* Green for TEXT/icons on light surfaces: #1db954 on white is 2.9:1
      (fails AA), so brand-colored text uses Spotify's darker green. */
-  --accent-text: #148a08;
-  --success: #1a7f37;
-  --warning: #a16207;
-  --danger: #dc2626;
+  --accent-text: #107a06; /* ≥4.5:1 on bg/surface/surface-2 (Step 16 a11y) */
+  --success: #157034; /* ≥4.5:1 incl. success/10 tinted banners (Step 16 a11y) */
+  --warning: #8a5606; /* ≥4.5:1 incl. warning/10 tinted chips (Step 16 a11y) */
+  --danger: #b91c1c; /* ≥4.5:1 incl. danger/10 tinted chips (Step 16 a11y) */
   --info: #0b57d0;
   --success-contrast: #ffffff;
   --warning-contrast: #ffffff;

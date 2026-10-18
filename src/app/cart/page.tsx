@@ -16,7 +16,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { getCartView, type CartGroup, type CartViewItem } from "@/lib/cart"
 import { formatMoney, formatRating } from "@/lib/format"
 
-export const metadata: Metadata = { title: "Your cart" }
+export const metadata: Metadata = {
+  title: "Your cart",
+  robots: { index: false, follow: false },
+}
 
 /**
  * Cart page (Step 8, spec Section 2): separate carts per tailor. Public

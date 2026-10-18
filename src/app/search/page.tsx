@@ -26,6 +26,9 @@ export async function generateMetadata({
     description: q
       ? `Verified tailors matching “${q}” — compare prices, turnaround and ratings, pay safely into escrow.`
       : "Browse verified tailors across Nigeria. Filter by category, price, rating, distance and turnaround. Pay safely into escrow.",
+    /* Every filter permutation canonicalises to the clean browse URL so
+       crawlers don't index an unbounded query space (spec Section 15). */
+    alternates: { canonical: "/search" },
   }
 }
 
@@ -99,6 +102,9 @@ export default async function SearchPage({
         categories={categories.map((c) => ({ slug: c.slug, name: c.name, count: c.listingCount }))}
         total={result.total}
       >
+        {/* Keeps h1 → h2 → card-h3 order valid before the results grid
+            (Step 16 a11y; the empty state already carries its own h2). */}
+        {result.hits.length > 0 ? <h2 className="sr-only">Results</h2> : null}
         {result.hits.length === 0 ? (
           <EmptyState q={q} />
         ) : (

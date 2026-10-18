@@ -5,7 +5,10 @@ import { AdminNav } from "@/components/admin/admin-nav"
 import { ForbiddenCard } from "@/components/forbidden-card"
 import { guardRole } from "@/lib/rbac"
 
-export const metadata: Metadata = { title: "Admin console" }
+export const metadata: Metadata = {
+  title: "Admin console",
+  robots: { index: false, follow: false },
+}
 
 /**
  * /admin/** requires the ADMIN role, enforced against the database on

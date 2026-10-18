@@ -1,4 +1,10 @@
+import type { Metadata } from "next"
+
 import { requireUser } from "@/lib/rbac"
+
+/* Private surface — never indexed (spec Section 15, belt-and-braces with
+   robots.txt). */
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 /**
  * /account/** requires a signed-in user. The proxy bounces tokenless

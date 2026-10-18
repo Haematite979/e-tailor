@@ -39,6 +39,10 @@ export async function generateMetadata({
   const { slug } = await params
   const service = await getServiceBySlug(slug)
   if (!service) return { title: "Service not found" }
+  const ogImage =
+    service.media[0] && !service.media[0].endsWith(".svg")
+      ? service.media[0]
+      : "/og-default.png" // scrapers (WhatsApp/Facebook) don't render SVG
   return {
     title: `${service.title} — ${service.tailor.businessName}`,
     description:
@@ -46,7 +50,7 @@ export async function generateMetadata({
         ? `${service.description.slice(0, 152).trimEnd()}…`
         : service.description,
     alternates: { canonical: `/services/${service.slug}` },
-    openGraph: service.media[0] ? { images: [service.media[0]] } : undefined,
+    openGraph: { images: [ogImage] },
   }
 }
 
@@ -64,24 +68,55 @@ export default async function ServicePage({
     service.basePriceMinor,
     ...service.packages.map((p) => p.priceMinor),
   )
+  /* Structured data (spec 3.2/15): Service + offers, plus a BreadcrumbList
+     mirroring the visual breadcrumb (Home → tailor storefront → service). */
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Service",
-    name: service.title,
-    description: service.description,
-    url: `${siteUrl}/services/${service.slug}`,
-    provider: {
-      "@type": "LocalBusiness",
-      name: service.tailor.businessName,
-      url: `${siteUrl}/tailors/${service.tailor.slug}`,
-    },
-    serviceType: service.category.name,
-    offers: {
-      "@type": "Offer",
-      price: (fromPrice / 100).toFixed(2),
-      priceCurrency: "NGN",
-      availability: "https://schema.org/InStock",
-    },
+    "@graph": [
+      {
+        "@type": "Service",
+        "@id": `${siteUrl}/services/${service.slug}#service`,
+        name: service.title,
+        description: service.description,
+        url: `${siteUrl}/services/${service.slug}`,
+        provider: {
+          "@type": "LocalBusiness",
+          name: service.tailor.businessName,
+          url: `${siteUrl}/tailors/${service.tailor.slug}`,
+        },
+        serviceType: service.category.name,
+        offers: {
+          "@type": "Offer",
+          price: (fromPrice / 100).toFixed(2),
+          priceCurrency: "NGN",
+          availability: "https://schema.org/InStock",
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${siteUrl}/services/${service.slug}#breadcrumb`,
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: siteUrl,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: service.tailor.businessName,
+            item: `${siteUrl}/tailors/${service.tailor.slug}`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: service.title,
+            item: `${siteUrl}/services/${service.slug}`,
+          },
+        ],
+      },
+    ],
   }
 
   return (

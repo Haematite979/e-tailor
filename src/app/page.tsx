@@ -14,8 +14,29 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { getCategoriesWithCounts, getTopTailors } from "@/lib/queries"
 
 export default function Home() {
+  const siteUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000"
+  /* Sitelinks search box (spec Section 15): /search is URL-driven, so the
+     q parameter is the canonical entry point for search deep links. */
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "E-Tailor",
+    url: siteUrl,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${siteUrl}/search?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  }
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <Hero />
       <CategoriesStrip />
       <RecentlyViewedStrip />
