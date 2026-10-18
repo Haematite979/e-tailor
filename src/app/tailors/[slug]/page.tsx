@@ -242,6 +242,7 @@ export default async function StorefrontPage({
                 {store.reviews.map((review) => (
                   <li key={review.id}>
                     <ReviewCard
+                      reportable
                       review={{
                         ...review,
                         photos: Array.isArray(review.photos) ? review.photos : [],

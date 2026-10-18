@@ -1,8 +1,10 @@
 /**
  * Read-only review card — shared by the customer order page, the public
  * storefront tab and the studio reviews page (Step 12, spec 3.8).
- * Server component: no interactivity beyond links.
+ * Server component: no interactivity beyond links + the optional report
+ * affordance (Step 15, storefront only).
  */
+import { ReportReviewButton } from "@/components/reviews/report-review-button"
 import { StarRating } from "@/components/reviews/star-rating"
 
 export type ReviewCardData = {
@@ -35,7 +37,16 @@ const SUBS: { key: "fit" | "quality" | "communication" | "timeliness"; label: st
   { key: "timeliness", label: "Time" },
 ]
 
-export function ReviewCard({ review, compact = false }: { review: ReviewCardData; compact?: boolean }) {
+export function ReviewCard({
+  review,
+  compact = false,
+  reportable = false,
+}: {
+  review: ReviewCardData
+  compact?: boolean
+  /** Storefront only — shows the quiet report affordance. */
+  reportable?: boolean
+}) {
   const created = new Date(review.createdAt)
   const dateLabel = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(created)
   const photos = Array.isArray(review.photos) ? review.photos : []
@@ -49,6 +60,7 @@ export function ReviewCard({ review, compact = false }: { review: ReviewCardData
         </span>
         <span className="text-small text-muted-foreground">· {dateLabel}</span>
         <span className="tnum ml-auto text-xs text-muted-foreground">{review.orderNumber}</span>
+        {reportable ? <ReportReviewButton reviewId={review.id} /> : null}
       </header>
 
       <p className={`text-body text-foreground ${compact ? "" : "max-w-3xl"}`}>{review.body}</p>

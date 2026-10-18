@@ -28,6 +28,7 @@ export type LedgerAccount =
   | "CASH"
   | "ESCROW"
   | "PLATFORM_FEE"
+  | "PROMO_EXPENSE"
   | "TAILOR_PENDING"
   | "TAILOR_AVAILABLE"
   | "PAYOUTS"

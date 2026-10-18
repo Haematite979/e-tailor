@@ -26,7 +26,7 @@ import type { Prisma } from "@prisma/client"
 import { completeOrderAndRelease, refundPaidOrder } from "@/lib/order-flow"
 import { postPartialRefund } from "@/lib/ledger"
 import { recomputeTailorMetrics } from "@/lib/performance"
-import { resolveCommissionBps } from "@/lib/payments"
+import { resolveCommissionBpsTx } from "@/lib/payments"
 import { notifyOrderEvent } from "@/lib/notify"
 import type { DisputeResolution } from "@/lib/types"
 
@@ -317,6 +317,7 @@ export async function resolveDispute(
           status: true,
           subtotalMinor: true,
           totalMinor: true,
+          discountMinor: true,
           tailorId: true,
         },
       },
@@ -372,11 +373,15 @@ export async function resolveDispute(
       where: { id: dispute.order.tailorId },
       select: { commissionBps: true },
     })
-    const bps = resolveCommissionBps(tailor?.commissionBps ?? null)
+    const bps = await resolveCommissionBpsTx(tx, tailor?.commissionBps ?? null)
     const feeMinor = Math.round(
       (Math.max(0, dispute.order.subtotalMinor - refund) * bps) / 10_000,
     )
-    const keptMinor = heldMinor - refund - feeMinor
+    // The coupon subsidy (D-080) is independent of the ruling: the promo
+    // top-up makes the tailor whole on the kept share of the pre-discount
+    // value, so the kept-share guard works on held + promo.
+    const promoMinor = dispute.order.discountMinor
+    const keptMinor = heldMinor + promoMinor - refund - feeMinor
     if (keptMinor <= 0) {
       // The refund would swallow the tailor's whole share — that case is
       // a FULL_REFUND ruling, not a partial.
@@ -395,6 +400,7 @@ export async function resolveDispute(
       heldMinor,
       refundMinor: refund,
       feeMinor,
+      promoMinor: promoMinor > 0 ? promoMinor : undefined,
       reason: args.note ? `dispute ruling: ${args.note}` : "dispute ruling",
     })
 

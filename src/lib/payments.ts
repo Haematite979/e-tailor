@@ -12,7 +12,10 @@
  * Money is integer minor units (kobo) end to end (spec 17).
  */
 import { createHmac, randomInt } from "node:crypto"
+import type { Prisma } from "@prisma/client"
 
+import { db } from "@/lib/db"
+import { readSettingInt, SETTING_COMMISSION_DEFAULT } from "@/lib/settings"
 import type { PaymentStatus } from "@/lib/types"
 
 export interface InitializeArgs {
@@ -143,32 +146,54 @@ export function getPaymentProvider(): PaymentProvider {
 }
 
 // ---------------------------------------------------------------------------
-// Commission (approved 1A: env-var default, per-tailor override)
+// Commission (approved 1A + Step 15 D-081: editable platform default)
 // ---------------------------------------------------------------------------
 
 export const COMMISSION_BPS_DEFAULT = 1000 // 10% (README product spec)
 export const COMMISSION_BPS_MIN = 0
 export const COMMISSION_BPS_MAX = 5000 // 50% sanity ceiling
 
-/** Per-tailor override wins; otherwise DEFAULT_COMMISSION_BPS (default 10%). */
+export const COMMISSION_BPS_BOUNDS = {
+  min: COMMISSION_BPS_MIN,
+  max: COMMISSION_BPS_MAX,
+} as const
+
+function validBps(n: number): boolean {
+  return Number.isInteger(n) && n >= COMMISSION_BPS_MIN && n <= COMMISSION_BPS_MAX
+}
+
+/**
+ * Sync fallback: tailor override > DEFAULT_COMMISSION_BPS env > hard
+ * default. No database read — safe in render paths that must stay sync.
+ * Money-moving paths use `resolveCommissionBpsTx` instead.
+ */
 export function resolveCommissionBps(tailorOverride: number | null): number {
-  if (
-    typeof tailorOverride === "number" &&
-    Number.isInteger(tailorOverride) &&
-    tailorOverride >= COMMISSION_BPS_MIN &&
-    tailorOverride <= COMMISSION_BPS_MAX
-  ) {
+  if (typeof tailorOverride === "number" && validBps(tailorOverride)) {
     return tailorOverride
   }
   const env = Number.parseInt(process.env.DEFAULT_COMMISSION_BPS ?? "", 10)
-  if (
-    Number.isInteger(env) &&
-    env >= COMMISSION_BPS_MIN &&
-    env <= COMMISSION_BPS_MAX
-  ) {
+  if (Number.isInteger(env) && validBps(env)) {
     return env
   }
   return COMMISSION_BPS_DEFAULT
+}
+
+/**
+ * Transactional resolution (Step 15, D-081): tailor override > the
+ * admin-edited `commission.default` setting row > env > hard default.
+ * Read inside the caller's transaction so the charged fee and every
+ * preview built from this function can never disagree.
+ */
+export async function resolveCommissionBpsTx(
+  tx: Prisma.TransactionClient | typeof db,
+  tailorOverride: number | null,
+): Promise<number> {
+  if (typeof tailorOverride === "number" && validBps(tailorOverride)) {
+    return tailorOverride
+  }
+  const setting = await readSettingInt(tx, SETTING_COMMISSION_DEFAULT, COMMISSION_BPS_BOUNDS)
+  if (setting !== null) return setting
+  return resolveCommissionBps(null)
 }
 
 // ---------------------------------------------------------------------------

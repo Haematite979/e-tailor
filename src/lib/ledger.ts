@@ -10,8 +10,9 @@
  *
  * Accounts (D-042): CASH (asset — money settled at the provider), ESCROW
  * (liability — held per order), PLATFORM_FEE (revenue), TAILOR_AVAILABLE
- * (owed to the tailor). TAILOR_PENDING/PAYOUTS/REFUNDS join when payouts
- * and dispute refunds land (Steps 13/14).
+ * (owed to the tailor). TAILOR_PENDING/PAYOUTS/REFUNDS joined with payouts
+ * and dispute refunds (Steps 13/14); PROMO_EXPENSE (Step 15) carries the
+ * platform's coupon subsidy when a discounted order releases.
  *
  * Read helpers double as the reconciliation primitives the deploy step's
  * daily job will reuse.
@@ -101,6 +102,12 @@ export function postEscrowDeposit(
  * Escrow releases (completion / admin ruling). Fee is frozen onto the
  * order at release time (approved 1A: env default + per-tailor override).
  * Invoked by Step 10's completion flow and Step 14's admin rulings.
+ *
+ * `promoMinor` (Step 15, D-080): when the order was placed with a
+ * platform-funded coupon, escrow holds subtotal − discount (+ delivery);
+ * the platform tops the discount up from PROMO_EXPENSE so the tailor is
+ * made whole on the full pre-discount value — the fee is commissioned on
+ * that same pre-discount subtotal (the tailor delivered full value).
  */
 export function postEscrowRelease(
   tx: Tx,
@@ -109,16 +116,22 @@ export function postEscrowRelease(
     orderNumber: string
     amountMinor: number
     feeMinor: number
+    promoMinor?: number
   },
 ): Promise<LedgerEntry[]> {
-  if (args.feeMinor < 0 || args.feeMinor >= args.amountMinor) {
+  const promoMinor = args.promoMinor ?? 0
+  if (promoMinor < 0) throw new Error("promo top-up must be ≥ 0")
+  if (args.feeMinor < 0 || args.feeMinor >= args.amountMinor + promoMinor) {
     throw new Error("fee must be ≥ 0 and < the released amount")
   }
-  const tailorMinor = args.amountMinor - args.feeMinor
+  const tailorMinor = args.amountMinor + promoMinor - args.feeMinor
   return postJournal(
     tx,
     [
       { account: "ESCROW", debitMinor: args.amountMinor, memo: `escrow released — ${args.orderNumber}` },
+      ...(promoMinor > 0
+        ? [{ account: "PROMO_EXPENSE" as const, debitMinor: promoMinor, memo: `promo top-up — ${args.orderNumber}` }]
+        : []),
       { account: "PLATFORM_FEE", creditMinor: args.feeMinor, memo: `platform commission — ${args.orderNumber}` },
       { account: "TAILOR_AVAILABLE", creditMinor: tailorMinor, memo: `owed to tailor — ${args.orderNumber}` },
     ],
@@ -143,19 +156,24 @@ export function postFullRefund(
 
 /**
  * Partial refund (Step 14, D-073): the admin rules that the customer gets
- * `refundMinor` back and the tailor keeps the rest. Four lines, one
- * journal — ESCROW is fully drained for the order in a single balanced
- * move, so no lingering half-state can ever be read by a later ruling:
+ * `refundMinor` back and the tailor keeps the rest. One journal, ESCROW
+ * fully drained, so no lingering half-state can ever be read by a later
+ * ruling:
  *
  *   DR  ESCROW            held            (everything the order held)
- *   CR  CASH              refundMinor     (back to the customer)
+ *   DR  PROMO_EXPENSE     promoMinor      (Step 15: coupon top-up — the
+ *                                          subsidy is independent of the
+ *                                          ruling; the tailor is made
+ *                                          whole on the kept share)
+ *   CR  CASH              refundMinor     (back to the customer — exactly
+ *                                          what they paid)
  *   CR  PLATFORM_FEE      feeMinor        (commission on what the tailor
  *                                          actually keeps — the refunded
  *                                          share is never commissioned)
  *   CR  TAILOR_AVAILABLE  tailorMinor     (the tailor's kept share)
  *
  * The caller computes feeMinor from the SUBTOTAL base (spec Section 5) net
- * of the refund and guarantees refund + fee + tailor === held.
+ * of the refund and guarantees refund + fee ≤ held + promo (kept > 0).
  */
 export function postPartialRefund(
   tx: Tx,
@@ -166,27 +184,44 @@ export function postPartialRefund(
     refundMinor: number
     feeMinor: number
     reason: string
+    promoMinor?: number
   },
 ): Promise<LedgerEntry[]> {
   if (args.refundMinor <= 0) throw new Error("partial refund must be > 0")
-  const tailorMinor = args.heldMinor - args.refundMinor - args.feeMinor
-  if (args.feeMinor < 0 || args.refundMinor >= args.heldMinor || tailorMinor <= 0) {
+  const promoMinor = args.promoMinor ?? 0
+  if (promoMinor < 0) throw new Error("promo top-up must be ≥ 0")
+  const tailorMinor = args.heldMinor + promoMinor - args.refundMinor - args.feeMinor
+  if (
+    args.feeMinor < 0 ||
+    args.refundMinor >= args.heldMinor + promoMinor ||
+    tailorMinor <= 0
+  ) {
     throw new Error("refund and fee must leave the tailor a positive share")
   }
-  // A zero fee posts NO line — the ledger records movements, not zero
-  // placeholders (a refund covering the whole commission base is legal).
+  // Zero-amount lines post NO line — the ledger records movements, not
+  // zero placeholders (a refund covering the whole commission base, or a
+  // non-coupon order, posts no PLATFORM_FEE / PROMO_EXPENSE line).
   const lines: JournalLine[] = [
     {
       account: "ESCROW",
       debitMinor: args.heldMinor,
       memo: `escrow resolved — ${args.orderNumber} (${args.reason})`,
     },
+  ]
+  if (promoMinor > 0) {
+    lines.push({
+      account: "PROMO_EXPENSE",
+      debitMinor: promoMinor,
+      memo: `promo top-up — ${args.orderNumber}`,
+    })
+  }
+  lines.push(
     {
       account: "CASH",
       creditMinor: args.refundMinor,
       memo: `partial refund paid out — ${args.orderNumber}`,
     },
-  ]
+  )
   if (args.feeMinor > 0) {
     lines.push({
       account: "PLATFORM_FEE",

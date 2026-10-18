@@ -19,10 +19,12 @@ import {
   MapPinIcon,
   PlusIcon,
   ShieldCheckIcon,
+  TagIcon,
   TruckIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { previewCouponAction } from "@/app/actions/coupons"
 import { placeOrderAction } from "@/app/actions/orders"
 import { AddressForm } from "@/components/account/address-form"
 import { Badge } from "@/components/ui/badge"
@@ -70,6 +72,10 @@ type Draft = {
   saveAsProfile: boolean
   fulfilment: FulfilmentMethod | null
   addressId: string | null
+  // Applied promo (Step 15, D-080) — the server's judgement is stored
+  // verbatim; placement re-judges so a stale preview can't freeze a
+  // wrong discount.
+  coupon: { code: string; description: string; discountMinor: number } | null
 }
 
 export function CheckoutWizard({
@@ -90,6 +96,9 @@ export function CheckoutWizard({
   const [addingAddress, setAddingAddress] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
   const [errors, setErrors] = React.useState<Record<string, string>>({})
+  const [couponInput, setCouponInput] = React.useState("")
+  const [couponChecking, setCouponChecking] = React.useState(false)
+  const [couponError, setCouponError] = React.useState<string | null>(null)
 
   const [draft, setDraft] = React.useState<Draft>(() => ({
     step: 0,
@@ -100,6 +109,7 @@ export function CheckoutWizard({
     saveAsProfile: false,
     fulfilment: null,
     addressId: initialAddresses.find((a) => a.isDefault)?.id ?? null,
+    coupon: null,
   }))
 
   // Restore a mid-checkout draft (sessionStorage only — server still
@@ -111,7 +121,7 @@ export function CheckoutWizard({
       const saved = JSON.parse(raw) as Draft
       if (saved && typeof saved.step === "number" && saved.step >= 0 && saved.step < 3) {
         setDir("forward")
-        setDraft(saved)
+        setDraft({ ...saved, coupon: saved.coupon ?? null })
       }
     } catch {
       /* corrupted draft — start fresh */
@@ -227,6 +237,35 @@ export function CheckoutWizard({
 
   // ------------------------------------------------------------------ submit
 
+  async function applyCoupon() {
+    if (couponChecking) return
+    const code = couponInput.trim()
+    if (code.length < 3) {
+      setCouponError("Enter a promo code.")
+      return
+    }
+    setCouponChecking(true)
+    setCouponError(null)
+    try {
+      const res = await previewCouponAction({ tailorSlug: group.tailor.slug, code })
+      if (!res.ok) {
+        setCouponError(res.error)
+        return
+      }
+      patch({ coupon: { code: res.code, description: res.description, discountMinor: res.discountMinor } })
+      setCouponInput("")
+    } catch {
+      setCouponError("Network error — try again.")
+    } finally {
+      setCouponChecking(false)
+    }
+  }
+
+  function removeCoupon() {
+    patch({ coupon: null })
+    setCouponError(null)
+  }
+
   async function placeOrder() {
     if (submitting) return // double-submit protection (Section 12.3)
     if (!draft.fulfilment) {
@@ -257,6 +296,7 @@ export function CheckoutWizard({
         },
         fulfilment: draft.fulfilment,
         addressId: draft.fulfilment === "TAILOR_DELIVERY" ? draft.addressId : null,
+        couponCode: draft.coupon?.code ?? null,
       })
 
       if (!res.ok) {
@@ -324,7 +364,7 @@ export function CheckoutWizard({
               {group.tailor.businessName}
             </span>
             <span className="tnum text-small text-muted-foreground">
-              {formatMoney(group.subtotalMinor)} · escrow-protected
+              {formatMoney(group.subtotalMinor - (draft.coupon?.discountMinor ?? 0))} · escrow-protected
             </span>
           </p>
           {draft.step === 2 ? (
@@ -765,10 +805,72 @@ export function CheckoutWizard({
                       {draft.fulfilment === "TAILOR_DELIVERY" ? "Confirmed at acceptance" : "—"}
                     </span>
                   </p>
+                  {draft.coupon ? (
+                    <p className="flex items-baseline justify-between gap-3 text-small">
+                      <span className="flex items-center gap-1">
+                        <TagIcon className="size-3.5 text-success" aria-hidden="true" />
+                        <span className="font-medium text-foreground">{draft.coupon.code}</span>
+                        <span className="text-muted-foreground">({draft.coupon.description})</span>
+                        <button
+                          type="button"
+                          onClick={removeCoupon}
+                          className="ml-1 rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                          Remove
+                        </button>
+                      </span>
+                      <span className="tnum font-medium text-success">
+                        −{formatMoney(draft.coupon.discountMinor)}
+                      </span>
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <Input
+                          value={couponInput}
+                          onChange={(e) => {
+                            setCouponInput(e.target.value.toUpperCase())
+                            setCouponError(null)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault()
+                              void applyCoupon()
+                            }
+                          }}
+                          placeholder="Promo code"
+                          aria-label="Promo code"
+                          autoCapitalize="characters"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          className="h-8 max-w-[180px] font-mono text-small uppercase"
+                          disabled={couponChecking}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void applyCoupon()}
+                          disabled={couponChecking || couponInput.trim().length < 3}
+                        >
+                          {couponChecking ? "Checking…" : "Apply"}
+                        </Button>
+                      </div>
+                      {couponError ? (
+                        <p className="text-small text-destructive" role="alert">
+                          {couponError}
+                        </p>
+                      ) : (
+                        <p className="text-small text-muted-foreground">
+                          Platform-funded — the tailor still earns full value.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
                     <span className="font-medium text-foreground">Total due to escrow</span>
                     <span className="tnum font-display text-h3 font-semibold text-foreground">
-                      {formatMoney(group.subtotalMinor)}
+                      {formatMoney(group.subtotalMinor - (draft.coupon?.discountMinor ?? 0))}
                     </span>
                   </p>
                 </div>

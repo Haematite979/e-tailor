@@ -92,6 +92,7 @@ export async function respondToOrderAction(orderId: unknown, input: unknown): Pr
       subtotalMinor: true,
       totalMinor: true,
       deliveryFeeMinor: true,
+      discountMinor: true,
       tailor: { select: { maxConcurrentJobs: true } },
       items: { select: { listing: { select: { turnaroundDays: true } } } },
     },
@@ -155,7 +156,9 @@ export async function respondToOrderAction(orderId: unknown, input: unknown): Pr
     data: {
       status: "ACCEPTED",
       deliveryFeeMinor: fee,
-      totalMinor: order.subtotalMinor + fee,
+      // The coupon's discount (D-080) survives the fee: the customer pays
+      // service value − platform discount + delivery.
+      totalMinor: order.subtotalMinor - order.discountMinor + fee,
       dueDate,
     },
   })

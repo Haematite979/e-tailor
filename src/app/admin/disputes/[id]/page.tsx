@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 import { orderEscrowHeldMinor } from "@/lib/ledger"
-import { resolveCommissionBps } from "@/lib/payments"
+import { resolveCommissionBpsTx } from "@/lib/payments"
 import { DisputeCard, loadDisputeForOrder } from "@/components/disputes/dispute-card"
 import { RulingPanel } from "@/components/admin/disputes/ruling-panel"
 
@@ -71,7 +71,7 @@ export default async function AdminDisputeDetailPage({
   ])
   if (!dispute) notFound() // a dispute row always has a thread head
 
-  const bps = resolveCommissionBps(row.order.tailor.commissionBps)
+  const bps = await resolveCommissionBpsTx(db, row.order.tailor.commissionBps)
   const active = dispute.status !== "RESOLVED"
 
   return (

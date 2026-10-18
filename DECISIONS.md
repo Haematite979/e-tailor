@@ -1158,3 +1158,179 @@ every group. Browser E2E (three sessions: Ngozi/Amaka/admin) walked a live
 order from placement through dispute → response → UNDER_REVIEW → PARTIAL_
 REFUND ruling, with SSE notifications on both sides, the kept share landing in
 the earnings balance, dark mode + 390px clean.
+
+## D-078 · Step 15 · Admin IA: nav rail + eleven consoles; what stays out
+**Decision:** the admin surface gets a persistent nav (sticky left rail on
+desktop, horizontal chip strip on mobile — `AdminNav`, no animation, spec
+3.13) with eleven consoles: Home (GMV), Orders, Ledger, Payouts, Disputes,
+Verification (KYC), Listings, Reviews, Flags, Tailors, Coupons, Fees, Audit.
+Deliberately NOT built (recorded as the honest v1 line): the general users
+browser (user data is reachable through orders/tailors/studio context; a
+full account-management console is a Phase 2 surface), CMS content editing
+(homepage banners/FAQ), platform settings beyond the commission default,
+and message report/block UI (the leakage audit trail exists; the report
+affordance for chat needs a moderation queue design first). The layout
+guard stays the Step 4 double-gate: layout is UX, every action re-checks
+ADMIN against the DB (Section 13) — proven over HTTP in check-admin group
+1 with minted next-auth session tokens (JWE dir+A256GCM over an HKDF
+key, the exact v4.24 encode shape).
+
+## D-079 · Step 15 · GMV dashboard: ledger-truth aggregates, zero schema change
+**Decision:** GMV = Σ totalMinor over orders with a SUCCESS escrow deposit
+(money that actually entered the platform — REQUESTED carts don't count);
+realized fees = Σ platformFeeMinor over the same set (the fee freezes at
+release/ruling time, so in-escrow orders contribute 0 and the take rate
+reads "realized", not projected); escrow held / tailor payable / promo
+spend are ledger account balances. A 12-week GMV bar renders as inline
+server-side SVG (no client JS, no animation, `aria-label` per bar — NOT
+`<title>`, which React 19 hoists as document metadata and SSR renders
+empty: an E2E-caught hydration mismatch, fixed by deterministically
+formatted labels in aria attributes). Month labels are hand-formatted
+("18 Oct"), not `toLocaleDateString("en-NG")` — Node and browser ICU
+disagree on en-NG ordering. All aggregates live in
+`src/lib/admin-stats.ts` as plain reads; the check suite proves the
+snapshot equals independent aggregates to the kobo.
+
+## D-080 · Step 15 · Coupons: platform-funded, frozen economics, promo top-up journal
+**Decision:** `Coupon.active` (pause without destroying history — receipts
+reference the code forever; delete is offered only at zero uses) and a full
+redeem rail: checkout code entry on the review step (rate-limited preview
+action re-derives the subtotal server-side), enforcement INSIDE the
+placement transaction (active + unexpired + under maxUses, uses counted
+from placed orders — the same number the console shows, so the gate and
+the UI can never disagree; SQLite serializes writers which makes the
+count race-safe here, a Postgres move needs a serializable tx or a claim
+row — flagged for the deploy step). The discount hits the SUBTOTAL only,
+percent rounds to the kobo, amounts cap at the subtotal. Acceptance and
+quote-accept recompute `totalMinor = subtotal − discount (+ fee/counter)`.
+Economics freeze at creation (no edit — the change path is a new code,
+the retire path is pause). The ledger carries the subsidy: the deposit
+holds the discounted total, and at release `PROMO_EXPENSE` tops the tailor
+back up to the pre-discount value (fee commissioned on that same
+pre-discount subtotal — the tailor delivered full value; partial-refund
+rulings compose: kept = held + promo − refund − fee = subtotal + delivery
+− refund − fee; FULL_REFUND returns exactly what the customer paid and
+posts no promo line). Two E2E cycles proved it live: WELCOME10 at the
+seeded 10% setting and admin-created SZN5 at a console-set 15% — fee
+277,500 = 15% × 1,850,000 pre-discount, promo 92,500, tailor made whole,
+ledger balanced.
+
+## D-081 · Step 15 · Fees: one editable platform default in PlatformSetting; per-tailor overrides stand
+**Decision:** a `PlatformSetting` key–value table (v1 key:
+`commission.default`, integer bps) read INSIDE every money-moving
+transaction via `resolveCommissionBpsTx` — precedence: tailor override >
+setting row > DEFAULT_COMMISSION_BPS env > 10% hard default. Corrupt
+setting rows degrade to the fallback on read (a hand-edited row can never
+charge a bad fee), and fees already frozen on order rows never change
+(D-045 stands). The console edits whole percents with hold-to-confirm.
+E2E-caught bug (now fixed + documented): the first version wrapped
+writeSettingInt + logAudit in one $transaction — logAudit writes through
+the GLOBAL client, which on SQLite deadlocks on the tx's write lock until
+the 5s timeout rolls everything back (the audit row survives via the
+outside connection — a split-brain that looks like success). Every fee
+action now writes first, audits post-commit (the discipline all other
+admin actions already followed). Category-level and tier-based fee rules
+are deferred: mixed-category orders make the per-category basis
+ambiguous, and both are Postgres-scale questions; per-tailor overrides
+satisfy the spec's "per tailor tier" at v1.
+
+## D-082 · Step 15 · Moderation: listings/reviews notify, the audit log IS the report store, tailor restore lands
+**Decision:** listing deactivate/reactivate always notifies the studio
+(`listing.moderated`) — silent deactivation is bad operator behaviour —
+and reactivation refuses when the studio isn't ACTIVE. Review moderation
+gains the storefront's quiet report affordance (one text line, reason
+required, rate-limited; rows land as `review.reported` audit entries —
+no new table for a one-bit signal at v1 scale; the reviews console sorts
+reported-first and shows the reason) and an admin hide/restore pair
+(approved=false hides the review AND removes it from the rating
+aggregate — the Step 12 recompute already filters; verified live:
+4.8 (10) → 4.78 (9) → restored 4.8 (10)). The Step 12 debt lands:
+suspend (reason required, `tailor.status` notification) AND restore for
+SUSPENDED studios. The flags console surfaces the Step 11 leakage feed
+plus repeat-refund signals in BOTH readings (refund-heavy studios =
+service risk, refund-heavy customers = abuse risk, ≥2 threshold,
+grouped in JS — Prisma's groupBy having-on-_count is shape-hostile
+across versions); duplicate-account detection stays deferred (unique
+phone/email constraints kill the trivial case; device/IP fingerprinting
+is a real-volume problem).
+
+## D-083 · Step 15 · Orders + escrow console; the non-dispute admin refund via the shared orchestrator
+**Decision:** /admin/orders (status tabs with counts, search by number/
+customer/phone/studio) and a read-only [id] page (items, money breakdown
+incl. the coupon line, events, milestones, per-order ledger). The admin
+refund — the recorded cancellation-matrix debt ("in progress → admin
+decision") — reuses `refundPaidOrder` with `from` = the five pre-delivery
+paid statuses (`PRE_DELIVERY_REFUNDABLE` in order-flow.ts, shared by the
+action and the suite so they can't drift): DELIVERED belongs to the
+customer's confirm window, DISPUTED to the disputes console, unpaid
+REQUESTED orders are cancellations not refunds. Reason required (shown to
+the customer), hold-to-confirm, `order.refunded` notifications both sides,
+the 2-line reversal journal. The ledger console shows per-account balances
+(credit-natured, PROMO_EXPENSE debit-natured) + a filterable entry browser
++ the global balanced invariant, with the CSV export honouring the same
+filter. E2E: live order placed → accepted → paid → admin refund with
+reason → REFUNDED + both parties notified + ledger balanced.
+
+## D-084 · Step 15 · Payout console: retry (not approve), per D-070
+**Decision:** the Step 13 deferred console lands as status tabs with
+counts + sums, a tailor-filterable list, and RETRY on FAILED payouts —
+`rearmPayout` (fresh reservation journal on the same row) + `drivePayout`
+(provider accept) wrapped in one action, audited. No approval gate exists
+by design (D-070: PENDING→PROCESSING is the provider's accept, not an
+operator decision). Idempotence is the primitives': a double retry no-ops
+on the conditional status flips (check group 8). The seeded FAILED payout
+is TERMINAL for the sweep (attempts = retryMax = 3 — Sweep B's
+`attempts < retryMax` skips it, so check-payouts' auto-pay leg for Amaka
+stays green) and backdated past the weekly window (Sweep A's "paid
+recently" gate), while the console's manual retry still accepts it —
+exactly the D-068 story (automatic budget exhausted, administrator
+judgement call). E2E: Retry click → PROCESSING, availability moved by
+exactly one reservation.
+
+## D-085 · Step 15 · Audit console + CSV exports: one computation feeds page and file
+**Decision:** /admin/audit browses the append-only log (latest-first,
+action-prefix + actor filters, meta as chips, 50/page). Exports follow the
+statements discipline (D-069): `/admin/export/[ledger|payouts|orders]`
+honours the console filters, the ledger CSV carries a reconciliation
+footer (per-file DR/CR sums + a balanced yes/no), and the suite proves
+CSV sums = database aggregates to the kobo. All three routes are
+admin-gated (proxy bounces tokenless visitors; the route 403s
+authenticated non-admins; anon gets no CSV body).
+
+## D-086 · Step 15 · Seed + verification: 125-check suite, three regression suites, three-browser E2E
+**Decision:** the seed gains three coupons (WELCOME10 live 10%, LAGOS5K
+expired, FIRST10 exhausted via maxUses 0 — no fixture order needed, so
+every verified number stands), the commission.default setting row (1000 =
+the hard default, so the fees console has a real row and nothing moves),
+one hidden review (approved=false on Chinedu's dispute order — excluded
+from his 4.6 (5) aggregate by the recompute) plus one reported review
+(audit row on Amaka's first history review with a realistic reason), and
+one terminal-failed ₦45,000 payout for Amaka (initiate+reverse net-zero
+journal pair + the notifyAdmins/notifyTailor notification pair — her
+verified available balance is untouched by construction).
+`scripts/check-admin.ts` runs 125 adversarial checks: the RBAC matrix
+over HTTP on every console + order detail + exports (anon redirect,
+customer/tailor ForbiddenCard, admin render — session tokens minted with
+the exact next-auth JWE shape), coupon judgement math, the coupon order
+release journal (fee on pre-discount subtotal, PROMO top-up, tailor whole,
+escrow drained), partial + full refund compositions on coupon orders, the
+fee resolution chain (override > setting > env > default, corrupt-row
+degradation), the admin refund from-list guards (DELIVERED/DISPUTED/
+unpaid refused, double refund no-op), payout re-arm/drive idempotence,
+GMV snapshot equality with independent aggregates, CSV reconciliation
+against the database, and the global ledger balanced after every group.
+Regression suites stay green: check-payouts 94/94, check-disputes 78/78,
+check-order-flow 59/59, check-reviews 59/59 (check-payments remains a
+Step 9-era archive — its fixtures order from REQUESTED, which Step 10's
+acceptance-before-payment rule correctly refuses; check-order.ts is a
+one-off inspector with a hardcoded pre-Step-13 order number). Three-
+browser E2E walked: coupon checkout (preview + re-judge at placement),
+accept-with-fee keeping the discount, dev-sim payment, GMV dashboard,
+order detail with the coupon line, live fee change (15%) flowing into a
+second coupon release (SZN5), coupon creation, payout retry, audit rows
+appearing, review hide/restore with live rating recompute, listing
+deactivate with the studio notified live (SSE), admin refund with reason,
+CSV export sums matching the console, dark mode + 390px with zero
+horizontal scroll, and zero product console errors on fresh loads (the
+residual hydration warning is the Next 16 dev-tools anchor injection —
+dev-only, production builds don't carry it).

@@ -593,9 +593,23 @@ model Coupon {
   amountOffMinor Int?
   maxUses        Int?
   expiresAt      DateTime?
+  // Pause without destroying history: orders reference coupons by id, so a
+  // retired code stays readable on old receipts while new checkouts refuse
+  // it (Step 15, D-080). Delete is only offered when zero orders used it.
+  active         Boolean   @default(true)
   createdAt      DateTime  @default(now())
 
   orders Order[] @relation("CouponRedeemers")
+}
+
+/// Editable platform-level settings (Step 15, D-081). Key–value rows read
+/// INSIDE the money-moving transactions, so the admin preview and the
+/// release path can never disagree. v1 key: `commission.default` (integer
+/// bps). Precedence: tailor override > setting row > env > hard default.
+model PlatformSetting {
+  key       String   @id
+  valueJson Json
+  updatedAt DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------------------

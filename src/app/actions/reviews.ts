@@ -205,3 +205,37 @@ export async function replyToReviewAction(reviewId: unknown, input: unknown): Pr
   revalidateTailorPages(outcome.order.id, outcome.order.tailor.slug)
   return { ok: true }
 }
+
+// ---------------------------------------------------------------------------
+// Report (Step 15, D-082) — the storefront's quiet flag affordance.
+// The audit log IS the report store (review.reported rows surface in
+// /admin/flags and the reviews console's reported-first ordering); no
+// new table for a one-bit signal at v1 scale.
+// ---------------------------------------------------------------------------
+
+export async function reportReviewAction(reviewId: unknown, reason: unknown): Promise<ActionResult> {
+  const user = await getCurrentUser()
+  if (!user) return { ok: false, error: "Your session expired — sign in again." }
+  if (typeof reviewId !== "string" || reviewId.length < 6 || reviewId.length > 40) {
+    return { ok: false, error: "Unknown review." }
+  }
+  const note = typeof reason === "string" ? reason.trim().slice(0, 300) : ""
+  if (note.length < 3) return { ok: false, error: "Say what's wrong (min 3 characters)." }
+
+  const limited = rateLimit(`review-report:${user.id}`, 5, 60_000)
+  if (!limited.ok) {
+    return { ok: false, error: `Too many reports — retry in ${limited.retryAfterSec}s.` }
+  }
+
+  const review = await db.review.findUnique({
+    where: { id: reviewId },
+    select: { id: true, orderId: true, order: { select: { number: true } } },
+  })
+  if (!review) return { ok: false, error: "Review not found." }
+
+  await logAudit(user.id, "review.reported", `review:${review.id}`, {
+    orderNumber: review.order.number,
+    reason: note,
+  })
+  return { ok: true }
+}

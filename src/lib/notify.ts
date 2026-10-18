@@ -54,6 +54,9 @@ export type NotifyEventType =
   | "dispute.responded" // customer: the tailor responded to the dispute
   | "dispute.evidence_added" // counterparty: new evidence/note in the thread
   | "dispute.resolved" // both: admin ruling delivered (all four outcomes)
+  | "listing.moderated" // tailor: admin deactivated/reactivated their listing (Step 15)
+  | "review.moderated" // customer: admin hid/restored their review (Step 15)
+  | "tailor.status" // tailor: admin suspended/restored the studio (Step 15)
 
 export type PrefCategory = "orders" | "messages" | "money"
 
@@ -84,6 +87,9 @@ const CATEGORY_BY_EVENT: Record<NotifyEventType, PrefCategory> = {
   "dispute.responded": "orders",
   "dispute.evidence_added": "orders",
   "dispute.resolved": "money",
+  "listing.moderated": "orders",
+  "review.moderated": "orders",
+  "tailor.status": "orders",
 }
 
 // ---------------------------------------------------------------------------

@@ -200,9 +200,10 @@ scripts/
 - **Admin queue** at `/admin/kyc`: pending applications oldest-first,
   side-by-side ID/selfie review, approve (→ ACTIVE + Verified) or
   reject with a reason code + note. Both rulings are audit-logged.
-  `/admin/disputes` (Step 14) is the second console: live case counts
-  on the tabs, ledger-truth escrow per row, full case pages with the
-  evidence thread and the four-outcome ruling panel.
+  `/admin/disputes` (Step 14): live case counts on the tabs,
+  ledger-truth escrow per row, full case pages with the evidence thread
+  and the four-outcome ruling panel. Step 15 completes the console
+  suite behind one nav rail — see "Admin platform layer (Step 15)".
 - **Demo flow**: sign in as Ngozi → complete the wizard → sign in as
   Admin → review & approve → Ngozi's studio is live. Tunde
   (`0800000005`) starts PENDING_REVIEW in the queue.
@@ -768,9 +769,63 @@ URL signing — ledger balanced after every group.
 14. ✅ Disputes + admin rulings: evidence threads with private signed
     photos, four-outcome rulings sharing the Step 10 escrow exits,
     sweep-freeze interplay, disputes console
-15. Admin dashboard: GMV, moderation, fees, coupons, audit log, CSV
-    exports (payout console, review moderation, orders/refund tools)
+15. ✅ Admin platform layer: GMV dashboard, orders/ledger/payouts
+    consoles, moderation (listings/reviews/flags/tailors), coupons with
+    the promo top-up journal, editable commission default, audit log,
+    CSV exports
 16. SEO, performance, accessibility, motion audit; Playwright for the
     full order→payout path
 17. Deploy, env vars, webhooks, domains, monitoring, backups
 …(see the spec for the full ladder; each step lands with its own review)
+
+## Admin platform layer (Step 15)
+
+The full spec 3.12 surface, behind one nav rail (`AdminNav` — sticky
+rail on desktop, chip strip on mobile; no animation per the admin motion
+discipline):
+
+- **GMV dashboard** (`/admin`): GMV (Σ totals of deposited orders),
+  realized fees + take rate, escrow held, tailor payable, promo spend,
+  payout health, a server-rendered 12-week GMV bar (inline SVG,
+  aria-labelled per bar), orders-by-status strip, and count cards that
+  route into their consoles. Every number is ledger truth (D-079).
+- **Orders + escrow** (`/admin/orders`): status tabs, search, and a
+  read-only detail with the money breakdown (including the coupon
+  line), events, milestones and per-order ledger. Pre-delivery paid
+  orders offer the admin refund — reason required, hold-to-confirm,
+  the shared `refundPaidOrder` orchestrator; DELIVERED belongs to the
+  confirm window, DISPUTED to the disputes console (D-083).
+- **Ledger** (`/admin/ledger`): per-account balances (PROMO_EXPENSE
+  included), a filterable entry browser, the global balanced invariant
+  and the CSV export honouring the same filter.
+- **Payouts** (`/admin/payouts`): status tabs with counts + sums and
+  RETRY on FAILED payouts (re-arm + provider drive, idempotent by the
+  conditional flips). No approval gate by design (D-070/D-084).
+- **Coupons** (`/admin/coupons`): create (percent XOR naira, max uses,
+  expiry), pause/activate, delete-when-unused. The checkout applies
+  codes on the review step; the discount is re-judged inside the
+  placement transaction. Platform-funded: escrow holds the discounted
+  total and PROMO_EXPENSE tops the tailor up to the pre-discount value
+  at release — the fee is commissioned on the pre-discount subtotal
+  (D-080).
+- **Fees** (`/admin/fees`): the editable platform default
+  (`commission.default` in PlatformSetting, hold-to-confirm) + per-tailor
+  overrides. Resolution: tailor override > setting > env > 10%. Fees
+  freeze per order at release, so changes only affect future releases
+  (D-081).
+- **Moderation**: listings deactivate/reactivate (the studio is always
+  notified), reviews hide/restore (the rating aggregate recomputes —
+  verified live 4.8→4.78→4.8) with the storefront's quiet report
+  affordance (the audit log is the report store), tailors suspend (with
+  reason) / restore — the Step 12 un-suspension debt — and the flags
+  console (leakage feed + refund-heavy studios/customers) (D-082).
+- **Audit log** (`/admin/audit`): latest-first, action-prefix + actor
+  filters, meta chips, 50/page — every admin action and key product
+  event lands here (D-085).
+- **CSV exports** (`/admin/export/[ledger|payouts|orders]`): same
+  filters as the consoles, RFC-4180, the ledger file carries a
+  reconciliation footer (DR/CR sums + balanced yes/no).
+
+Demo coupons: `WELCOME10` (10% live) · `LAGOS5K` (expired) · `FIRST10`
+(exhausted). The seeded ₦45,000 payout failure for Amaka is terminal
+for the automatic retry sweep but retryable by hand from the console.

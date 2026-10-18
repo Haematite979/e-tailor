@@ -110,6 +110,7 @@ async function main() {
   // --- Clear (children first, FK-safe) ---------------------------------
   await prisma.otpCode.deleteMany()
   await prisma.auditLog.deleteMany()
+  await prisma.platformSetting.deleteMany()
   await prisma.notification.deleteMany()
   await prisma.message.deleteMany()
   await prisma.conversation.deleteMany()
@@ -787,6 +788,7 @@ async function main() {
   let orderSeq = 100_000
   let completedSeeded = 0
   let reviewsSeeded = 0
+  let firstReview: { id: string; orderNumber: string } | null = null
   let journalsSeeded = 0
 
   for (const h of HISTORY) {
@@ -912,7 +914,7 @@ async function main() {
     if (status === "COMPLETED") {
       completedSeeded++
       if (h.rating && h.subs && h.body) {
-        await prisma.review.create({
+        const review = await prisma.review.create({
           data: {
             orderId: order.id,
             rating: h.rating,
@@ -927,13 +929,27 @@ async function main() {
           },
         })
         reviewsSeeded++
+        if (!firstReview) firstReview = { id: review.id, orderNumber: number }
       }
     }
   }
 
-  // --- Coupon -------------------------------------------------------------
-  await prisma.coupon.create({
-    data: { code: "WELCOME10", percentOff: 10, maxUses: 500, expiresAt: new Date("2026-12-31") },
+  // --- Coupons (Step 15, D-080/D-086) -------------------------------------
+  // One live percent code (WELCOME10), one expired, one exhausted
+  // (maxUses 0 — exhausted by definition, no order needed). The exhausted
+  // trick keeps every verified order number untouched.
+  await prisma.coupon.createMany({
+    data: [
+      { code: "WELCOME10", percentOff: 10, maxUses: 500, expiresAt: new Date("2026-12-31"), active: true },
+      { code: "LAGOS5K", amountOffMinor: price(5000), maxUses: 200, expiresAt: new Date("2026-01-01"), active: true },
+      { code: "FIRST10", percentOff: 10, maxUses: 0, active: true },
+    ],
+  })
+
+  // The editable platform default (D-081) — same 10% as the hard default,
+  // so the fees console has a real row to show and nothing verified moves.
+  await prisma.platformSetting.create({
+    data: { key: "commission.default", valueJson: 1000 },
   })
 
   // --- Historical disputes (Step 14) --------------------------------------
@@ -945,6 +961,7 @@ async function main() {
   // orders belong to Chinedu and Fatima, whose dispute rates now derive
   // from these rows like production would.
   let disputesSeeded = 0
+  let chineduDisputeOrder: { id: string; number: string } | null = null
 
   {
     // Chinedu — PARTIAL_REFUND: collar/sleeve issues on a senator,
@@ -982,6 +999,7 @@ async function main() {
         items: { create: { listingId: listing.id, quantity: 1, priceMinor: subtotalMinor, refImages: [] } },
       },
     })
+    chineduDisputeOrder = { id: order.id, number }
     await prisma.orderEvent.createMany({
       data: [
         { orderId: order.id, status: "REQUESTED", actorId: halima.id, note: "Order placed", createdAt: placedAt },
@@ -1115,6 +1133,41 @@ async function main() {
   const { recomputeTailorMetrics } = await import("../src/lib/performance")
   const { db } = await import("../src/lib/db")
 
+  // --- Moderation history (Step 15, D-086) --------------------------------
+  // One HIDDEN review (approved=false — excluded from the aggregate by the
+  // recompute below) on Chinedu's dispute order: the story is a customer
+  // who posted an off-topic rant after the ruling, which an admin hid.
+  // One REPORTED review: an audit row on the first historical review —
+  // the audit log is the report store (D-082), and this is what the
+  // flags console and the reviews console's reported-first ordering read.
+  if (chineduDisputeOrder) {
+    await db.review.create({
+      data: {
+        orderId: chineduDisputeOrder.id,
+        rating: 2,
+        fit: 2,
+        quality: 3,
+        communication: 2,
+        timeliness: 4,
+        body: "Ranting follow-up the administrator hid: the ruling was fair, I was just angry that week. The repair allowance worked out in the end.",
+        photos: [],
+        approved: false,
+        createdAt: new Date(Date.now() - 30 * DAY),
+      },
+    })
+  }
+  if (firstReview) {
+    await db.auditLog.create({
+      data: {
+        actorId: ngozi.id,
+        action: "review.reported",
+        target: `review:${firstReview.id}`,
+        meta: { orderNumber: firstReview.orderNumber, reason: "Mentions a phone number for repeat orders — looks like off-platform steering." },
+        createdAt: new Date(Date.now() - 2 * DAY),
+      },
+    })
+  }
+
   // --- Historical payouts (Step 13) ---------------------------------------
   // Each ACTIVE tailor gets 1–2 fully-settled PAID payouts with the
   // complete two-phase journal (reserve → settle), spread over the past
@@ -1194,6 +1247,79 @@ async function main() {
     )
   }
 
+  // One FAILED payout (Step 15, D-086): reserved, then reversed by the
+  // provider's rejection — the exact Step 13 journal pair, net zero on
+  // every balance. This is the row the payouts console's Retry acts on;
+  // Amaka's verified earnings are untouched by construction.
+  {
+    // 9 days ago: outside the weekly auto-payout window, so Sweep A
+    // still auto-pays Amaka in the check suite (her latest payout must
+    // not read as "paid recently"); terminal for the retry sweep via
+    // attempts = retryMax regardless of age.
+    const failedAt = new Date(Date.now() - 9 * DAY - 3 * HOUR)
+    const requestedAt = new Date(failedAt.getTime() - 2 * HOUR)
+    const reference = "ETY-SEED-AMAKAO-FAILED"
+    const amountMinor = price(45000)
+    const failedPayout = await db.payout.create({
+      data: {
+        tailorId: amakaProfile.id,
+        amountMinor,
+        currency: "NGN",
+        status: "FAILED",
+        provider: "paystack",
+        providerRef: reference,
+        reason: "bank rejected the transfer — destination account frozen",
+        bankCode: "033",
+        accountNumberLast4: "7719",
+        // Terminal for the automatic retry sweep (attempts = retryMax),
+        // but an administrator can still retry it by hand from the
+        // console — exactly the D-084 story. attempts < retryMax would
+        // let the sweep re-arm it during check runs, which blocks the
+        // auto-payout leg for Amaka (one in-flight payout per tailor).
+        attempts: 3,
+        processedAt: failedAt,
+        createdAt: requestedAt,
+        updatedAt: failedAt,
+      },
+    })
+    await db.ledgerEntry.createMany({
+      data: [
+        { account: "TAILOR_AVAILABLE", debitMinor: amountMinor, creditMinor: 0, memo: `payout reserved — ${reference}`, payoutId: failedPayout.id, createdAt: requestedAt },
+        { account: "PAYOUTS", debitMinor: 0, creditMinor: amountMinor, memo: `payout in flight — ${reference}`, payoutId: failedPayout.id, createdAt: requestedAt },
+        { account: "PAYOUTS", debitMinor: amountMinor, creditMinor: 0, memo: `payout in flight — ${reference}`, payoutId: failedPayout.id, createdAt: failedAt },
+        { account: "TAILOR_AVAILABLE", debitMinor: 0, creditMinor: amountMinor, memo: `payout failed (transfer.failed) — returned — ${reference}`, payoutId: failedPayout.id, createdAt: failedAt },
+      ],
+    })
+    // The terminal-failure alerts, as notifyAdmins/notifyTailor would
+    // post them live (D-068 ladder).
+    await db.notification.createMany({
+      data: [
+        {
+          userId: admin.id,
+          type: "payout.failed",
+          payload: {
+            title: "A payout failed terminally",
+            body: `${amakaProfile.businessName}: bank rejected the transfer — destination account frozen (3/3 attempts). Retry it from the payouts console.`,
+            href: "/admin/payouts",
+            orderId: null,
+          },
+          createdAt: failedAt,
+        },
+        {
+          userId: amaka.id,
+          type: "payout.failed",
+          payload: {
+            title: "Your payout failed",
+            body: "Your bank rejected the transfer (destination account frozen). Update your bank details and request the payout again, or contact support.",
+            href: "/studio/earnings",
+            orderId: null,
+          },
+          createdAt: failedAt,
+        },
+      ],
+    })
+  }
+
   for (const profile of [amakaProfile, chineduProfile, fatimaProfile]) {
     const m = await recomputeTailorMetrics(profile.id)
     console.log(
@@ -1204,8 +1330,8 @@ async function main() {
 
   console.log(
     `Seeded ${categories.length} categories, 9 users, 5 tailors (3 ACTIVE, 1 PENDING_REVIEW, 1 DRAFT dual-role), ` +
-      `${listings.length} listings, ${portfolio.length} portfolio items, 1 coupon, ` +
-      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews, ${journalsSeeded} ledger lines, ${payoutsSeeded} settled payouts, ${disputesSeeded} resolved disputes).`,
+      `${listings.length} listings, ${portfolio.length} portfolio items, ` +
+      `${HISTORY.length} historical orders (${completedSeeded} completed, ${reviewsSeeded} reviews + 1 hidden, ${journalsSeeded} ledger lines, ${payoutsSeeded} settled payouts + 1 failed, ${disputesSeeded} resolved disputes, 3 coupons, 1 commission setting, 1 review report).`,
   )
 }
 

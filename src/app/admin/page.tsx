@@ -1,54 +1,121 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 
+import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
+import { loadAdminSnapshot } from "@/lib/admin-stats"
+import { formatMoney } from "@/lib/format"
+import { ORDER_STATUS_LABELS } from "@/lib/order-status"
+import type { OrderStatus } from "@prisma/client"
 
 export const metadata: Metadata = { title: "Admin console" }
+export const dynamic = "force-dynamic"
+
+/** Naira, compact (₦1.2m) for chart axis labels. */
+function moneyCompact(minor: number): string {
+  const naira = minor / 100
+  if (naira >= 1_000_000) return `₦${(naira / 1_000_000).toFixed(1)}m`
+  if (naira >= 1_000) return `₦${Math.round(naira / 1_000)}k`
+  return `₦${Math.round(naira)}`
+}
+
+// Deterministic month labels — toLocaleDateString("en-NG") renders
+// differently across Node and browser ICU builds, which flips the SVG
+// <title> text between the server HTML and the hydrated tree.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const
+function weekLabel(d: Date): string {
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
 
 /**
- * Admin overview (Step 4 shell) — real counts from the database. The
- * verification queue (Step 5) and disputes console (Step 14) have their
- * own routes; payouts and the audit log land in Step 15.
+ * Admin home (Step 15, D-079): GMV, take rate, escrow and payout health
+ * from ledger truth; a server-rendered 12-week GMV bar (inline SVG, no
+ * animation — admin surfaces stay still, spec 3.13). The count cards
+ * route into their consoles.
  */
 export default async function AdminPage() {
-  const [users, tailorsByStatus, activeListings, orders, coupons, pendingKyc, activeDisputes] =
-    await Promise.all([
-      db.user.count(),
-      db.tailorProfile.groupBy({ by: ["status"], _count: { _all: true } }),
-      db.listing.count({ where: { active: true } }),
-      db.order.count(),
-      db.coupon.count(),
-      db.kycSubmission.count({ where: { status: "PENDING" } }),
-      db.dispute.count({ where: { status: { in: ["OPEN", "TAILOR_RESPONDED", "UNDER_REVIEW"] } } }),
-    ])
-
-  const statusCount = (status: string) =>
-    tailorsByStatus.find((t) => t.status === status)?._count._all ?? 0
+  const snap = await loadAdminSnapshot()
 
   const stats = [
-    { label: "Users", value: users, hint: "All accounts" },
-    { label: "Active tailors", value: statusCount("ACTIVE"), hint: "Visible in search" },
-    { label: "Pending review", value: statusCount("PENDING_REVIEW"), hint: "Verification queue" },
-    { label: "KYC awaiting review", value: pendingKyc, hint: "ID + selfie checks" },
-    { label: "Active listings", value: activeListings, hint: "Services bookable" },
-    { label: "Orders", value: orders, hint: "All-time" },
-    { label: "Coupons", value: coupons, hint: "Platform-funded" },
-    { label: "Active disputes", value: activeDisputes, hint: "Escrow frozen" },
-    { label: "Suspended", value: statusCount("SUSPENDED"), hint: "Action taken" },
+    {
+      label: "GMV (paid into escrow)",
+      value: formatMoney(snap.gmvMinor),
+      hint: `${snap.paidOrderCount} orders with a successful deposit`,
+    },
+    {
+      label: "Realized platform fees",
+      value: formatMoney(snap.feesMinor),
+      hint:
+        snap.takeRate !== null
+          ? `${(snap.takeRate * 100).toFixed(1)}% take rate on GMV`
+          : "No completed volume yet",
+    },
+    {
+      label: "Escrow held",
+      value: formatMoney(snap.escrowHeldMinor),
+      hint: "Frozen for in-work orders and disputes",
+    },
+    {
+      label: "Payable to tailors",
+      value: formatMoney(snap.tailorPayableMinor),
+      hint: "Available balances, withdrawable",
+    },
+    {
+      label: "Promo spend",
+      value: formatMoney(snap.promoSpendMinor),
+      hint: "Platform-funded coupon top-ups",
+    },
+    {
+      label: "Payouts in flight",
+      value: formatMoney(snap.payouts.pendingMinor + snap.payouts.processingMinor),
+      hint: `${snap.payouts.pending} pending · ${snap.payouts.processing} processing${
+        snap.payouts.failed > 0 ? ` · ${snap.payouts.failed} FAILED` : ""
+      }`,
+      danger: snap.payouts.failed > 0,
+    },
   ]
 
+  const counts: { label: string; value: number; hint: string; href: string }[] = [
+    { label: "Active disputes", value: snap.disputes.active, hint: "Escrow frozen", href: "/admin/disputes" },
+    { label: "KYC awaiting review", value: snap.pendingKyc, hint: "ID + selfie checks", href: "/admin/kyc" },
+    { label: "New tailors (30d)", value: snap.newTailors, hint: `${snap.activeTailors} active total`, href: "/admin/tailors" },
+    { label: "Users", value: snap.users, hint: "All accounts", href: "/admin/tailors" },
+    { label: "Active listings", value: snap.activeListings, hint: `${snap.inactiveListings} deactivated`, href: "/admin/listings" },
+    { label: "Coupons", value: snap.coupons, hint: "All codes", href: "/admin/coupons" },
+  ]
+
+  // 12-week bar chart geometry (SVG, no client JS).
+  const max = Math.max(...snap.weeks.map((w) => w.gmvMinor), 1)
+  const barW = 100 / (snap.weeks.length * 1.6)
+  const gapW = barW * 0.6
+
+  const statusStrip: { status: OrderStatus; count: number }[] = (
+    [
+      "PAID_ESCROW",
+      "IN_PROGRESS",
+      "READY_FOR_FITTING",
+      "ADJUSTMENTS",
+      "READY_FOR_DELIVERY",
+      "DELIVERED",
+      "DISPUTED",
+      "COMPLETED",
+      "REFUNDED",
+      "CANCELLED",
+    ] as OrderStatus[]
+  ).map((status) => ({ status, count: snap.ordersByStatus[status] ?? 0 }))
+
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-10 sm:px-6">
+    <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-h2">Admin console</h1>
         <p className="text-body text-muted-foreground">
-          Platform health at a glance. Every number here is live from the
-          database.
+          Platform health from the ledger — every number is live and
+          reconciles to the journal.
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         {stats.map((stat) => (
           <Card key={stat.label}>
             <CardHeader className="pb-2">
@@ -56,31 +123,93 @@ export default async function AdminPage() {
             </CardHeader>
             <CardContent>
               <p className="font-display text-h1 tabular-nums">{stat.value}</p>
-              <p className="text-small text-muted-foreground">{stat.hint}</p>
+              <p className={`text-small ${stat.danger ? "text-danger" : "text-muted-foreground"}`}>
+                {stat.hint}
+              </p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Link
-          href="/admin/kyc"
-          className="inline-flex items-center rounded-full border border-border px-4 py-2 text-small font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          Verification queue
-        </Link>
-        <Link
-          href="/admin/disputes"
-          className="inline-flex items-center rounded-full border border-border px-4 py-2 text-small font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          Disputes console{activeDisputes > 0 ? ` (${activeDisputes})` : ""}
-        </Link>
+      <Card>
+        <CardHeader>
+          <CardTitle>GMV — last 12 weeks</CardTitle>
+          <CardDescription>
+            Orders paid into escrow per week, Monday-aligned. Peak {moneyCompact(max)}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <svg
+            viewBox="0 0 100 42"
+            className="h-40 w-full"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={`Weekly GMV bar chart, last 12 weeks, peaking at ${moneyCompact(max)}`}
+          >
+            {snap.weeks.map((week, i) => {
+              const h = Math.max((week.gmvMinor / max) * 34, week.gmvMinor > 0 ? 1.2 : 0.4)
+              return (
+                <rect
+                  key={week.start.toISOString()}
+                  x={i * (barW + gapW)}
+                  y={38 - h}
+                  width={barW}
+                  height={h}
+                  rx={0.8}
+                  className={week.gmvMinor > 0 ? "fill-accent" : "fill-border"}
+                  // aria-label, not <title>: React 19 hoists <title> as
+                  // document metadata, so SSR renders the SVG titles empty
+                  // while the flight payload keeps their text — a
+                  // guaranteed hydration mismatch.
+                  aria-label={`${weekLabel(week.start)} — ${moneyCompact(week.gmvMinor)}`}
+                />
+              )
+            })}
+            <line x1="0" y1="38.5" x2="100" y2="38.5" className="stroke-border" strokeWidth="0.4" />
+          </svg>
+          <div className="mt-1 flex justify-between text-small text-muted-foreground">
+            <span>{weekLabel(snap.weeks[0].start)}</span>
+            <span>now</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        {counts.map((c) => (
+          <Link key={c.label} href={c.href} className="group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-lg">
+            <Card className="transition-colors group-hover:border-accent/50">
+              <CardHeader className="pb-2">
+                <CardDescription>{c.label}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="font-display text-h1 tabular-nums">{c.value}</p>
+                <p className="text-small text-muted-foreground">{c.hint}</p>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
       </div>
 
-      <p className="text-small text-muted-foreground">
-        Listings moderation, the escrow ledger, payouts, coupons and the audit
-        log get their own pages in the coming build steps.
-      </p>
+      <Card>
+        <CardHeader>
+          <CardTitle>Orders by status</CardTitle>
+          <CardDescription>All-time; the disputes and orders consoles act on these.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          {statusStrip.map((s) => (
+            <Link
+              key={s.status}
+              href={`/admin/orders?status=${s.status}`}
+              className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-full"
+            >
+              <Badge variant="outline" className="gap-1.5 px-3 py-1">
+                {ORDER_STATUS_LABELS[s.status]}
+                <span className="tnum font-semibold">{s.count}</span>
+              </Badge>
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
     </div>
   )
 }

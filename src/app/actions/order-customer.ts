@@ -62,6 +62,7 @@ export async function respondToQuoteAction(orderId: unknown, accept: unknown): P
         subtotalMinor: true,
         deliveryFeeMinor: true,
         totalMinor: true,
+        discountMinor: true,
       },
     })
     if (!order) return { ok: false as const, error: "That order isn't yours." }

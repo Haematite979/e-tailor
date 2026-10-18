@@ -21,7 +21,7 @@ import type { OrderStatus, Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { postEscrowRelease, postFullRefund } from "@/lib/ledger"
 import { recomputeTailorMetrics } from "@/lib/performance"
-import { resolveCommissionBps } from "@/lib/payments"
+import { resolveCommissionBpsTx } from "@/lib/payments"
 
 type Tx = Prisma.TransactionClient
 
@@ -75,6 +75,21 @@ export const ACTIVE_JOB_STATUSES: readonly OrderStatus[] = [
 
 /** Statuses a customer-side "pay into escrow" is offered in (D-043, Step 10). */
 export const PAYABLE_STATUSES: readonly OrderStatus[] = ["ACCEPTED"]
+
+/**
+ * The cancellation matrix's admin-refundable statuses (Step 15, D-083):
+ * paid, pre-delivery. DELIVERED belongs to the customer's confirm window
+ * (and the dispute path); DISPUTED belongs to the disputes console.
+ * refundPaidOrder's `from` list — shared by the admin refund action and
+ * the verification suite so the two can never drift.
+ */
+export const PRE_DELIVERY_REFUNDABLE: readonly OrderStatus[] = [
+  "PAID_ESCROW",
+  "IN_PROGRESS",
+  "READY_FOR_FITTING",
+  "ADJUSTMENTS",
+  "READY_FOR_DELIVERY",
+]
 
 export function autoreleaseHours(): number {
   const env = Number.parseInt(process.env.AUTORELEASE_HOURS ?? "", 10)
@@ -144,6 +159,7 @@ export async function completeOrderAndRelease(
       status: true,
       subtotalMinor: true,
       totalMinor: true,
+      discountMinor: true,
       platformFeeMinor: true,
       tailorId: true,
     },
@@ -153,12 +169,15 @@ export async function completeOrderAndRelease(
   if (order.status === "COMPLETED") return "already-completed"
   if (!allowedFrom.includes(order.status)) return "not-delivered"
 
-  // The tailor's commission profile is read at release time (D-045).
+  // The tailor's commission profile is read at release time (D-045); the
+  // platform default resolves through the editable setting row (D-081).
   const tailor = await tx.tailorProfile.findUnique({
     where: { id: order.tailorId },
     select: { commissionBps: true },
   })
-  const bps = resolveCommissionBps(tailor?.commissionBps ?? null)
+  const bps = await resolveCommissionBpsTx(tx, tailor?.commissionBps ?? null)
+  // Fee base is the PRE-DISCOUNT subtotal (D-080): the tailor delivered
+  // full value; the coupon is the platform's subsidy, not the tailor's.
   const feeMinor = Math.round((order.subtotalMinor * bps) / 10_000)
 
   const flipped = await tx.order.updateMany({
@@ -172,6 +191,7 @@ export async function completeOrderAndRelease(
     orderNumber: order.number,
     amountMinor: order.totalMinor,
     feeMinor,
+    promoMinor: order.discountMinor > 0 ? order.discountMinor : undefined,
   })
 
   await tx.orderEvent.create({

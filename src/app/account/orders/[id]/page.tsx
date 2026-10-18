@@ -66,8 +66,10 @@ export default async function OrderDetailPage({
       status: true,
       subtotalMinor: true,
       deliveryFeeMinor: true,
+      discountMinor: true,
       totalMinor: true,
       currency: true,
+      coupon: { select: { code: true } },
       fulfilment: true,
       measurementSnapshot: true,
       dueDate: true,
@@ -336,6 +338,16 @@ export default async function OrderDetailPage({
                   {formatMoney(order.subtotalMinor, order.currency)}
                 </span>
               </p>
+              {order.discountMinor > 0 ? (
+                <p className="flex items-baseline justify-between gap-3 text-small">
+                  <span className="text-muted-foreground">
+                    Promo {order.coupon?.code ? `${order.coupon.code} ` : ""}(platform-funded)
+                  </span>
+                  <span className="tnum font-medium text-success">
+                    −{formatMoney(order.discountMinor, order.currency)}
+                  </span>
+                </p>
+              ) : null}
               <p className="flex items-baseline justify-between gap-3 text-small">
                 <span className="text-muted-foreground">
                   Delivery ({fulfilmentLabel(order.fulfilment)})
@@ -468,6 +480,14 @@ export default async function OrderDetailPage({
                 <dt className="text-muted-foreground">Subtotal</dt>
                 <dd className="tnum">{formatMoney(order.subtotalMinor, order.currency)}</dd>
               </div>
+              {order.discountMinor > 0 ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-muted-foreground">
+                    Promo {order.coupon?.code ? `${order.coupon.code} ` : ""}(platform-funded)
+                  </dt>
+                  <dd className="tnum text-success">−{formatMoney(order.discountMinor, order.currency)}</dd>
+                </div>
+              ) : null}
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-muted-foreground">Delivery</dt>
                 <dd className="tnum">{formatMoney(order.deliveryFeeMinor, order.currency)}</dd>

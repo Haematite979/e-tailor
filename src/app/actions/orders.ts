@@ -28,6 +28,7 @@ import { db } from "@/lib/db"
 import { logAudit } from "@/lib/audit"
 import { getCurrentUser } from "@/lib/rbac"
 import { readCart, writeCart } from "@/lib/cart"
+import { judgeCoupon, normalizeCouponCode } from "@/lib/coupons"
 import { formatOrderNumber } from "@/lib/format"
 import { MAX_LENGTH_CM, MIN_LENGTH_CM } from "@/lib/measurements"
 import { measurementInfo } from "@/lib/catalog"
@@ -55,9 +56,22 @@ const placeOrderSchema = z.object({
   measurement: measurementSchema,
   fulfilment: z.enum(["DROPOFF", "PICKUP", "TAILOR_DELIVERY"]),
   addressId: z.string().min(6).max(40).nullable(),
+  // Optional promo code (Step 15, D-080). Judged against the live rows
+  // INSIDE the placement transaction — the preview the customer saw is a
+  // convenience, never the enforcement point.
+  couponCode: z.string().trim().max(20).nullable().optional(),
 })
 
 const AVAILABLE: readonly FulfilmentMethod[] = ["DROPOFF", "PICKUP", "TAILOR_DELIVERY"]
+
+/** Internal: the coupon re-judge failed at placement — surfaces honest copy. */
+class CouponRefused extends Error {
+  constructor(
+    public readonly reason: "not-found" | "inactive" | "expired" | "exhausted" | "zero",
+  ) {
+    super(reason)
+  }
+}
 
 export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult> {
   const user = await getCurrentUser()
@@ -67,7 +81,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message }
   }
-  const { tailorSlug, measurement, fulfilment, addressId } = parsed.data
+  const { tailorSlug, measurement, fulfilment, addressId, couponCode } = parsed.data
 
   // --- Cart → this tailor's lines -------------------------------------
   const cart = await readCart()
@@ -203,7 +217,9 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
   }
 
   // --- Create the order (transaction) -----------------------------------
-  const totalMinor = subtotalMinor // delivery fee: tailor confirms at acceptance (D-039)
+  // Delivery fee: tailor confirms at acceptance (D-039); a coupon's
+  // discount is folded in inside the transaction below (D-080) so the
+  // judged amount can never drift from the frozen one.
 
   const snapshot = {
     label: measurement.label,
@@ -212,10 +228,24 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
     sourceProfileId: measurement.sourceProfileId ?? null,
   }
 
-  let created: { id: string; number: string } | null = null
+  let created: { id: string; number: string; discountMinor: number } | null = null
   for (let attempt = 0; attempt < 3 && !created; attempt++) {
     try {
       created = await db.$transaction(async (tx) => {
+        // Coupon enforcement happens here, inside the same transaction as
+        // the order row: active + unexpired + under maxUses (uses counted
+        // from placed orders), discount off the SUBTOTAL only.
+        let couponId: string | null = null
+        let discountMinor = 0
+        if (couponCode) {
+          const judged = await judgeCoupon(tx, couponCode, subtotalMinor)
+          if (!judged.ok) {
+            throw new CouponRefused(judged.reason)
+          }
+          couponId = judged.couponId
+          discountMinor = judged.discountMinor
+        }
+
         const order = await tx.order.create({
           data: {
             number: formatOrderNumber(Date.now() + attempt), // unique; retried on P2002
@@ -225,12 +255,14 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
             measurementSnapshot: snapshot,
             subtotalMinor,
             deliveryFeeMinor: 0,
-            totalMinor,
+            discountMinor,
+            couponId,
+            totalMinor: subtotalMinor - discountMinor,
             currency: "NGN",
             fulfilment,
             deliveryAddressId,
           },
-          select: { id: true, number: true },
+          select: { id: true, number: true, discountMinor: true },
         })
 
         for (const line of priced) {
@@ -261,6 +293,16 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
         return order
       })
     } catch (err) {
+      if (err instanceof CouponRefused) {
+        const copy = {
+          "not-found": "That promo code doesn't exist — check the spelling.",
+          inactive: "That promo code is no longer active.",
+          expired: "That promo code has expired.",
+          exhausted: "That promo code has been fully claimed.",
+          zero: "That promo code doesn't discount this cart.",
+        } as const
+        return { ok: false, error: copy[err.reason] }
+      }
       const code = (err as { code?: string }).code
       if (code === "P2002") continue // number collision — retry with a new seq
       throw err
@@ -276,6 +318,8 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
     tailor: tailorSlug,
     items: priced.length,
     subtotalMinor,
+    discountMinor: created.discountMinor,
+    couponCode: couponCode ? normalizeCouponCode(couponCode) : null,
     fulfilment,
   })
   // Step 11: "new request" to the tailor (the counterparty).
