@@ -1,0 +1,16 @@
+# deploy/e-tailor-backup.service — oneshot: the D-99 backup
+# (VACUUM INTO snapshot + uploads tar + manifest + retention).
+# Driven by e-tailor-backup.timer (daily 02:30).
+[Unit]
+Description=E-Tailor backup (online snapshot + uploads + manifest)
+After=e-tailor.service
+
+[Service]
+Type=oneshot
+User=etailor
+Group=etailor
+WorkingDirectory=/opt/e-tailor
+EnvironmentFile=/opt/e-tailor/.env
+ExecStart=/usr/bin/bun /opt/e-tailor/scripts/backup.ts
+# The backup writes to BACKUP_DIR (default <cwd>/backups — point
+# BACKUP_DIR in .env at the persistent volume, e.g. /data/backups).

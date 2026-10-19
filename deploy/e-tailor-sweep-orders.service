@@ -1,0 +1,15 @@
+# deploy/e-tailor-sweep-orders.service — oneshot: order sweeps
+# (auto-release, SLA expiry, due-soon reminders, performance ladder).
+# Driven by e-tailor-sweep-orders.timer (every 15 min).
+[Unit]
+Description=E-Tailor order sweeps (auto-release / SLA / reminders / performance)
+After=e-tailor.service
+Wants=e-tailor.service
+
+[Service]
+Type=oneshot
+User=etailor
+Group=etailor
+EnvironmentFile=/opt/e-tailor/.env
+# CRON_SECRET comes from EnvironmentFile; systemd expands it here.
+ExecStart=/usr/bin/curl -fsS --max-time 120 -X POST -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:3000/api/cron/order-sweeps

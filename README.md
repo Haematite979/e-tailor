@@ -878,3 +878,55 @@ performance 89-99 across runs (sandbox throttling noise — unthrottled
 loads are console-error clean). Unused dependencies (recharts wrapper,
 framer-motion) are recorded in DECISIONS.md for a later cleanup, not
 removed here (D-095).
+
+## Deployment & operations (Step 17)
+
+The final spec step: deploy, env vars, webhooks, domains, monitoring,
+backups. `deploy/` holds the operator-owned production surface — start
+with **`deploy/OPERATIONS.md`**, the complete runbook (go-live
+checklist, env reference, incident playbook, upgrade + restore
+procedures, Postgres graduation path).
+
+- **Health contract** — `GET /api/health`: DB reachable + **ledger
+  balances** + uploads writable; 200/503 with per-check detail,
+  `no-store`. Verified both directions: a live-corrupted ledger flips
+  it to 503 with `ledger ok=false`; an unwritable UPLOAD_DIR fails the
+  third check (D-097). Point uptime monitors here and alert on ≠ 200.
+- **SQLite hardening** — probe-verified pragmas (D-100): the Prisma
+  engine already guarantees `busy_timeout=5000` + `foreign_keys=ON`
+  per connection; `src/lib/db.ts` flips WAL at boot (idempotent,
+  persistent, self-healing after restores) and query logging is now
+  dev-only. `scripts/verify-sqlite-pragmas.ts` re-proves it anytime.
+- **Monitoring** — Sentry runtime-only (D-098):
+  `src/instrumentation.ts` + `SENTRY_DSN`. No build wrapper, no client
+  bundle, no tracing; empty DSN loads nothing. `onRequestError`
+  forwards route-scoped failures with context.
+- **Backups + restore** — `scripts/backup.ts`: online `VACUUM INTO`
+  snapshot + uploads tar + SHA-256 manifest + retention (7 daily /
+  4 weekly). `deploy/restore.sh` is the drill: verify → boot the
+  restored DB on :3001 → require health 200. Executed and passed
+  end-to-end (D-099).
+- **Reverse proxy + systemd** — `deploy/` holds the production proxy
+  config (auto-TLS, security headers, SSE no-buffering on
+  `/api/events`, upload ceiling) and five units: the app
+  (EnvironmentFile — the standalone server does NOT read .env itself —
+  loopback bind, `ProtectSystem=strict` with `ReadWritePaths=/data`),
+  two sweep timers hitting the CRON_SECRET endpoints every 15 min, and
+  the nightly backup timer (D-096/D-101).
+- **Env contract** — `.env.production.example` documents every var the
+  code can read; `bun scripts/check-env.ts` fails on drift between
+  code and templates (it caught three on its first run).
+  `deploy/gen-env.sh` generates the secret half of a production env
+  (D-103).
+
+Schema stays `db push`-based for the SQLite launch; `prisma migrate`
+is the Postgres-path tool (D-102). `@playwright/test` is pinned exact
+after a caret drift silently broke the browser-cache match (D-104).
+
+**Verification for this step:** proxy config + systemd units
+structurally validated; health 200 healthy / 503 on corrupted ledger /
+503 on unwritable uploads; Sentry boot proofs with and without a DSN;
+backup → manifest → retention (synthetic aged backups) → full restore
+drill with boot smoke; check suites 415/415 (admin 125, payouts 94,
+disputes 78, order-flow 59, reviews 59); Playwright 23/23 on the
+production build; tsc + eslint clean.

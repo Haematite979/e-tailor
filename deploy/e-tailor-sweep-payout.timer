@@ -1,0 +1,14 @@
+# deploy/e-tailor-sweep-payout.timer — payout sweep every 15 minutes.
+# The sweep itself enforces the real cadences (weekly window, retry
+# backoff in hours, stuck-age in minutes), so polling it frequently is
+# safe and keeps payout state fresh.
+[Unit]
+Description=Run E-Tailor payout sweep every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=45
+
+[Install]
+WantedBy=timers.target

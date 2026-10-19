@@ -1,0 +1,13 @@
+# deploy/e-tailor-sweep-orders.timer — order sweeps every 15 minutes.
+# Persistent=true catches up a missed run after downtime (auto-release
+# and SLA expiry are time-sensitive).
+[Unit]
+Description=Run E-Tailor order sweeps every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+# deploy/e-tailor-sweep-payout.service — oneshot: payout sweep
+# (weekly auto-payouts, failed-transfer retries with backoff, stuck
+# reservation recovery). Driven by e-tailor-sweep-payout.timer.
+[Unit]
+Description=E-Tailor payout sweep (weekly / retries / stuck recovery)
+After=e-tailor.service
+Wants=e-tailor.service
+
+[Service]
+Type=oneshot
+User=etailor
+Group=etailor
+EnvironmentFile=/opt/e-tailor/.env
+ExecStart=/usr/bin/curl -fsS --max-time 120 -X POST -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:3000/api/cron/payout-sweep

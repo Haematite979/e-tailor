@@ -1,0 +1,71 @@
+# deploy/Caddyfile — production reverse proxy for e-tailor (Step 17).
+#
+# Install:
+#   sudo caddy validate --adapter caddyfile --config /opt/e-tailor/deploy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# Caddy obtains + renews Let's Encrypt TLS automatically for the site
+# address below. Replace etailor.example.com with the real domain, and
+# set the ACME email in the global block. The app itself binds
+# 127.0.0.1:3000 (systemd HOSTNAME=127.0.0.1) — nothing else listens
+# publicly; Caddy is the only front door.
+
+{
+        # ACME account email (Let's Encrypt expiry notices) — required for
+        # the production issuer. Uncomment and set:
+        # email ops@your-domain.ng
+}
+
+etailor.example.com {
+        # gzip only — zstd needs a Caddy build with the zstd module; gzip is
+        # in every build and covers HTML/JSON/JS well at launch scale.
+        encode gzip
+
+        # Security headers. CSP is deliberately NOT set globally — the app
+        # manages stricter per-response policies where it matters (e.g. the
+        # SVG image policy lives in next.config.ts images config).
+        header {
+                Strict-Transport-Security "max-age=31536000; includeSubDomains"
+                X-Content-Type-Options "nosniff"
+                X-Frame-Options "DENY"
+                Referrer-Policy "strict-origin-when-cross-origin"
+                Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+                -Server
+        }
+
+        # App uploads are capped at 10MB by the app itself (magic-byte
+        # sniffed); enforce a coarse ceiling at the edge too.
+        request_body {
+                max_size 12MB
+        }
+
+        # SSE — chat + notifications live on /api/events. flush_interval -1
+        # disables proxy buffering so events reach the browser immediately;
+        # without it Caddy batches stream frames and "realtime" becomes
+        # "eventually".
+        @sse path /api/events*
+        reverse_proxy @sse 127.0.0.1:3000 {
+                flush_interval -1
+        }
+
+        # Everything else.
+        reverse_proxy 127.0.0.1:3000 {
+                header_up X-Real-IP {remote_host}
+        }
+
+        # OPTIONAL — webhook source pinning. Paystack signs webhooks with
+        # HMAC-SHA512 (the app verifies every request), so this is defence in
+        # depth, not the primary control. If you want it, fetch the CURRENT
+        # IP list from https://paystack.com/docs/payments/webhooks/ and
+        # uncomment with those values:
+        #
+        # @paystack {
+        #       path /api/webhooks/*
+        #       client_ip 52.31.139.75 52.31.139.228
+        # }
+        # handle @paystack {
+        #       reverse_proxy 127.0.0.1:3000
+        # }
+        # @webhook_other path /api/webhooks/*
+        # respond @webhook_other 403
+}

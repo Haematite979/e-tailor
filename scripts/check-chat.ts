@@ -163,7 +163,7 @@ async function main() {
     const thrower = subscribe(customer.id, () => {
       throw new Error("boom")
     })
-    publish([customer.id], { type: "read", payload: { conversationId: "c1", readerId: "other", at: new Date().toISOString() } })
+    publish([customer.id], { type: "read", payload: { conversationId: "c1", readerId: "other", at: new Date().toISOString(), count: 1 } })
     check("a throwing listener never breaks the publisher", seen.includes("read"))
     thrower()
     unsub()

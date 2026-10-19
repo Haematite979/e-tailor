@@ -1508,3 +1508,129 @@ matters). /help and /legal content pages deferred — they need copy,
 not scaffolding. Axe completes the picture Lighthouse can't reach:
 9 spec-driven audits (6 public + customer/tailor/admin surfaces) all
 violation-free.
+
+## D-096 · Step 17 · Deploy bundle: config-as-files, no new runtime deps
+**Decision:** the deployment layer ships as plain operator-owned files
+(`deploy/`): the reverse-proxy config, five systemd units (app +
+orders/payout sweep timers + backup timer), gen-env.sh, restore.sh,
+OPERATIONS.md, plus `.env.production.example` and two app-side
+additions (health route, instrumentation.ts). No Docker, no
+orchestrator, no infrastructure-as-code abstraction.
+**Why:** the launch target is a single self-hosted VM (D-001); systemd
+and the proxy are already on any Debian/Ubuntu box, need zero extra
+runtime dependencies, and stay debuggable with standard tools
+(journalctl, systemctl). A container layer would add a second thing to
+patch and learn for zero launch-scale benefit.
+**Review needed:** if the platform ever moves to managed hosting, the
+app is already portable (standalone build + absolute env paths).
+
+## D-097 · Step 17 · /api/health is a money tripwire, not a ping
+**Decision:** one endpoint, three checks, each independently reported:
+DB reachability, the global ledger-balance invariant (Σ debits === Σ
+credits — the same check every money suite asserts), and uploads-root
+writability (probe file round-trip). 200 only when all pass; 503 with
+per-check detail otherwise; `no-store`. Verified both ways: healthy
+boot → 200; live-corrupted ledger → 503 with `ledger ok=false` (then
+restored → 200); unwritable UPLOAD_DIR → 503 with the ENOENT detail.
+**Why:** a marketplace that serves pages while its ledger is unbalanced
+is lying to everyone; health should be the tripwire that pages a human
+before the books drift further. Uptime monitors get a real signal
+(≠200) instead of a green checkmark over a fire.
+
+## D-098 · Step 17 · Sentry runtime-only; zero build footprint
+**Decision:** `src/instrumentation.ts` (Next 15+ hook) initialises
+`@sentry/node` (v11) from `SENTRY_DSN` via dynamic import inside
+`register()`; `onRequestError` forwards request-scoped failures with
+route context via `captureException` (v11 has no `captureRequestError`
+— that's the @sentry/nextjs build-time API; the contexts-based forward
+carries the same information). No withSentryConfig, no client SDK, no
+tracing (tracesSampleRate 0), no source-map upload. Empty DSN loads
+nothing — boot-verified both with and without a DSN.
+**Why:** every Sentry build-time integration adds config surface and
+bundle weight for benefits a launch-scale marketplace doesn't need yet;
+the runtime hook catches what matters (unhandled server errors) and
+every deferred piece is additive later. v11 note: request PII is off
+unless requestDataIntegration is added — we don't add it.
+
+## D-099 · Step 17 · Backups = online snapshot + restore drill
+**Decision:** `scripts/backup.ts` does `VACUUM INTO` (SQLite's own
+consistent online snapshot) + uploads tar (modes preserved — KYC files
+are 0600) + a JSON manifest (SHA-256s, counters, the ledger-balance
+invariant, versions) + retention (newest overall; newest/day for 7
+days; newest/ISO-week for 4 weeks — verified with synthetic aged
+backups). `deploy/restore.sh` is the drill: copy → verify
+(integrity_check, foreign_key_check, counters, ledger balance) → BOOT
+the restored file on :3001 → require /api/health 200 → clean up. Full
+drill executed and PASSED, including the detail that VACUUM INTO
+outputs a `delete`-journal file which the app flips back to WAL on
+boot (self-healing by D-100's design).
+**Why:** a backup nobody restored is a hope, not a backup. Litestream
+is documented in OPERATIONS.md as the continuous-replication upgrade
+for when a 24h RPO is too coarse.
+
+## D-100 · Step 17 · SQLite pragmas: verify-then-fix (WAL only)
+**Decision:** probed Prisma 6.19/SQLite 3.46 empirically
+(`scripts/verify-sqlite-pragmas.ts`): the engine already sets
+busy_timeout=5000 and foreign_keys=ON on every pooled connection —
+only journal_mode is left at `delete`. So db.ts flips WAL once at boot
+(idempotent, persistent in the file header, self-healing after a
+restore) and touches nothing else; query logging becomes dev-only
+(prod was shipping every SQL line to server.log). synchronous stays
+FULL.
+**Why:** cargo-culting a pragma stack would have re-set things the
+engine already guarantees — and `PRAGMA journal_mode` via the pooled
+client is the one change with real concurrent-reader benefit. Every
+claim above is probe-verified, not documented-elsewhere-believed.
+
+## D-101 · Step 17 · systemd: EnvironmentFile + loopback bind + sandbox
+**Decision:** e-tailor.service runs the standalone server with
+`EnvironmentFile=/opt/e-tailor/.env` (the standalone server does NOT
+read .env itself — the Step 16 lesson, now structural), HOSTNAME=
+127.0.0.1 (app binds loopback; the proxy is the only public listener),
+Restart=always, and ProtectSystem=strict with ReadWritePaths=/data (all
+writable state on the volume). Sweep timers (orders + payouts, every
+15 min, Persistent=true) curl the CRON_SECRET-guarded endpoints; a
+backup timer runs nightly at 02:30. systemd-analyze-verified (only the
+expected target-server binary-path warnings).
+**Why:** one unit file per concern, journal-owned logs, and a sandbox
+that makes the "everything writable lives on /data" rule mechanical
+instead of aspirational. Persistent=true matters specifically because
+the sweeps are time-sensitive (auto-release, SLA expiry).
+
+## D-102 · Step 17 · Schema stays db push-based at launch
+**Decision:** no migrations directory for the SQLite launch; upgrades
+run `prisma db push` (documented in OPERATIONS.md §9 with the
+backup-before-upgrade procedure). `prisma migrate deploy` is documented
+as the Postgres-path tool.
+**Why:** migrations for a single-instance SQLite file buy workflow
+ceremony without a second environment to reconcile against; the schema
+is already Postgres-portable (D-001/D-002) and `migrate` becomes the
+right tool exactly when the graduation happens. Introduced at step 17
+of 17, a migrations retrofit would be risk without benefit.
+
+## D-103 · Step 17 · The env contract is checkable, and the check runs
+**Decision:** `.env.production.example` is the full annotated contract;
+`scripts/check-env.ts` scans src/scripts/tests/deploy for every
+`process.env.X` read (plus the one dynamic accessor, `numEnv`) and
+asserts each is documented in BOTH templates, and that every template
+key is either read or on an explicit reserved-unused allowlist
+(PAYSTACK_PUBLIC_KEY) — framework vars (NODE_ENV, PORT, …) and
+test-runner vars (E2E_BASE_URL) are categorised, not ignored. It
+caught three real drifts on first run (SENTRY_*, the PERF_* dynamic
+reads, DEV_WEBHOOK_SECRET prod documentation) plus its own comment
+matching its regex. `deploy/gen-env.sh` generates the secret half of a
+production .env (openssl, mode 600, refuses overwrite).
+**Why:** env vars are the app's real configuration interface; without a
+drift check the templates rot and the next operator boots with a
+missing CRON_SECRET and no signal. The check is cheap enough to run in
+any future CI.
+
+## D-104 · Step 17 · Playwright pinned exact after a caret drift bit
+**Decision:** `@playwright/test` is pinned `"1.57.0"` (exact, no caret)
+in devDependencies.
+**Why:** during this step's `bun add @sentry/node`, the caret range
+silently resolved playwright 1.57.0 → 1.64.1, which wants
+chromium_headless_shell-1248 while the environment caches 1200 — the
+suite failed at browser launch with a confusing executable-missing
+error. Exact pins for toolchain deps whose binaries are
+environment-cached turn that class of failure into a visible upgrade.

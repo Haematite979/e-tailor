@@ -1,0 +1,56 @@
+# deploy/e-tailor.service — the app (Step 17, D-101).
+#
+# Install:
+#   sudo cp deploy/e-tailor.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now e-tailor
+#
+# Assumed layout (adjust to taste):
+#   /opt/e-tailor          — repo checkout, built (bun run build)
+#   /opt/e-tailor/.env     — production environment (chmod 600)
+#   /data                  — persistent volume: custom.db, uploads/,
+#                            backups/  (all app-writable state lives here)
+#
+# The standalone server does NOT read .env itself (Step 16 lesson) —
+# EnvironmentFile injects it. Binds loopback only; Caddy fronts it.
+
+[Unit]
+Description=E-Tailor marketplace (Next.js standalone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=etailor
+Group=etailor
+WorkingDirectory=/opt/e-tailor
+EnvironmentFile=/opt/e-tailor/.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/bun /opt/e-tailor/.next/standalone/server.js
+Restart=always
+RestartSec=5
+
+# Logs → journald (view: journalctl -u e-tailor -f)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=e-tailor
+
+# Sandbox hardening. ProtectSystem=strict makes the whole filesystem
+# read-only except paths listed in ReadWritePaths — the app's only
+# writable surface is the persistent volume.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/data
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+
+[Install]
+WantedBy=multi-user.target

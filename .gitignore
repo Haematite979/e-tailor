@@ -67,3 +67,4 @@ server.log
 /uploads/
 .auth/
 test-results/
+/backups/
