@@ -546,3 +546,19 @@ Stage Summary:
 - Verification artifacts: scripts/lighthouse/*.json (final-*.json are the recorded runs), scripts/gen-seo-assets.mjs, scripts/console-check.mjs, tests/e2e/{seo,a11y,keyboard,full-chain}.spec.ts + global-setup.mjs, .auth/ states; all suites green (415 check-suite checks + 23 Playwright tests).
 - Note: push to GitHub remains blocked pending a re-supplied PAT; commit 530c89c + this step's commit are local.
 - Next: Step 17 (deploy, env vars, webhooks, domains, monitoring, backups) pending user "go" — and a PAT to push steps 15-16.
+
+---
+Task ID: 23-b
+Agent: Super Z (main agent)
+Task: Post-Step-16 housekeeping — push steps 15–16 to GitHub with the re-supplied PAT; fold the stray bun.lock regeneration into the Step 16 commit.
+
+Work Log:
+- Found the working tree dirty with exactly one file: bun.lock (+206 lines) — the lockfile regeneration for the Step 16 devDependencies (@playwright/test, @axe-core/playwright, lighthouse + transitives) that had missed the commit. package.json/package-lock.json were already committed in 1ca461e.
+- Amended the local-only Step 16 commit to include bun.lock (commit became 2fd7bca; nothing had been pushed, so no history rewrite on the remote).
+- Pushed main with the user's new fine-grained PAT via a one-shot URL (credential not persisted to .git/config): remote moved 530c89c → 2fd7bca (Step 15 had already landed on the remote previously).
+- Re-fetched with an explicit refspec to sync refs/remotes/origin/main; local main and origin/main now both at 2fd7bca, tree clean.
+
+Stage Summary:
+- Remote GitHub state: origin/main = 2fd7bca (Steps 1–16 all pushed; ce0a809 was stale).
+- This commit: worklog bookkeeping only.
+- Next: Step 17 (deploy, env vars, webhooks, domains, monitoring, backups) pending user "go".
