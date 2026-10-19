@@ -562,3 +562,17 @@ Stage Summary:
 - Remote GitHub state: origin/main = 2fd7bca (Steps 1–16 all pushed; ce0a809 was stale).
 - This commit: worklog bookkeeping only.
 - Next: Step 17 (deploy, env vars, webhooks, domains, monitoring, backups) pending user "go".
+
+---
+Task ID: 24
+Agent: Super Z (main agent)
+Task: Write etailor-contin.md — a single-file continuation/status document capturing what is done (Steps 1–16) and what is left (Step 17 plan + deferred backlog + operational gotchas), on user request.
+
+Work Log:
+- Gathered facts for accuracy: full commit list (adb5dc8…68c9780), DECISIONS count (95), demo account phones, suite counts (415 checks + 23 Playwright), archived-suite notes.
+- Wrote /home/z/my-project/etailor-contin.md: project snapshot, per-step done table with commits, verification status, Step 17 plan (design presented, awaiting "go"), deferred backlog, 11 operational gotchas (env-file lesson, logAudit-in-tx deadlock, React 19 SVG title, E2E session traps, push procedure), and resume commands.
+- Committed the doc with this worklog entry and pushed.
+
+Stage Summary:
+- New artifact: etailor-contin.md at repo root — the handoff anchor for future sessions.
+- Step 17 remains designed-not-built, pending user "go".
