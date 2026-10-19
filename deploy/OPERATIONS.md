@@ -231,3 +231,15 @@ recorded the seam). Each seam was built as a one-file swap on purpose.
   `prisma migrate` is the Postgres-path tool.
 - Phase 2 features (job board, courier, fabric marketplace, subscriptions,
   video consultations, loyalty, i18n) — spec backlog.
+
+## 12. Deploying on Render instead
+
+The same app deploys on render.com: `render.yaml` at the repo root is a
+Render Blueprint — one web service (bun on the native Node runtime) with
+the same `/data` persistent-disk layout, plus the two sweep cron jobs as
+CRON_SECRET-authenticated HTTP callers. The runbook for that path is
+**`deploy/RENDER.md`**; it maps every section above to its Render
+equivalent (disk snapshots for the backup timer, dashboard Environment
+for `.env`, Render's edge for Caddy). Nothing in this file is needed on
+Render — the systemd units and Caddyfile stay VM-only (D-105). The build
+is database-free (D-105), since Render builds run without the disk.

@@ -1,0 +1,109 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Render blueprint — deploy E-Tailor on render.com (D-105).
+#
+#   Render Dashboard → New + → Blueprint → select this repo → Apply.
+#   Render reads this file and creates everything below.
+#
+# Topology (deploy/OPERATIONS.md swapped to Render primitives):
+#   web     : Next.js standalone server, bun on the native Node runtime,
+#             persistent disk at /data (SQLite + uploads + backups)
+#   cron ×2 : hit the CRON_SECRET-guarded sweep routes every 15 min —
+#             the systemd timers' equivalent (they go over HTTP, so they
+#             don't need the disk, which attaches to exactly one service)
+#
+# Full runbook: deploy/RENDER.md. VM/VPS path: deploy/OPERATIONS.md.
+# ═══════════════════════════════════════════════════════════════════════════
+services:
+  # ── the app ──────────────────────────────────────────────────────────────
+  - type: web
+    name: e-tailor
+    runtime: node          # native runtime; bun is on PATH for build + run
+    region: frankfurt      # closest Render region to Nigeria (immutable)
+    plan: 0.5c-512mb       # PAID — required: disks don't attach to free (≈$7/mo)
+    numInstances: 1        # DO NOT scale out: SQLite single-writer + disk
+                           # attaches to one instance (D-100/D-102/D-105)
+    healthCheckPath: /api/health
+    buildCommand: bun install && bunx prisma generate && bun run build
+    # Runs after build, before the new instance serves traffic — with the
+    # disk attached. Creates the state dirs and syncs the schema (db push
+    # is the launch-path tool, D-102). Idempotent on every deploy.
+    preDeployCommand: mkdir -p /data/uploads /data/backups && bunx prisma db push --accept-data-loss
+    startCommand: bun .next/standalone/server.js
+    maxShutdownDelaySeconds: 60
+    disk:
+      name: e-tailor-data
+      mountPath: /data     # SQLite + uploads + backups live here; survives
+      sizeGB: 3            # deploys. Can grow later, never shrink.
+    # Uncomment to seed the demo catalogue + accounts on the FIRST deploy
+    # only (re-running rotates user ids — read deploy/RENDER.md §2 first):
+    # initialDeployHook: bun prisma/seed.ts
+    envVars:
+      # ── state lives on the disk (contract: .env.production.example) ──
+      - key: DATABASE_URL
+        value: file:/data/custom.db
+      - key: UPLOAD_DIR
+        value: /data/uploads
+      - key: BACKUP_DIR
+        value: /data/backups
+      # ── generated once on first sync, visible in the dashboard ──
+      - key: NEXTAUTH_SECRET   # rotating this signs everyone out
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      - key: DELIVERY_CODE_SECRET
+        generateValue: true
+      # ── prompted at first sync ──
+      - key: NEXTAUTH_URL  # https://e-tailor.onrender.com — or your custom
+        sync: false        # domain once added (then update this + restart)
+      - key: CRON_SECRET   # SAME value in all three services below
+        sync: false
+      - key: PAYSTACK_SECRET_KEY  # empty = dev simulator (staging boot);
+        sync: false               # LIVE key before real orders
+      - key: SENTRY_DSN    # empty = zero monitoring footprint (D-098)
+        sync: false
+      # ── sensible defaults — flip for launch ──
+      - key: OTP_DEV_MODE  # true = OTP codes shown in the UI (demo boot).
+        value: "true"      # For launch: set false here or in the dashboard,
+                           # add SMS_PROVIDER=termii + TERMII_* keys.
+      - key: TZ
+        value: Africa/Lagos  # business-day semantics (payout weekday, SLA)
+
+  # ── sweep cron jobs (stand-ins for the systemd timers) ───────────────────
+  # Same CRON_SECRET-guarded HTTP routes as bun scripts/run-sweeps.ts.
+  - type: cron
+    name: e-tailor-sweep-orders
+    runtime: node
+    region: frankfurt
+    plan: free            # draws on the 750 free instance-hours/month; if
+                          # the sync rejects free for cron, use 0.5c-512mb
+                          # (both jobs ≈ $1/mo total at 15-min cadence)
+    schedule: "*/15 * * * *"
+    buildCommand: "true"  # nothing to build — bun is on the runtime PATH
+    startCommand: >-
+      bun -e "fetch('https://'+process.env.APP_HOST+'/api/cron/order-sweeps',{headers:{authorization:'Bearer '+process.env.CRON_SECRET}}).then(async(r)=>{console.log('order sweeps',r.status);if(!r.ok){console.error(await r.text());process.exit(1)}})"
+    envVars:
+      - key: APP_HOST
+        fromService:
+          type: web
+          name: e-tailor
+          property: host
+      - key: CRON_SECRET   # SAME value as the web service
+        sync: false
+
+  - type: cron
+    name: e-tailor-sweep-payouts
+    runtime: node
+    region: frankfurt
+    plan: free
+    schedule: "*/15 * * * *"
+    buildCommand: "true"
+    startCommand: >-
+      bun -e "fetch('https://'+process.env.APP_HOST+'/api/cron/payout-sweep',{headers:{authorization:'Bearer '+process.env.CRON_SECRET}}).then(async(r)=>{console.log('payout sweep',r.status);if(!r.ok){console.error(await r.text());process.exit(1)}})"
+    envVars:
+      - key: APP_HOST
+        fromService:
+          type: web
+          name: e-tailor
+          property: host
+      - key: CRON_SECRET   # SAME value as the web service
+        sync: false

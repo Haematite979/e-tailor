@@ -14,19 +14,34 @@ export const revalidate = 3600
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000"
 
-  const [categories, tailors, listings] = await Promise.all([
-    db.category.findMany({ select: { slug: true } }),
-    db.tailorProfile.findMany({
-      where: { status: "ACTIVE" },
-      select: { slug: true, updatedAt: true },
-    }),
-    db.listing.findMany({
-      where: { active: true },
-      select: { slug: true, updatedAt: true },
-      orderBy: { updatedAt: "desc" },
-      take: 500,
-    }),
-  ])
+  // D-105: a database is not guaranteed at BUILD time (Render's build
+  // pipeline runs without the persistent disk attached). Fall back to the
+  // always-present routes; ISR (revalidate above) fills the catalogue URLs
+  // in on the first request once the database is reachable. With a DB
+  // present the document is identical to before.
+  let categories: { slug: string }[] = []
+  let tailors: { slug: string; updatedAt: Date }[] = []
+  let listings: { slug: string; updatedAt: Date }[] = []
+  try {
+    ;[categories, tailors, listings] = await Promise.all([
+      db.category.findMany({ select: { slug: true } }),
+      db.tailorProfile.findMany({
+        where: { status: "ACTIVE" },
+        select: { slug: true, updatedAt: true },
+      }),
+      db.listing.findMany({
+        where: { active: true },
+        select: { slug: true, updatedAt: true },
+        orderBy: { updatedAt: "desc" },
+        take: 500,
+      }),
+    ])
+  } catch (err) {
+    console.warn(
+      "[sitemap] catalogue queries unavailable — emitting static routes only:",
+      (err as Error).message,
+    )
+  }
 
   return [
     {

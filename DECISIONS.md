@@ -1634,3 +1634,30 @@ chromium_headless_shell-1248 while the environment caches 1200 — the
 suite failed at browser launch with a confusing executable-missing
 error. Exact pins for toolchain deps whose binaries are
 environment-cached turn that class of failure into a visible upgrade.
+
+## D-105 · Post-spec · Render.com is a supported launch target
+**Decision:** the app deploys on Render via `render.yaml` (repo-root
+Blueprint: one web service on the native Node runtime running bun, a
+3 GB persistent disk at `/data`, and the two sweep cron jobs as
+CRON_SECRET-authenticated HTTP callers). `deploy/RENDER.md` is the
+Render runbook; `deploy/OPERATIONS.md` + the systemd/Caddy files remain
+the canonical VM path. Two app changes made the build portable:
+`generateStaticParams` on `/categories/[slug]` and the `sitemap.ts`
+catalogue queries now degrade gracefully when no database is reachable
+at build time (empty prerender set / static-routes-only sitemap) —
+Render's build pipeline runs without the disk attached; proven by a
+full `next build` with `DATABASE_URL` pointed at a nonexistent file.
+**Why Render works for this app:** standalone Next server + env-driven
+state paths (`DATABASE_URL`/`UPLOAD_DIR`/`BACKUP_DIR`) + health
+endpoint + secret-guarded HTTP sweeps — every Render-relevant seam was
+already env-shaped. Bun runs on Render's native Node runtime
+(buildCommand/startCommand), so no Dockerfile is needed (docker remains
+the escape hatch if Render's bun version ever misbehaves).
+**Accepted constraints:** web service must be paid (disks don't attach
+to free instances; free also spins down after 15 min and would miss
+Paystack webhooks); single instance only (disk attaches to one service
+— consistent with the single-process architecture, D-100/D-102); brief
+downtime on each deploy (disk re-attach); cron services cannot read the
+disk, so scheduled backups are Render's daily disk snapshots and
+`scripts/backup.ts` is run ad-hoc from the service Shell (an S3-upload
+step in backup.ts is the recorded seam for true offsite copies).

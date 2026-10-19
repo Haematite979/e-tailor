@@ -13,8 +13,21 @@ import { searchTailors } from "@/lib/search"
 export const revalidate = 300
 
 export async function generateStaticParams() {
-  const categories = await db.category.findMany({ select: { slug: true } })
-  return categories.map((c) => ({ slug: c.slug }))
+  // D-105: a database is not guaranteed at build time (Render's build
+  // pipeline runs without the persistent disk attached). Returning []
+  // merely skips prerendering — dynamicParams defaults to true, so every
+  // slug renders (and ISR-caches) on request. With a DB present the
+  // behaviour is unchanged.
+  try {
+    const categories = await db.category.findMany({ select: { slug: true } })
+    return categories.map((c) => ({ slug: c.slug }))
+  } catch (err) {
+    console.warn(
+      "[categories] prerender skipped — database unavailable at build time:",
+      (err as Error).message,
+    )
+    return []
+  }
 }
 
 export async function generateMetadata({

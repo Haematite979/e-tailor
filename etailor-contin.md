@@ -46,7 +46,8 @@ tailors withdraw via **Paystack transfers**, and admins run the whole platform
 | 14 | Disputes, evidence threads, admin rulings (partial/full refunds compose in the ledger) | `d67f092` |
 | 15 | Admin platform layer: GMV dashboard, orders/ledger/payouts consoles, moderation, coupons (PROMO_EXPENSE top-up journal), editable fees, audit log, CSV exports | `530c89c` |
 | 16 | SEO (robots/sitemap/OG/JSON-LD/canonicals), WCAG-AA contrast + focus fixes, 15-interaction motion audit, Lighthouse a11y/SEO 100, **23-test Playwright suite** incl. full product→payout chain | `2fd7bca` |
-| 17 | Deploy & ops: `/api/health` money tripwire, WAL + pragma hardening, runtime-only Sentry, backups + restore drill, prod proxy config, 5 systemd units (app + sweep/backup timers), env contract + drift check, `deploy/OPERATIONS.md` runbook (D-096…D-104) | this commit |
+| 17 | Deploy & ops: `/api/health` money tripwire, WAL + pragma hardening, runtime-only Sentry, backups + restore drill, prod proxy config, 5 systemd units (app + sweep/backup timers), env contract + drift check, `deploy/OPERATIONS.md` runbook (D-096…D-104) | `9f3383d` |
+| — | **Render.com launch path**: repo-root `render.yaml` Blueprint (web + `/data` disk + 2 sweep cron jobs), DB-free build (D-105), `deploy/RENDER.md` runbook | follow-up commit |
 
 Everything is **pushed**. Demo sign-in (phone OTP, dev codes shown in UI):
 `0800000001` admin · `0800000002` Amaka (tailor) · `08012345678` Ngozi (customer + tailor).
@@ -77,10 +78,14 @@ Everything is **pushed**. Demo sign-in (phone OTP, dev codes shown in UI):
 
 Nothing remains from the spec's 17-step build order. The next work is real-world:
 
-1. **Actual go-live** — follow `deploy/OPERATIONS.md` §1 (the go-live
-   checklist): VM + DNS + env (gen-env.sh + check-env.ts) + build + systemd
-   + proxy + Paystack live keys/webhooks + timers + backups + monitoring.
-   Everything is prepared; it needs a real server and real keys.
+1. **Actual go-live** — pick a target and follow its runbook:
+   - **VM/VPS**: `deploy/OPERATIONS.md` §1 (DNS + env via gen-env.sh/check-env.ts
+     + build + systemd + proxy + Paystack live keys/webhooks + timers +
+     backups + monitoring).
+   - **render.com**: `deploy/RENDER.md` — Blueprint sync of `render.yaml`, fill
+     the `sync: false` prompts (NEXTAUTH_URL, CRON_SECRET ×3, Paystack key),
+     then seed-or-skip (§2). ≈$8/mo; paid web plan required (disk).
+   Everything is prepared; both paths need real keys.
 2. **Content** — `/help` + `/legal` pages (deferred, D-095); marketing copy.
 3. **Cleanup pass** (optional, recorded): remove the unused recharts wrapper
    + framer-motion; dynamic-import leaflet if the bundle ever matters.

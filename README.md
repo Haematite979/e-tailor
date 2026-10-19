@@ -887,6 +887,14 @@ with **`deploy/OPERATIONS.md`**, the complete runbook (go-live
 checklist, env reference, incident playbook, upgrade + restore
 procedures, Postgres graduation path).
 
+Hosting on **render.com** instead of a VM? `render.yaml` at the repo
+root deploys the same app as a Render Blueprint — one web service
+(bun on the native Node runtime) with a persistent disk at `/data`,
+plus the two sweep cron jobs — and `deploy/RENDER.md` is the
+Render-specific runbook. The build is database-free since D-105
+(`generateStaticParams` + sitemap degrade gracefully when the DB isn't
+reachable at build time, as on Render's disk-less build pipeline).
+
 - **Health contract** — `GET /api/health`: DB reachable + **ledger
   balances** + uploads writable; 200/503 with per-check detail,
   `no-store`. Verified both directions: a live-corrupted ledger flips

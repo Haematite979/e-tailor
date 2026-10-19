@@ -55,6 +55,8 @@ server.log
 # local runtime artifacts (regenerable: npx prisma db push && npm run db:seed)
 /db/*.db
 /db/*.db-journal
+/db/*.db-wal
+/db/*.db-shm
 
 # session/tooling internals
 /tool-results/

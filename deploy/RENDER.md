@@ -1,0 +1,201 @@
+# E-Tailor on Render
+
+The Render counterpart of `deploy/OPERATIONS.md` (the VM/VPS runbook). Same
+codebase, same env contract (`.env.production.example`), same operational
+invariants — different primitives. `render.yaml` at the repo root defines the
+whole thing as a Blueprint (D-105).
+
+```
+            ┌──────────────────────────────┐
+ internet ──┤ Render edge (TLS, proxy)     │  *.onrender.com or custom domain
+            └──────────┬───────────────────┘
+                       └── bun .next/standalone/server.js (web service,
+                            health-checked at /api/health)
+                                 │
+                    ┌────────────┴────────────┐
+                    ▼                         ▼
+              /data/custom.db          /data/uploads/
+              /data/backups/           (persistent disk, 3 GB)
+   cron ×2 ── order-sweeps + payout-sweep every 15 min over HTTP
+              (CRON_SECRET-guarded, same routes as run-sweeps.ts)
+```
+
+| VM runbook concept | Render equivalent |
+|---|---|
+| systemd `e-tailor.service`, `Restart=always` | Render supervises the process; crashed instances restart |
+| Caddy (auto-TLS, security headers, SSE passthrough) | Render edge: automatic TLS (incl. custom domains), streaming/SSE passthrough, global CDN |
+| `EnvironmentFile=.env` | Environment tab in the dashboard (or `envVars` in render.yaml) |
+| systemd sweep timers (`*:0/15`) | the two cron services in render.yaml |
+| nightly backup timer | Render daily disk snapshots + manual `bun scripts/backup.ts` via Shell (§5) |
+| `journalctl` | dashboard Logs (per service) |
+| VM `/data` volume | the `e-tailor-data` persistent disk mounted at `/data` |
+
+What deliberately does **not** carry over: the Caddyfile (Render's edge
+already does TLS/proxy/SSE; its security headers are baked into
+`next.config.ts` responses), and the five systemd units.
+
+---
+
+## 1. Deploy (first time)
+
+1. **Push** this repo to GitHub (done — `main`).
+2. Render Dashboard → **New + → Blueprint** → select the `e-tailor` repo.
+   Render reads `render.yaml` and proposes: one web service + two cron jobs.
+3. Fill the prompted secrets (`sync: false` values):
+   - `NEXTAUTH_URL` → `https://e-tailor.onrender.com` (adjust if Render
+     suffixes the subdomain; update again when you add a custom domain)
+   - `CRON_SECRET` → generate once (`openssl rand -hex 32`), paste the
+     **same value in all three prompts** (web + both cron jobs)
+   - `PAYSTACK_SECRET_KEY` → leave empty for a staging boot (dev simulator
+     stands in, D-gap: key presence gates it, not NODE_ENV); LIVE key
+     before real orders
+   - `SENTRY_DSN` → empty is fine (runtime-only, zero footprint, D-098)
+4. **Apply.** Build ≈ 3–6 min (`bun install` → `prisma generate` →
+   `next build` → `preDeployCommand` creates `/data` dirs + pushes the
+   schema). The build logs will show two benign warnings —
+   `[categories] prerender skipped` and `[sitemap] catalogue queries
+   unavailable` — because the build runs **without the disk**; both routes
+   are DB-tolerant since D-105 and fill in at request time.
+5. Verify: `https://<your-subdomain>.onrender.com/api/health` → **200**
+   `{"status":"ok", …}`. This checks DB reachability, the ledger-balance
+   invariant, and uploads writability — a money tripwire, not a ping.
+
+**Why the web service must be a paid plan:** persistent disks don't attach
+to free instances, and free web services spin down after 15 min of
+inactivity — a sleeping server **misses Paystack webhooks** (stuck orders,
+missing escrow posts). Free tier = not viable for this app. Cost at the
+blueprint defaults: web `0.5c-512mb` ≈ $7/mo + 3 GB disk ≈ $0.75/mo + cron
+on the free instance-hour allowance ≈ $0 → **≈ $8/mo** total.
+
+## 2. First boot: data
+
+`preDeployCommand` runs `prisma db push` on every deploy — the schema is
+always in sync (idempotent). The database starts **empty**: no categories,
+no tailors, no users. Choose one:
+
+- **Demo state** — service → **Shell** tab → `bun prisma/seed.ts`. This is
+  the full demo catalogue + the three demo accounts (`0800000001` admin,
+  `0800000002` Amaka, `08012345678` Ngozi). ⚠️ Re-running the seed rotates
+  user ids and invalidates existing sign-in sessions — run it once.
+  (For one-shot automation, uncomment `initialDeployHook` in render.yaml
+  *before* the first sync.)
+- **Real launch** — leave it empty; sign up via phone OTP, onboard tailors
+  through `/studio/onboarding`, verify them in `/admin/kyc`. Seed the
+  categories table at minimum if you want the browse surface populated —
+  `bun prisma/seed.ts` then delete the demo users/listings you don't want,
+  or write a trimmed seed.
+
+## 3. Cron jobs
+
+Two cron services mirror the systemd timers at `*/15 * * * *`:
+
+| Service | Route | Does |
+|---|---|---|
+| `e-tailor-sweep-orders` | `/api/cron/order-sweeps` | escrow auto-release, SLA expiry, due-soon reminders, performance ladder |
+| `e-tailor-sweep-payouts` | `/api/cron/payout-sweep` | weekly payout sweeps, retries, stuck-reservation recovery |
+
+They run `bun -e` fetch one-liners against the web service's host with the
+shared `CRON_SECRET`. Logs land in each cron service's **Logs** tab — each
+run prints the HTTP status; non-2xx exits non-zero so failures are visible.
+If the dashboard ever rejects `plan: free` for cron jobs, switch both to
+`0.5c-512mb` (≈ $1/mo total at this cadence). External schedulers
+(cron-job.org, GitHub Actions, UptimeRobot) work identically if you ever
+want them instead — the routes only need the Bearer secret.
+
+## 4. Paystack
+
+Both webhook URLs must be registered in the Paystack dashboard
+(Settings → API Keys & Webhooks), pointing at the Render origin:
+
+- `https://<your-origin>/api/webhooks/paystack` (charges → escrow)
+- `https://<your-origin>/api/webhooks/payouts` (transfers)
+
+Signature verification is HMAC-SHA512 with the live secret key, timing-safe,
+idempotent by reference, amount-checked — unchanged from the VM path.
+Paystack retries failed deliveries, and spin-up/cold-start gaps are the main
+risk (paid plan = always on). The Caddyfile's commented IP-allowlist idea
+has no Render equivalent below the Scale workspace plan — the signature
+check is the real gate.
+
+## 5. Backups & restore
+
+Two layers (different from the VM's nightly timer — **cron services can't
+reach the disk**, it attaches to exactly one service):
+
+1. **Render disk snapshots** — automatic, once every 24h, retained ≥ 7 days,
+   encrypted. Restore = service → Disk → snapshot → *restore* (whole-disk;
+   changes after the snapshot are lost; the service restarts into the
+   restored state). This is the scheduled layer.
+2. **Portable artifacts, on demand** — service → **Shell**:
+   ```
+   bun scripts/backup.ts        # VACUUM INTO snapshot + uploads tar +
+                                 # SHA-256 manifest into /data/backups
+   bun scripts/verify-backup.ts /data/backups/<newest>.db
+   ```
+   Do this before every upgrade and whenever you want an off-platform copy
+   (`render ssh` + `scp`, or any S3-push wrapper — adding an upload step to
+   `scripts/backup.ts` is the recorded seam for true offsite backups).
+
+**Restore drill** (do once after first deploy): snapshot-restore is
+all-or-nothing, so drill the file path instead — Shell:
+`bun scripts/verify-backup.ts <db>` then follow `deploy/restore.sh`'s
+sequence on a scratch copy. The manifest's ledger-balance invariant tells
+you which artifacts are trustworthy.
+
+## 6. Custom domain
+
+Dashboard → service → **Settings → Custom Domains** → add
+`etailor.yourdomain.ng` → point the DNS CNAME/A records as instructed →
+TLS issues automatically. Then: update `NEXTAUTH_URL` to the new origin
+(Environment tab) → deploy (or restart) → update **both** Paystack webhook
+URLs. The OTP same-origin check follows `NEXTAUTH_URL`, so nothing else
+needs `ALLOWED_ORIGIN_HOSTS` on Render (no host-rewriting proxy in front).
+
+## 7. Upgrades & rollback
+
+- **Upgrade**: `git push` to `main` → Render builds and runs
+  `preDeployCommand` (schema push) automatically. Expect **~30–60s of
+  downtime per deploy** — with a disk attached, Render stops the old
+  instance before starting the new one (single-instance by design; see §9).
+  Take a Shell backup first when the change touches money paths.
+- **Rollback**: service → Deploys → older deploy → **Roll back** (code).
+  Schema pushes are additive in practice; if a schema rollback is ever
+  needed, restore the pre-upgrade backup artifact (§5) — same as the VM.
+
+## 8. Monitoring
+
+- `SENTRY_DSN` in the Environment tab → runtime-only Sentry wakes up
+  (D-098); empty = zero footprint.
+- External uptime monitor → `https://<origin>/api/health`, alert on ≠ 200.
+  The endpoint fails (503) on DB trouble, ledger imbalance, or an
+  unwritable uploads dir — money-integrity signals, not just liveness.
+- Render's in-dashboard metrics (CPU/memory) + the two cron Logs tabs.
+
+## 9. Limitations, costs, escape hatches
+
+- **Single instance, by design** — SQLite is single-writer and the disk
+  attaches to one service; the app already assumes one process (in-memory
+  rate limiter, SSE fan-out — D-018/D-052/D-100). Scaling out = the
+  Postgres graduation path in `deploy/OPERATIONS.md` §10, unchanged.
+- **Free tier is not viable** — no disks (data wiped every deploy) +
+  15-min spin-down (missed webhooks). Paid web is a hard requirement.
+- **Bun version is Render's, not ours** (unpinned on the native runtime).
+  If a bun-related build/runtime issue ever appears, switch the web service
+  to `runtime: docker` with a `FROM oven/bun:1` image — no app changes.
+- **ipAllowList** (e.g. Paystack IPs only) requires a Scale workspace;
+  HMAC signature verification is the actual security boundary either way.
+- **Offsite backups** are manual today (§5) — the S3-upload seam in
+  `scripts/backup.ts` is the follow-up if this becomes the primary host.
+- Region is immutable; `frankfurt` is the closest to Nigeria of Render's
+  regions (oregon/ohio/virginia/frankfurt/singapore).
+
+## 10. Environment variables
+
+The contract is `.env.production.example` (drift-checked by
+`bun scripts/check-env.ts`). The blueprint sets the required subset; add
+the rest in the dashboard **Environment** tab as needed — notable ones:
+`SMS_PROVIDER=termii` + `TERMII_API_KEY`/`TERMII_SENDER_ID` (real SMS,
+with `OTP_DEV_MODE=false`), `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` +
+`EMAIL_FROM`, `DEFAULT_COMMISSION_BPS`, `AUTORELEASE_HOURS`,
+`ORDER_SLA_HOURS`, `PAYOUT_*`, `PERF_*`, `SENTRY_ENVIRONMENT`. Never set
+`DEV_WEBHOOK_SECRET` in production.
