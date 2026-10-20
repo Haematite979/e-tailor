@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { db } from "@/lib/db"
+import { ci, db } from "@/lib/db"
 
 export const metadata: Metadata = { title: "Audit log — Admin" }
 export const dynamic = "force-dynamic"
@@ -25,10 +25,13 @@ export default async function AdminAuditPage({
   const pageNo = Math.max(1, Math.min(50, Number.parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1))
 
   const where = {
-    ...(q ? { action: { startsWith: q } } : {}),
+    ...(q ? { action: { startsWith: q, ...ci() } } : {}),
     ...(actor
       ? {
-          OR: [{ actor: { name: { contains: actor } } }, { actor: { phone: { contains: actor } } }],
+          OR: [
+            { actor: { name: { contains: actor, ...ci() } } },
+            { actor: { phone: { contains: actor, ...ci() } } },
+          ],
         }
       : {}),
   }

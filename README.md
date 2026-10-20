@@ -23,10 +23,14 @@ Non-trivial choices are logged in [`DECISIONS.md`](./DECISIONS.md).
 - Fulfilment v1: drop-off/pick-up and tailor-arranged delivery. Courier API
   is phase 2.
 - Tailors are individuals or small shops; one storefront page each.
-- **Hosting: SQLite is the launch target** (user-confirmed, D-001) on a
-  persistent-disk host (VPS / Fly.io volume / Railway / Render) via the
-  standalone build; PostgreSQL is the documented graduation path. Not
-  classic serverless — the DB file needs a persistent filesystem.
+- **Hosting: Supabase PostgreSQL is the production database** (D-106,
+  runbook `deploy/SUPABASE.md`), reached through the session-pooler URL;
+  the app runs on a persistent-disk host (Render Blueprint per
+  `render.yaml`, or the VM path in `deploy/OPERATIONS.md`) via the
+  standalone build. SQLite remains the dev/demo default (`file:` URL) and
+  the documented VM-first shape — the Postgres schema is derived from it
+  (`bun run pg:schema`, drift-guarded by `bun run pg:check`). Not classic
+  serverless — uploads need a persistent filesystem.
 
 ## Stack
 
@@ -909,11 +913,13 @@ reachable at build time, as on Render's disk-less build pipeline).
   `src/instrumentation.ts` + `SENTRY_DSN`. No build wrapper, no client
   bundle, no tracing; empty DSN loads nothing. `onRequestError`
   forwards route-scoped failures with context.
-- **Backups + restore** — `scripts/backup.ts`: online `VACUUM INTO`
-  snapshot + uploads tar + SHA-256 manifest + retention (7 daily /
-  4 weekly). `deploy/restore.sh` is the drill: verify → boot the
-  restored DB on :3001 → require health 200. Executed and passed
-  end-to-end (D-099).
+- **Backups + restore** — `scripts/backup.ts`, dialect-branched (D-106):
+  `VACUUM INTO` snapshot (SQLite) / `pg_dump --format=custom` (Postgres,
+  honest `SKIPPED` if the binary is absent) + uploads tar + SHA-256
+  manifest + retention (7 daily / 4 weekly). `deploy/restore.sh` is the
+  drill: verify → boot the restored DB on :3001 → require health 200.
+  Executed and passed end-to-end (D-099); Supabase-side layers in
+  `deploy/SUPABASE.md` §7.
 - **Reverse proxy + systemd** — `deploy/` holds the production proxy
   config (auto-TLS, security headers, SSE no-buffering on
   `/api/events`, upload ceiling) and five units: the app
@@ -927,9 +933,12 @@ reachable at build time, as on Render's disk-less build pipeline).
   `deploy/gen-env.sh` generates the secret half of a production env
   (D-103).
 
-Schema stays `db push`-based for the SQLite launch; `prisma migrate`
-is the Postgres-path tool (D-102). `@playwright/test` is pinned exact
-after a caret drift silently broke the browser-cache match (D-104).
+Schema sync: SQLite dev stays `db push`-based (D-102); the Postgres
+production path uses committed `prisma/migrations` applied via
+`migrate deploy` (D-106), and the build generates the right Prisma
+client by sniffing `DATABASE_URL` (D-107, `scripts/prebuild.mjs`).
+`@playwright/test` is pinned exact after a caret drift silently broke
+the browser-cache match (D-104).
 
 **Verification for this step:** proxy config + systemd units
 structurally validated; health 200 healthy / 503 on corrupted ledger /

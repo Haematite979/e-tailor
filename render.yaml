@@ -1,17 +1,23 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# Render blueprint — deploy E-Tailor on render.com (D-105).
+# Render blueprint — deploy E-Tailor on render.com (D-105) with a Supabase
+# Postgres database (D-106).
 #
 #   Render Dashboard → New + → Blueprint → select this repo → Apply.
 #   Render reads this file and creates everything below.
 #
-# Topology (deploy/OPERATIONS.md swapped to Render primitives):
+# Topology (deploy/SUPABASE.md is the DB runbook):
 #   web     : Next.js standalone server, bun on the native Node runtime,
-#             persistent disk at /data (SQLite + uploads + backups)
+#             Postgres client generated from the derived pg schema
+#   db      : Supabase PostgreSQL (external — create it first, SUPABASE.md §1)
+#             connected via the session pooler URL pasted at the prompt
+#   disk    : /data holds uploads + backup archives ONLY (the DB no longer
+#             lives on the disk — it survives deploys in Supabase)
 #   cron ×2 : hit the CRON_SECRET-guarded sweep routes every 15 min —
 #             the systemd timers' equivalent (they go over HTTP, so they
-#             don't need the disk, which attaches to exactly one service)
+#             don't need the disk)
 #
-# Full runbook: deploy/RENDER.md. VM/VPS path: deploy/OPERATIONS.md.
+# Full runbook: deploy/RENDER.md + deploy/SUPABASE.md.
+# VM/VPS path: deploy/OPERATIONS.md.
 # ═══════════════════════════════════════════════════════════════════════════
 services:
   # ── the app ──────────────────────────────────────────────────────────────
@@ -20,27 +26,36 @@ services:
     runtime: node          # native runtime; bun is on PATH for build + run
     region: frankfurt      # closest Render region to Nigeria (immutable)
     plan: 0.5c-512mb       # PAID — required: disks don't attach to free (≈$7/mo)
-    numInstances: 1        # DO NOT scale out: SQLite single-writer + disk
-                           # attaches to one instance (D-100/D-102/D-105)
+    numInstances: 1        # DO NOT scale out: uploads live on the local disk
+                           # (sessions/instances don't share it) and the app
+                           # is built single-writer (D-100/D-102/D-105/D-106)
     healthCheckPath: /api/health
-    buildCommand: bun install && bunx prisma generate && bun run build
-    # Runs after build, before the new instance serves traffic — with the
-    # disk attached. Creates the state dirs and syncs the schema (db push
-    # is the launch-path tool, D-102). Idempotent on every deploy.
-    preDeployCommand: mkdir -p /data/uploads /data/backups && bunx prisma db push --accept-data-loss
+    # The Postgres client is generated from the DERIVED schema (D-106); the
+    # SQLite default stays the local dev/demo path. The health check pings
+    # the DB every few seconds — that also keeps a free-tier Supabase project
+    # from ever hitting the 7-day-inactivity pause (SUPABASE.md §8).
+    buildCommand: bun install && bunx prisma generate --schema prisma/schema.postgres.prisma && bun run build
+    # Runs after build, before the new instance serves traffic. Applies the
+    # committed migrations (prisma/migrations, provider=postgresql) to the
+    # Supabase DB over the session pooler — idempotent on every deploy.
+    preDeployCommand: mkdir -p /data/uploads /data/backups && bunx prisma migrate deploy --schema prisma/schema.postgres.prisma
     startCommand: bun .next/standalone/server.js
     maxShutdownDelaySeconds: 60
     disk:
       name: e-tailor-data
-      mountPath: /data     # SQLite + uploads + backups live here; survives
-      sizeGB: 3            # deploys. Can grow later, never shrink.
+      mountPath: /data     # uploads + backup archives live here; survives
+      sizeGB: 3            # deploys. The DB is in Supabase (D-106). Can grow
+                           # later, never shrink.
     # Uncomment to seed the demo catalogue + accounts on the FIRST deploy
     # only (re-running rotates user ids — read deploy/RENDER.md §2 first):
     # initialDeployHook: bun prisma/seed.ts
     envVars:
-      # ── state lives on the disk (contract: .env.production.example) ──
+      # ── the database is Supabase Postgres (D-106) ──
+      # Paste the SESSION POOLER URL at the sync prompt (never transaction
+      # 6543 — prepared statements + migrate advisory locks break; never the
+      # IPv6-only direct URL). Exact shape: deploy/SUPABASE.md §2.
       - key: DATABASE_URL
-        value: file:/data/custom.db
+        sync: false
       - key: UPLOAD_DIR
         value: /data/uploads
       - key: BACKUP_DIR

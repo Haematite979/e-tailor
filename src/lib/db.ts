@@ -15,6 +15,43 @@ export const db =
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
 
+// ── Dialect detection (D-106: SQLite dev default / Supabase Postgres prod) ──
+//
+// The Prisma client is generated per dialect (`bun run db:generate` for
+// SQLite locally, `bun run pg:generate` for Postgres/Supabase — Render's
+// build does the latter) and the client refuses a URL of the wrong
+// protocol anyway; this constant gates the few runtime dialect
+// behaviours that live in app code:
+//   - the WAL pragma below (SQLite only — it is a syntax error on PG)
+//   - ci() below (Postgres LIKE is case-sensitive; SQLite LIKE is not)
+export const dbDialect: 'sqlite' | 'postgres' = (process.env.DATABASE_URL ?? '').startsWith(
+  'file:',
+)
+  ? 'sqlite'
+  : 'postgres'
+
+export const isPostgres = dbDialect === 'postgres'
+
+/**
+ * Case-insensitivity shim for string filters (D-106).
+ *
+ * SQLite `LIKE` is ASCII-case-insensitive, so `contains`/`startsWith`/
+ * `endsWith` filters have always matched "amaka" against "Amaka". On
+ * Postgres `LIKE` is case-sensitive — the same filter silently loses
+ * that behaviour unless `mode: 'insensitive'` is passed. And that key
+ * is REJECTED at runtime by the SQLite-generated client, so it cannot
+ * be hard-coded. Spread this into every user-facing string filter:
+ *
+ *   { title: { contains: q, ...ci() } }
+ *
+ * (The optional-key spread type-checks against both generated clients;
+ * only the fixture-filter literals in scripts/check-*.ts stay bare —
+ * they match exact case by construction.)
+ */
+export function ci(): { mode: 'insensitive' } | Record<string, never> {
+  return isPostgres ? { mode: 'insensitive' } : {}
+}
+
 // ── SQLite production pragmas (Step 17, D-100) ─────────────────────────────
 //
 // Empirically verified against Prisma 6.19 / SQLite 3.46
@@ -30,6 +67,10 @@ if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
 // run this code (check suites, backup scripts). Idempotent: once in WAL
 // the pragma is a no-op returning "wal". Self-healing: a restored /
 // freshly-created file is flipped back on next boot.
+//
+// Postgres (Supabase, D-106) never reaches this block — the dialect gate
+// below is not just hygiene: `PRAGMA` is a syntax error on PG and would
+// turn every boot into a warning.
 //
 // synchronous stays at its default FULL even under WAL — launch write
 // volume is low, and durability > the last few milliseconds (see
@@ -49,4 +90,4 @@ async function enableWal(): Promise<void> {
   }
 }
 
-void enableWal()
+if (dbDialect === 'sqlite') void enableWal()

@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!.env.production.example
+
+# embedded postgres for local Supabase-parity testing (D-106)
+.pglocal/
 
 # vercel
 .vercel
@@ -41,7 +45,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-local-*
+# root-anchored: the stock `local-*` pattern silently swallowed
+# scripts/local-pg.mjs (pg:local) during the D-106 commit — the file
+# existed on disk, `git add .` skipped it, and it was lost with a
+# sandbox reset. Anchor to root so scratch-file intent is preserved
+# without ever matching under scripts/ or deploy/ again.
+/local-*
 .claude
 .z-ai-config
 *.log

@@ -3,7 +3,8 @@
 The Render counterpart of `deploy/OPERATIONS.md` (the VM/VPS runbook). Same
 codebase, same env contract (`.env.production.example`), same operational
 invariants — different primitives. `render.yaml` at the repo root defines the
-whole thing as a Blueprint (D-105).
+whole thing as a Blueprint (D-105); the database is **Supabase PostgreSQL**
+(D-106 — runbook: `deploy/SUPABASE.md`).
 
 ```
             ┌──────────────────────────────┐
@@ -12,10 +13,10 @@ whole thing as a Blueprint (D-105).
                        └── bun .next/standalone/server.js (web service,
                             health-checked at /api/health)
                                  │
-                    ┌────────────┴────────────┐
-                    ▼                         ▼
-              /data/custom.db          /data/uploads/
-              /data/backups/           (persistent disk, 3 GB)
+              ┌────────────────┴────────────────┐
+              ▼                                 ▼
+     Supabase PostgreSQL              /data/uploads/ + /data/backups/
+     (session pooler, external)       (persistent disk, 3 GB)
    cron ×2 ── order-sweeps + payout-sweep every 15 min over HTTP
               (CRON_SECRET-guarded, same routes as run-sweeps.ts)
 ```
@@ -26,7 +27,7 @@ whole thing as a Blueprint (D-105).
 | Caddy (auto-TLS, security headers, SSE passthrough) | Render edge: automatic TLS (incl. custom domains), streaming/SSE passthrough, global CDN |
 | `EnvironmentFile=.env` | Environment tab in the dashboard (or `envVars` in render.yaml) |
 | systemd sweep timers (`*:0/15`) | the two cron services in render.yaml |
-| nightly backup timer | Render daily disk snapshots + manual `bun scripts/backup.ts` via Shell (§5) |
+| nightly backup timer | Supabase's backups + disk snapshots for uploads + manual `bun scripts/backup.ts` via Shell (§5) |
 | `journalctl` | dashboard Logs (per service) |
 | VM `/data` volume | the `e-tailor-data` persistent disk mounted at `/data` |
 
@@ -42,6 +43,9 @@ already does TLS/proxy/SSE; its security headers are baked into
 2. Render Dashboard → **New + → Blueprint** → select the `e-tailor` repo.
    Render reads `render.yaml` and proposes: one web service + two cron jobs.
 3. Fill the prompted secrets (`sync: false` values):
+   - `DATABASE_URL` → the **Supabase session-pooler URL** — create the
+     project first and paste the exact string from **SUPABASE.md §2**
+     (never the transaction-pooler or IPv6-only direct URL)
    - `NEXTAUTH_URL` → `https://e-tailor.onrender.com` (adjust if Render
      suffixes the subdomain; update again when you add a custom domain)
    - `CRON_SECRET` → generate once (`openssl rand -hex 32`), paste the
@@ -50,27 +54,43 @@ already does TLS/proxy/SSE; its security headers are baked into
      stands in, D-gap: key presence gates it, not NODE_ENV); LIVE key
      before real orders
    - `SENTRY_DSN` → empty is fine (runtime-only, zero footprint, D-098)
-4. **Apply.** Build ≈ 3–6 min (`bun install` → `prisma generate` →
-   `next build` → `preDeployCommand` creates `/data` dirs + pushes the
-   schema). The build logs will show two benign warnings —
+4. **Apply.** Build ≈ 3–6 min (`bun install` → `prisma generate --schema
+   prisma/schema.postgres.prisma` → `next build` →
+   `preDeployCommand` creates `/data` dirs + applies the committed
+   migrations to Supabase). The build logs will show two benign warnings —
    `[categories] prerender skipped` and `[sitemap] catalogue queries
-   unavailable` — because the build runs **without the disk**; both routes
+   unavailable` — because the build runs **without the DB**; both routes
    are DB-tolerant since D-105 and fill in at request time.
 5. Verify: `https://<your-subdomain>.onrender.com/api/health` → **200**
-   `{"status":"ok", …}`. This checks DB reachability, the ledger-balance
-   invariant, and uploads writability — a money tripwire, not a ping.
+   `{"status":"ok", …}`. This checks DB reachability (Supabase), the
+   ledger-balance invariant, and uploads writability — a money tripwire,
+   not a ping. The health check also pings Supabase every few seconds,
+   which keeps a free-tier project from ever hitting the 7-day
+   inactivity pause (SUPABASE.md §8).
 
 **Why the web service must be a paid plan:** persistent disks don't attach
 to free instances, and free web services spin down after 15 min of
 inactivity — a sleeping server **misses Paystack webhooks** (stuck orders,
 missing escrow posts). Free tier = not viable for this app. Cost at the
 blueprint defaults: web `0.5c-512mb` ≈ $7/mo + 3 GB disk ≈ $0.75/mo + cron
-on the free instance-hour allowance ≈ $0 → **≈ $8/mo** total.
+on the free instance-hour allowance ≈ $0 + Supabase $0 (free/staging) or
+$25/mo (Pro/production — SUPABASE.md §8) → **≈ $8/mo staging, ≈ $33/mo
+production**.
+
+**If you create the web service manually** (New + → Web Service instead of
+the Blueprint): set Build Command to exactly `bun install && bun run build`
+and Start Command to `bun .next/standalone/server.js`, and add the env
+vars from §10. Since D-107 the build self-generates the right Prisma
+client by sniffing `DATABASE_URL`. A bare `next build` / `npm run build`
+with no generate step dies with
+`Error: Failed to collect page data for /api/…` — that error means the
+Prisma client was never generated (a missing build step, not a code bug).
 
 ## 2. First boot: data
 
-`preDeployCommand` runs `prisma db push` on every deploy — the schema is
-always in sync (idempotent). The database starts **empty**: no categories,
+`preDeployCommand` runs `prisma migrate deploy --schema
+prisma/schema.postgres.prisma` on every deploy — committed migrations only
+(D-106; no more `db push`). The database starts **empty**: no categories,
 no tailors, no users. Choose one:
 
 - **Demo state** — service → **Shell** tab → `bun prisma/seed.ts`. This is
@@ -128,13 +148,19 @@ reach the disk**, it attaches to exactly one service):
    restored state). This is the scheduled layer.
 2. **Portable artifacts, on demand** — service → **Shell**:
    ```
-   bun scripts/backup.ts        # VACUUM INTO snapshot + uploads tar +
+   bun scripts/backup.ts        # dialect-branched (D-106): pg_dump
+                                 # --format=custom against Supabase
+                                 # (honest SKIPPED if pg_dump is absent
+                                 # on the host) + uploads tar +
                                  # SHA-256 manifest into /data/backups
    bun scripts/verify-backup.ts /data/backups/<newest>.db
    ```
    Do this before every upgrade and whenever you want an off-platform copy
    (`render ssh` + `scp`, or any S3-push wrapper — adding an upload step to
    `scripts/backup.ts` is the recorded seam for true offsite backups).
+   The Supabase-side layers (managed snapshots on Pro, `pg_restore`
+   drill) are **`deploy/SUPABASE.md` §7** — `pg_dump` runs fine from
+   your laptop against the session-pooler URL if the Shell lacks it.
 
 **Restore drill** (do once after first deploy): snapshot-restore is
 all-or-nothing, so drill the file path instead — Shell:

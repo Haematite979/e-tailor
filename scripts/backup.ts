@@ -1,12 +1,17 @@
 /**
- * D-099 — online backup for the SQLite launch target.
+ * D-099 — online backup, dialect-branched (D-106).
  *
  *   bun scripts/backup.ts [--out DIR]
  *
  * What it does (safe on a RUNNING server — no locks held):
- *   1. `VACUUM INTO '<file>'`  — SQLite's own online snapshot (≥3.27):
- *      a consistent point-in-time copy of the database while writes
- *      continue. This is the SQLite-sanctioned hot-backup primitive.
+ *   1. DB snapshot, by dialect:
+ *        SQLite  — `VACUUM INTO '<file>'`: SQLite's own online snapshot
+ *                  (≥ 3.27), a consistent point-in-time copy while writes
+ *                  continue. The SQLite-sanctioned hot-backup primitive.
+ *        Postgres — `pg_dump --format=custom` (compressed, pg_restore-
+ *                  able). pg_dump MISSING on the host is an honest SKIPPED
+ *                  (recorded in the manifest), not a crash; a real pg_dump
+ *                  FAILURE is fatal, same discipline as the uploads tar.
  *   2. tar czf the uploads root (portfolio + KYC + receipts).
  *   3. Write a JSON manifest beside them: SHA-256 of both artifacts,
  *      row counters, the ledger-balance invariant, sizes, versions.
@@ -14,10 +19,12 @@
  *      calendar day for the last 7 days, and the newest per ISO week
  *      for the last 4 weeks. Everything else is deleted.
  *
- * Env: DATABASE_URL (file path), UPLOAD_DIR (default <cwd>/uploads),
+ * Env: DATABASE_URL (file:… SQLite / postgres://… Supabase),
+ *      UPLOAD_DIR (default <cwd>/uploads),
  *      BACKUP_DIR or --out (default <cwd>/backups).
- * Litestream is the continuous-replication alternative — see
- * deploy/OPERATIONS.md "Backups" for when to prefer it.
+ * Supabase-side backups/restore (incl. the Pro plan's daily snapshots):
+ * deploy/SUPABASE.md §7. Litestream (SQLite continuous replication):
+ * deploy/OPERATIONS.md "Backups".
  */
 import { promises as fs } from "node:fs"
 import path from "node:path"
@@ -42,9 +49,19 @@ const outIdx = args.indexOf("--out")
 const BACKUP_DIR = path.resolve(
   outIdx !== -1 ? args[outIdx + 1] : process.env.BACKUP_DIR ?? "backups",
 )
-const DB_PATH = dbPathFromUrl(
-  process.env.DATABASE_URL ?? "file:db/custom.db",
-)
+const DB_URL = process.env.DATABASE_URL ?? "file:db/custom.db"
+const DIALECT: "sqlite" | "postgres" = DB_URL.startsWith("file:") ? "sqlite" : "postgres"
+const DB_PATH = dbPathFromUrl(DB_URL)
+
+/** Postgres source label for the manifest — host/db only, never credentials. */
+function pgSourceLabel(url: string): string {
+  try {
+    const u = new URL(url)
+    return `${u.host}${u.pathname}`
+  } catch {
+    return "postgres (unparseable URL)"
+  }
+}
 
 // Bun auto-loads .env — mirror the app's upload resolution (storage.ts).
 const UPLOAD_DIR = path.resolve(
@@ -62,7 +79,7 @@ const stamp = [
   String(ts.getSeconds()).padStart(2, "0"),
 ].join("")
 
-const dbBackup = path.join(BACKUP_DIR, `etailor-${stamp}.db`)
+const dbBackup = path.join(BACKUP_DIR, `etailor-${stamp}.${DIALECT === "postgres" ? "dump" : "db"}`)
 const uploadsBackup = path.join(BACKUP_DIR, `etailor-${stamp}.uploads.tar.gz`)
 const manifestPath = path.join(BACKUP_DIR, `etailor-${stamp}.json`)
 
@@ -89,7 +106,7 @@ function run(cmd: string[]): Promise<{ code: number; stderr: string }> {
 }
 
 // ── retention ───────────────────────────────────────────────────────────────
-// A "backup" is the triple db + tar + json sharing a timestamp. Kept rules:
+// A "backup" is the artifact set db|dump + tar + json sharing a timestamp. Kept rules:
 //   * the newest backup overall — always
 //   * for each of the last 7 calendar days: that day's newest
 //   * for each of the last 4 ISO weeks: that week's newest
@@ -113,7 +130,7 @@ async function applyRetention(dir: string): Promise<{ kept: string[]; deleted: s
   const entries = await fs.readdir(dir)
   const stamps = new Map<string, BackupTriple>()
   for (const name of entries) {
-    const m = /^etailor-(\d{8}-\d{6})\.(db|uploads\.tar\.gz|json)$/.exec(name)
+    const m = /^etailor-(\d{8}-\d{6})\.(db|dump|uploads\.tar\.gz|json)$/.exec(name)
     if (!m) continue
     const stamp = m[1]
     if (!stamps.has(stamp)) {
@@ -175,8 +192,27 @@ async function main() {
   try {
     await fs.mkdir(BACKUP_DIR, { recursive: true })
 
-    // 1. online DB snapshot
-    await db.$queryRawUnsafe(`VACUUM INTO ${sqlStringLiteral(dbBackup)}`)
+    // 1. DB snapshot — dialect-branched (D-106)
+    let dbOk: boolean | null = true // null = honestly skipped
+    if (DIALECT === "sqlite") {
+      await db.$queryRawUnsafe(`VACUUM INTO ${sqlStringLiteral(dbBackup)}`)
+    } else {
+      // Custom format: compressed, pg_restore-able, catalog-safe. A missing
+      // pg_dump binary is an environment gap — record SKIPPED and keep the
+      // uploads + manifest (the run is still useful). A pg_dump FAILURE is
+      // a real error and fails the run like a failed tar.
+      try {
+        const r = await run(["pg_dump", "--format=custom", "--file", dbBackup, DB_URL])
+        if (r.code !== 0) throw new Error(`pg_dump exited ${r.code}: ${r.stderr.trim()}`)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+          dbOk = null
+          console.warn(
+            "[backup] pg_dump not found — DB snapshot SKIPPED (uploads + manifest still written; see deploy/SUPABASE.md §7)",
+          )
+        } else throw err
+      }
+    }
 
     // 2. uploads archive (tar preserves modes — KYC files are 0600)
     let uploadsOk: boolean | null = null
@@ -200,16 +236,30 @@ async function main() {
     const agg = await db.ledgerEntry.aggregate({
       _sum: { debitMinor: true, creditMinor: true },
     })
-    const sqliteVersion = (
-      (await db.$queryRawUnsafe("SELECT sqlite_version() AS v")) as { v: string }[]
-    )[0].v
+    const sqliteVersion =
+      DIALECT === "sqlite"
+        ? (
+            (await db.$queryRawUnsafe("SELECT sqlite_version() AS v")) as { v: string }[]
+          )[0].v
+        : null
+    const pgVersion =
+      DIALECT === "postgres"
+        ? String(
+            (
+              (await db.$queryRawUnsafe(
+                "SELECT current_setting('server_version') AS v",
+              )) as { v: string }[]
+            )[0].v,
+          )
+        : null
 
     const manifest = {
       app: "e-tailor",
+      dialect: DIALECT,
       createdAt: ts.toISOString(),
-      dbFile: path.basename(dbBackup),
-      dbSha256: await sha256(dbBackup),
-      dbBytes: (await fs.stat(dbBackup)).size,
+      dbFile: dbOk === null ? "SKIPPED (pg_dump not found)" : path.basename(dbBackup),
+      dbSha256: dbOk ? await sha256(dbBackup) : null,
+      dbBytes: dbOk ? (await fs.stat(dbBackup)).size : null,
       uploadsTar:
         uploadsOk === null ? null : uploadsOk ? path.basename(uploadsBackup) : "FAILED",
       uploadsSha256: uploadsOk ? await sha256(uploadsBackup) : null,
@@ -222,14 +272,22 @@ async function main() {
         credits: agg._sum.creditMinor ?? 0,
       },
       sqliteVersion,
-      source: { dbPath: DB_PATH, uploadDir: UPLOAD_DIR },
+      pgVersion,
+      source:
+        DIALECT === "sqlite"
+          ? { dbPath: DB_PATH, uploadDir: UPLOAD_DIR }
+          : { database: pgSourceLabel(DB_URL), uploadDir: UPLOAD_DIR },
     }
     await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n")
 
     // 4. retention
     const { kept, deleted } = await applyRetention(BACKUP_DIR)
 
-    console.log(`[backup] snapshot  → ${dbBackup} (${manifest.dbBytes} bytes)`)
+    console.log(
+      dbOk === null
+        ? `[backup] snapshot  → SKIPPED (pg_dump not found on this host)`
+        : `[backup] snapshot  → ${dbBackup} (${manifest.dbBytes} bytes)`,
+    )
     console.log(
       uploadsOk === null
         ? `[backup] uploads    → none (${UPLOAD_DIR} does not exist)`

@@ -243,3 +243,32 @@ equivalent (disk snapshots for the backup timer, dashboard Environment
 for `.env`, Render's edge for Caddy). Nothing in this file is needed on
 Render — the systemd units and Caddyfile stay VM-only (D-105). The build
 is database-free (D-105), since Render builds run without the disk.
+
+## 13. Running the database on Supabase (D-106)
+
+Everything above describes the SQLite-on-`/data` shape. The same app can
+run its database on **Supabase PostgreSQL** instead — production's
+default since D-106 — with the rest of this runbook unchanged. The full
+runbook for that path is **`deploy/SUPABASE.md`** (project creation, the
+connection-string selection table, seeding, backups). What changes on a
+VM when the DB is Supabase:
+
+- **`DATABASE_URL`** in the EnvironmentFile becomes the Supabase
+  **session-pooler** URL (`postgresql://…?pgbouncer=true`) — never the
+  transaction pooler (`:6543`) and never the IPv6-only direct URL.
+- **Schema sync**: the preflight `prisma db push` is replaced by
+  `bunx prisma migrate deploy --schema prisma/schema.postgres.prisma`
+  (committed migrations only). The pg schema is *derived* from
+  `prisma/schema.prisma` (`bun run pg:schema`, drift-guarded by
+  `bun run pg:check`) — edit the SQLite schema, re-derive, cut a
+  migration, deploy.
+- **Client generation**: `bun run pg:generate` instead of
+  `bun run db:generate` before building (`bun run build` /
+  `bun run dev` / `bun install` auto-detect from `DATABASE_URL` since
+  D-107).
+- **Backups**: `scripts/backup.ts` switches to `pg_dump --format=custom`
+  (honest SKIPPED if the binary is absent); the SQLite `VACUUM INTO`
+  path stays for the SQLite shape. Supabase Pro adds daily snapshots
+  server-side; the free tier has **no** DB backups (SUPABASE.md §7/§8).
+- `/data` then holds only uploads + backup archives; the WAL-flip and
+  the SQLite production notes in §10 simply don't apply.

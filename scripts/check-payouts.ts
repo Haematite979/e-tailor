@@ -82,16 +82,21 @@ function check(name: string, ok: boolean, detail = "") {
 }
 
 /**
- * Backdate a payout's updatedAt (@updatedAt resists normal updates).
+ * Backdate a payout's updatedAt. Prisma's @updatedAt normally rewrites
+ * the timestamp on every update — but an EXPLICIT `updatedAt` in `data`
+ * wins over the auto-touch (verified on both dialects, Prisma 6.19).
  *
- * Prisma's SQLite connector stores DateTime as INTEGER epoch milliseconds
- * — verified empirically: a TEXT write (ISO or space format) reads back
- * fine but silently never matches the engine's numeric `lt`/`gt` filters
- * (TEXT always sorts above INTEGER in SQLite). Bind a number.
+ * (History: this was raw SQL binding an epoch-ms NUMBER — required by
+ * the SQLite connector, whose DateTime storage is INTEGER and where a
+ * TEXT write silently never matches numeric `lt`/`gt` filters — but the
+ * same bind lands as a bigint on Postgres and is rejected with
+ * P2010/42804. The typed update is dialect-free.)
  */
 async function backdate(payoutId: string, msAgo: number): Promise<void> {
-  const when = Date.now() - msAgo
-  await db.$executeRaw`UPDATE "Payout" SET "updatedAt" = ${when} WHERE "id" = ${payoutId}`
+  await db.payout.update({
+    where: { id: payoutId },
+    data: { updatedAt: new Date(Date.now() - msAgo) },
+  })
 }
 
 async function main() {

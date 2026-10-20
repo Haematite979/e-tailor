@@ -1661,3 +1661,62 @@ downtime on each deploy (disk re-attach); cron services cannot read the
 disk, so scheduled backups are Render's daily disk snapshots and
 `scripts/backup.ts` is run ad-hoc from the service Shell (an S3-upload
 step in backup.ts is the recorded seam for true offsite copies).
+
+## D-106 · Post-spec · Production database is Supabase PostgreSQL
+**Decision:** the production `DATABASE_URL` is a **Supabase session-pooler**
+Postgres URL (`…pooler.supabase.com:5432/postgres?pgbouncer=true` — never
+the `:6543` transaction pooler, which breaks Prisma prepared statements
+and hangs `migrate` on advisory locks; never the IPv6-only direct URL).
+SQLite remains the dev/demo default; the Postgres schema is *derived*:
+`prisma/schema.postgres.prisma` is a pure provider swap of
+`prisma/schema.prisma` (`bun run pg:schema`), drift-guarded by
+`bun run pg:check`, and migrations are committed under `prisma/migrations/`
+(provider=postgresql), applied by Render's `preDeployCommand` via
+`prisma migrate deploy`. App-side dialect surface: `dbDialect`/`isPostgres`
++ the `ci()` shim in `src/lib/db.ts` (SQLite `LIKE` is ASCII-case-insensitive,
+Postgres `LIKE` is not — `mode: 'insensitive'` is rejected by the
+SQLite-generated client, so it must be spread conditionally); the WAL
+pragma flip is dialect-gated (`PRAGMA` is a syntax error on PG).
+`scripts/backup.ts` branches by dialect: `VACUUM INTO` (SQLite) vs
+`pg_dump --format=custom` (Postgres; a missing binary is an honest
+recorded `SKIPPED`, a real failure is fatal). `deploy/SUPABASE.md` is the
+DB runbook (§1 project creation … §8 free-tier inactivity pause/pricing).
+**Why Supabase over the Render disk for the DB:** decouples the database
+from the app's deploy lifecycle (disk stop-the-world restarts), real free
+tier, managed daily backups on Pro, Frankfurt-region colocation with the
+Render web service — while using zero Supabase features beyond managed
+Postgres itself, so the runbook ports to any managed PG by swapping the
+dashboard steps.
+**Local parity:** `bun run pg:local` (`scripts/local-pg.mjs`) boots an
+embedded real Postgres in `.pglocal/` (port 5433, persistent), creates the
+db, runs the same `migrate deploy`, and parks in the foreground;
+`pg:local:stop` fast-shuts the postmaster via `postmaster.pid` + SIGINT
+(= `pg_ctl stop -m fast`) so it works even after an abrupt parent death.
+Verified end-to-end on the embedded cluster: seed → 138 ledger lines
+balanced to the kobo (Σdebits===Σcredits, the `/api/health` tripwire
+invariant) → cross-case `contains` via `ci()` → restart persistence →
+clean stop. (`scripts/verify-pg.ts` re-proves it.)
+**Alternatives considered:** staying SQLite-on-disk (kept as the documented
+VM path, OPERATIONS.md §10/§13); Render's own Postgres (viable — Supabase
+won on free-tier backups story and region fit); Neon (fine, no decisive
+edge).
+
+## D-107 · Post-spec · The build generates the right Prisma client by sniffing DATABASE_URL
+**Decision:** `scripts/prebuild.mjs` runs from `bun run build`, `bun run dev`
+and `postinstall`: it reads `DATABASE_URL`, picks the schema (`file:`/unset →
+`prisma/schema.prisma`, `postgres://` → `prisma/schema.postgres.prisma`),
+hard-errors on unrecognised protocols, and runs `prisma generate` for that
+schema. `render.yaml`'s explicit `bunx prisma generate --schema …` stays as
+belt-and-suspenders.
+**Why:** `next build` imports every route module, every route imports
+`@/lib/db`, and a missing generated client (fresh clone; a manually-created
+Render web service whose build command skips `prisma generate`) kills the
+build with the notoriously cryptic
+`Error: Failed to collect page data for /api/files/kyc/[name]`. It also
+heals the stale-dialect trap: flipping `DATABASE_URL` between SQLite and
+Supabase without regenerating the matching client. With prebuild wired into
+the lifecycle, a plain `bun install && bun run build` works everywhere:
+fresh clone, manual Render service, CI.
+**Rule mirrors `dbDialect` in `src/lib/db.ts`** — the two must never disagree;
+both treat `file:` as SQLite-default and `postgres://` as the derived-schema
+path, and both refuse anything else.

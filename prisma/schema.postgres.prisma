@@ -1,0 +1,663 @@
+// ═══ DERIVED FILE — DO NOT EDIT ═══════════════════════════════════════════
+// Generated from prisma/schema.prisma by scripts/gen-pg-schema.mjs
+// (bun run pg:schema). Pure provider swap: sqlite → postgresql for the
+// Supabase production path (D-106). Drift-guarded by bun run pg:check.
+// ═════════════════════════════════════════════════════════════════════════
+// E-Tailoring — marketplace schema (build spec Section 4)
+//
+// Conventions:
+// - Money is ALWAYS integer minor units (kobo for NGN) with an explicit
+//   currency. Never floats. Formatting happens in src/lib/format.ts.
+// - The escrow ledger (LedgerEntry) is append-only: rows are never edited
+//   or deleted; corrections are reversing entries.
+// - Dev sandbox note: the local database is SQLite. Scalar lists from the
+//   spec sketch (String[]) are stored as Json here; the Postgres migration
+//   path is documented in DECISIONS.md (D-002).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  CUSTOMER
+  TAILOR
+  ADMIN
+}
+
+enum TailorStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum OrderStatus {
+  REQUESTED
+  QUOTED
+  ACCEPTED
+  PAID_ESCROW
+  IN_PROGRESS
+  READY_FOR_FITTING
+  ADJUSTMENTS
+  READY_FOR_DELIVERY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+}
+
+enum DisputeStatus {
+  OPEN
+  TAILOR_RESPONDED
+  UNDER_REVIEW
+  RESOLVED
+}
+
+// ---------------------------------------------------------------------------
+// Accounts & tailors
+// ---------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String?  @unique
+  phone     String?  @unique
+  roles     Json // Role[] — TS union in src/lib/types.ts (Json on SQLite dev; Role[] on Postgres)
+  // Notification channel preferences (Step 11, spec 3.11). Shape:
+  //   { email: { orders, messages, money }, sms: { orders, messages, money } }
+  // null = defaults (email: orders+money on, messages off; sms: all off).
+  // In-app bell rows are always written — the bell is core UX (D-053).
+  notificationPrefs Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tailor          TailorProfile?
+  measurements    MeasurementProfile[]
+  addresses       Address[]
+  ordersAsCustomer Order[]              @relation("CustomerOrders")
+  conversations   Conversation[]        @relation("CustomerConversations")
+  messages        Message[]             @relation("MessageAuthors")
+  notifications   Notification[]
+  disputesOpened  Dispute[]             @relation("DisputeOpeners")
+  disputeMessages DisputeMessage[]      @relation("DisputeMessageAuthors")
+  auditLogs       AuditLog[]
+  favorites       Favorite[]
+}
+
+model TailorProfile {
+  id                  String       @id @default(cuid())
+  userId              String       @unique
+  slug                String       @unique
+  businessName        String
+  bio                 String
+  status              TailorStatus @default(DRAFT)
+  lat                 Float?
+  lng                 Float?
+  address             String?
+  serviceRadiusKm     Int?
+  // Wizard inputs mandated by spec 3.1 but absent from the Section 4 sketch
+  // (D-021): categories the tailor serves (categoryId[] as Json — join table
+  // is the Postgres-scale upgrade) and weekly working hours.
+  categoryIds         Json?
+  workingHours        Json?
+  maxConcurrentJobs   Int          @default(5)
+  commissionBps       Int? // per-tailor override of the platform default (basis points)
+  ratingAvg           Float        @default(0)
+  ratingCount         Int          @default(0)
+  onTimeRate          Float?
+  responseMinutesAvg  Int?
+  // Step 12 performance scoring (spec 3.8): the four trust metrics are
+  // denormalised on the profile and recomputed from source rows by
+  // src/lib/performance.ts at every transition that can change them.
+  completionRate      Float?
+  disputeRate         Float?
+  // Ladder state for the poor-performance escalation (warning →
+  // suspension): { ladder: "CLEAN"|"WARNED", warnedAt?, violations? }
+  perfState           Json?
+  verifiedAt          DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kyc       KycSubmission?
+  bank      BankAccount?
+  listings  Listing[]
+  portfolio PortfolioItem[]
+  orders    Order[]         @relation("TailorOrders")
+  payouts   Payout[]
+  conversations Conversation[] @relation("TailorConversations")
+  favoritedBy Favorite[]
+
+  @@index([status, ratingAvg])
+}
+
+model KycSubmission {
+  id                  String    @id @default(cuid())
+  tailorId            String    @unique
+  idDocUrl            String
+  selfieUrl           String
+  status              String // PENDING | APPROVED | REJECTED (string per spec sketch; TS union in src/lib/types.ts)
+  reviewedBy          String?
+  reason              String?
+  submittedAt         DateTime  @default(now())
+  reviewedAt          DateTime?
+
+  tailor TailorProfile @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+}
+
+model BankAccount {
+  id                    String  @id @default(cuid())
+  tailorId              String  @unique
+  bankCode              String
+  accountNumberLast4    String
+  providerRecipientCode String
+  createdAt             DateTime @default(now())
+
+  tailor TailorProfile @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------------
+
+model Category {
+  id                String     @id @default(cuid())
+  slug              String     @unique
+  name              String
+  parentId          String?
+  measurementFields Json // string[] — fields a listing in this category requires
+  createdAt         DateTime   @default(now())
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  listings Listing[]
+}
+
+model Listing {
+  id                String  @id @default(cuid())
+  tailorId          String
+  categoryId        String
+  // SEO-friendly public URL (spec Section 2: /services/[slug]). Generated
+  // once at creation from the title and never re-rolled on edits, so
+  // external links stay stable (D-026).
+  slug              String  @unique
+  title             String
+  description       String
+  media             Json // string[] — image URLs (first is the cover)
+  basePriceMinor    Int
+  turnaroundDays    Int
+  revisionsIncluded Int     @default(1)
+  fulfilment        Json // FulfilmentMethod[] — DROPOFF | PICKUP | TAILOR_DELIVERY | COURIER
+  active            Boolean @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tailor    TailorProfile     @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+  category  Category          @relation(fields: [categoryId], references: [id])
+  packages  ListingPackage[]
+  addons    ListingAddon[]
+  orderItems OrderItem[]
+  conversations Conversation[]
+  favoritedBy Favorite[]
+
+  @@index([categoryId, active])
+  @@index([tailorId, active])
+}
+
+model ListingPackage {
+  id             String   @id @default(cuid())
+  listingId      String
+  name           String
+  priceMinor     Int
+  turnaroundDays Int
+  details        String
+  createdAt      DateTime @default(now())
+
+  listing    Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+}
+
+model ListingAddon {
+  id         String   @id @default(cuid())
+  listingId  String
+  name       String
+  priceMinor Int
+  createdAt  DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  tailorId    String
+  image       String
+  beforeImage String?
+  caption     String?
+  createdAt   DateTime @default(now())
+
+  tailor TailorProfile @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+
+  @@index([tailorId])
+}
+
+// ---------------------------------------------------------------------------
+// Customers
+// ---------------------------------------------------------------------------
+
+model MeasurementProfile {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String // "Me", "Husband", "Daughter"
+  unit      String   @default("cm")
+  data      Json // { field: number } — values frozen per unit at save time
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Address {
+  id      String  @id @default(cuid())
+  userId  String
+  line1   String
+  city    String
+  state   String
+  lat     Float?
+  lng     Float?
+  phone   String?
+  isDefault Boolean @default(false)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders  Order[]
+
+  @@index([userId])
+}
+
+// Saved tailors / services (spec 3.3 "Save/favorite tailors and listings"
+// and Section 2 /account/saved). One row per user per target, enforced by
+// unique constraints — the toggle action upserts/deletes on these keys
+// (D-031; the Section 4 sketch omitted the model, so this is an additive
+// spec-mandated table, flagged per rule 3).
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  tailorId  String?
+  listingId String?
+  createdAt DateTime @default(now())
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tailor  TailorProfile? @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+  listing Listing?      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tailorId])
+  @@unique([userId, listingId])
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
+
+model Order {
+  id                 String      @id @default(cuid())
+  number             String      @unique
+  customerId         String
+  tailorId           String
+  status             OrderStatus @default(REQUESTED)
+  items              OrderItem[]
+  measurementSnapshot Json? // frozen copy of the MeasurementProfile at checkout
+  subtotalMinor      Int
+  deliveryFeeMinor   Int         @default(0)
+  discountMinor      Int         @default(0)
+  platformFeeMinor   Int         @default(0)
+  totalMinor         Int
+  currency           String      @default("NGN")
+  dueDate            DateTime?
+  fulfilment         String // FulfilmentMethod
+  deliveryAddressId  String?
+  couponId           String?
+  autoReleaseAt      DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  customer           User             @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  tailor             TailorProfile    @relation("TailorOrders", fields: [tailorId], references: [id], onDelete: Restrict)
+  deliveryAddress    Address?         @relation(fields: [deliveryAddressId], references: [id], onDelete: SetNull)
+  coupon             Coupon?          @relation("CouponRedeemers", fields: [couponId], references: [id], onDelete: SetNull)
+  events             OrderEvent[]
+  milestones         Milestone[]
+  quotes             Quote[]
+  payments           Payment[]
+  messages           Message[]
+  conversation       Conversation?
+  dispute            Dispute?
+  review             Review?
+  ledger             LedgerEntry[]
+
+  @@index([customerId, createdAt])
+  @@index([tailorId, status])
+  @@index([status, autoReleaseAt]) // escrow auto-release scan
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  listingId    String
+  packageId    String?
+  quantity     Int     @default(1)
+  priceMinor   Int
+  notes        String?
+  fabricSource String? // CUSTOMER | TAILOR
+  refImages    Json // string[]
+  // Add-ons selected at checkout, frozen as [{id, name, priceMinor}] so
+  // the tailor's order view stays honest even if the listing's add-ons
+  // are edited or deleted later. The Section 4 sketch has no order-side
+  // addon link — additive Json column per the D-021/D-031 precedent
+  // (D-038).
+  addonsSnapshot Json?
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  listing Listing         @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  package ListingPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+}
+
+model Quote {
+  id             String   @id @default(cuid())
+  orderId        String
+  amountMinor    Int
+  turnaroundDays Int
+  note           String?
+  status         String // PENDING | ACCEPTED | DECLINED | EXPIRED (TS union in src/lib/types.ts)
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Milestone {
+  id              String    @id @default(cuid())
+  orderId         String
+  title           String
+  photos          Json // string[]
+  customerApproved Boolean?
+  note            String?
+  createdAt       DateTime  @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model OrderEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  actorId   String?
+  note      String?
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Payments, escrow ledger, payouts
+// ---------------------------------------------------------------------------
+
+model Payment {
+  id           String   @id @default(cuid())
+  orderId      String
+  provider     String // paystack | flutterwave | stripe
+  providerRef  String   @unique // idempotency: unique provider reference
+  amountMinor  Int
+  kind         String // ESCROW_DEPOSIT | BALANCE | REFUND (TS union in src/lib/types.ts)
+  status       String // PENDING | SUCCESS | FAILED (TS union in src/lib/types.ts)
+  createdAt    DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+}
+
+/// Append-only double-entry ledger. Never UPDATE or DELETE rows; mistakes are
+/// corrected with reversing entries. `account` examples: ESCROW, PLATFORM_FEE,
+/// TAILOR_AVAILABLE, TAILOR_PENDING, PAYOUTS, REFUNDS.
+model LedgerEntry {
+  id         String   @id @default(cuid())
+  account    String
+  orderId    String?
+  payoutId   String?
+  debitMinor  Int     @default(0)
+  creditMinor Int     @default(0)
+  memo       String
+  createdAt  DateTime @default(now())
+
+  order  Order?  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payout Payout? @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([payoutId])
+  @@index([account, createdAt])
+}
+
+/// One withdrawal of accrued earnings to the tailor's bank (Step 13).
+/// providerRef is OUR unique transfer reference — the idempotency key the
+/// payout webhook keys on (same discipline as Payment.providerRef).
+/// bankCode + accountNumberLast4 snapshot the destination at request time
+/// so history stays truthful after the tailor switches banks.
+model Payout {
+  id                 String       @id @default(cuid())
+  tailorId           String
+  amountMinor        Int
+  currency           String       @default("NGN")
+  status             PayoutStatus @default(PENDING)
+  provider           String       @default("paystack")
+  providerRef        String?      @unique
+  reason             String?
+  bankCode           String?
+  accountNumberLast4 String?
+  attempts           Int          @default(0)
+  processedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  tailor TailorProfile @relation(fields: [tailorId], references: [id], onDelete: Restrict)
+  entries LedgerEntry[]
+
+  @@index([tailorId, status])
+  @@index([tailorId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Messaging
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id         String   @id @default(cuid())
+  orderId    String?  @unique
+  listingId  String?
+  customerId String
+  tailorId   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  order    Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  listing  Listing?  @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  customer User      @relation("CustomerConversations", fields: [customerId], references: [id], onDelete: Cascade)
+  tailor   TailorProfile @relation("TailorConversations", fields: [tailorId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([customerId, updatedAt])
+  @@index([tailorId, updatedAt])
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  authorId       String
+  orderId        String?
+  body           String
+  attachments    Json // string[]
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User         @relation("MessageAuthors", fields: [authorId], references: [id], onDelete: Restrict)
+  order        Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Trust
+// ---------------------------------------------------------------------------
+
+model Review {
+  id            String  @id @default(cuid())
+  orderId       String  @unique
+  rating        Int
+  fit           Int
+  quality       Int
+  communication Int
+  timeliness    Int
+  body          String
+  photos        Json // string[]
+  tailorReply   String?
+  approved      Boolean @default(true)
+  createdAt     DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Dispute {
+  id          String        @id @default(cuid())
+  orderId     String        @unique
+  openedBy    String
+  reason      String
+  evidence    Json // string[]
+  status      DisputeStatus @default(OPEN)
+  resolution  String? // FULL_REFUND | PARTIAL_REFUND | REDO | RELEASE (TS union)
+  refundMinor Int?
+  resolvedBy  String?
+  // When the ruling was made (Step 14) — the thread below stays
+  // append-only forever, including post-resolution context.
+  resolvedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  order    Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  opener   User             @relation("DisputeOpeners", fields: [openedBy], references: [id], onDelete: Restrict)
+  messages DisputeMessage[]
+}
+
+/// The dispute evidence thread (Step 14, spec 3.9 "tailor responds; both
+/// can add evidence"). The Section 4 sketch's single reason + evidence
+/// array cannot hold a conversation, so this is an additive spec-mandated
+/// table (D-031/D-071 precedent). Append-only like the order event log —
+/// rows are never edited or deleted.
+model DisputeMessage {
+  id        String   @id @default(cuid())
+  disputeId String
+  authorId  String
+  // Which side posted — derived + stored at insert; "TAILOR" here means
+  // the studio side of the order, ADMIN reserved for future admin notes.
+  role      String // CUSTOMER | TAILOR | ADMIN
+  body      String?
+  photos    Json // string[] — signed-URL evidence photos
+  createdAt DateTime @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author  User    @relation("DisputeMessageAuthors", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([disputeId, createdAt])
+}
+
+model Coupon {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  percentOff     Int?
+  amountOffMinor Int?
+  maxUses        Int?
+  expiresAt      DateTime?
+  // Pause without destroying history: orders reference coupons by id, so a
+  // retired code stays readable on old receipts while new checkouts refuse
+  // it (Step 15, D-080). Delete is only offered when zero orders used it.
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+
+  orders Order[] @relation("CouponRedeemers")
+}
+
+/// Editable platform-level settings (Step 15, D-081). Key–value rows read
+/// INSIDE the money-moving transactions, so the admin preview and the
+/// release path can never disagree. v1 key: `commission.default` (integer
+/// bps). Precedence: tailor override > setting row > env > hard default.
+model PlatformSetting {
+  key       String   @id
+  valueJson Json
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Auth (Step 4)
+// ---------------------------------------------------------------------------
+
+/// One-time codes for phone-OTP sign-in. Codes are stored hashed
+/// (sha256 + pepper), single active code per phone, max 5 verify attempts,
+/// consumed atomically on success. Engineering table only — no product data.
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  target    String
+  meta      Json
+  createdAt DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([actorId, createdAt])
+}

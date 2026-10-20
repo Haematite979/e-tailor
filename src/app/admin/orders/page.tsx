@@ -3,7 +3,7 @@ import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { db } from "@/lib/db"
+import { ci, db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS_LABELS, ORDER_STATUS_STYLES } from "@/lib/order-status"
 import type { OrderStatus } from "@prisma/client"
@@ -47,10 +47,10 @@ export default async function AdminOrdersPage({
     ...(q
       ? {
           OR: [
-            { number: { contains: q } },
-            { customer: { name: { contains: q } } },
-            { customer: { phone: { contains: q } } },
-            { tailor: { businessName: { contains: q } } },
+            { number: { contains: q, ...ci() } },
+            { customer: { name: { contains: q, ...ci() } } },
+            { customer: { phone: { contains: q, ...ci() } } },
+            { tailor: { businessName: { contains: q, ...ci() } } },
           ],
         }
       : {}),

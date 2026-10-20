@@ -3,7 +3,7 @@ import Link from "next/link"
 
 import { ListingModerationButtons } from "@/components/admin/moderation/moderation-buttons"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { db } from "@/lib/db"
+import { ci, db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 
 export const metadata: Metadata = { title: "Listings — Admin" }
@@ -24,7 +24,10 @@ export default async function AdminListingsPage({
 
   const where = q
     ? {
-        OR: [{ title: { contains: q } }, { tailor: { businessName: { contains: q } } }],
+        OR: [
+          { title: { contains: q, ...ci() } },
+          { tailor: { businessName: { contains: q, ...ci() } } },
+        ],
       }
     : {}
 
