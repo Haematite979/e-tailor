@@ -644,3 +644,18 @@ Stage Summary:
 - Recovered artifacts: deploy/SUPABASE.md (the 12×-referenced DB runbook), scripts/local-pg.mjs (embedded-Postgres parity testing, with the stop-branch fall-through bug fixed and documented), scripts/verify-pg.ts (one-shot PG proof), DECISIONS D-106/D-107, README/RENDER.md de-staling, this entry.
 - The D-106/D-107 work is now complete and internally consistent: every cross-reference resolves, every decision is logged, the local-Postgres path is proven green end-to-end.
 - Remaining: amend cd7adb3 (fold in the recovered files, replace the UUID commit message), then push — blocked on a re-supplied PAT (one-shot URL procedure from Task 23-b).
+
+---
+Task ID: push-retry-pat
+Agent: main
+Task: Retry git push to origin/main with user-provided new fine-grained PAT
+
+Work Log:
+- Verified repo state: branch=main, working tree clean, 1 pending commit (1b9d867 "Supabase Postgres production path: derived pg schema, committed migrations, dialect-aware client generation + backups (D-106/D-107)")
+- Attempted git push with new PAT via inline credential helper
+- Push failed: 403 "Write access to repository not granted"
+- Diagnosed via GitHub API: token authenticates as Haematite979 (repo owner), repo API readable, README contents GET = 200
+- Conclusion: PAT is valid and repo is in its access list, but token's "Contents" permission is Read-only, not Read-and-write
+
+Stage Summary:
+- Push blocked by token permission, not authentication. User must edit PAT on GitHub: Settings -> Developer settings -> Fine-grained tokens -> Permissions -> Contents -> Read and write. Token value unchanged if edited in place; retry possible with same token.
