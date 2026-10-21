@@ -674,3 +674,19 @@ Work Log:
 Stage Summary:
 - Push still blocked, root cause confirmed precisely: PAT needs Contents: Read and write (editable in place at github.com/settings/personal-access-tokens without changing the token value — same token can be reused once edited).
 - Pending commit stack is now fully clean-message: 1b9d867 (Supabase work) + 9a66896 (worklog) + this entry once committed.
+
+---
+Task ID: push-retry-pat-3
+Agent: main
+Task: Push the pending commit stack with the third user-supplied PAT (continuation after second context reset)
+
+Work Log:
+- User supplied a third fine-grained PAT; repo state verified first: branch=main, working tree clean, 3 pending commits (1b9d867 Supabase D-106/D-107, 9a66896 worklog push-retry-pat, 31247f0 worklog push-retry-pat-2), parent chain intact on ef002f8.
+- One-shot credential-helper push (credential not persisted, same procedure as Task 23-b): SUCCESS — ef002f8..31247f0 main -> main. Fast-forward, no force.
+- Verified sync from both sides: `git log origin/main..HEAD` empty; `ls-remote` (one-shot credential) confirms remote refs/heads/main = 31247f0 = local HEAD.
+- Root cause closure: the first two PATs failed 403 "Write access to repository not granted" / "Resource not accessible by personal access token" because their Contents permission was Read-only; this third token has Contents: Read and write, which is what the push needed. Authentication and repo scoping were fine all along.
+
+Stage Summary:
+- origin/main is now fully up to date: the Supabase Postgres production path (derived pg schema, committed migrations, dialect-aware client generation, backups D-106/D-107, deploy/SUPABASE.md, scripts/local-pg.mjs, scripts/verify-pg.ts) and both worklog entries are on the remote.
+- Nothing remains unpushed. The three-commit gap accumulated across two PAT failures and two context resets is closed.
+- Housekeeping note: the PAT was used one-shot only (not written to git config or credential store); it remains valid for future one-shot pushes until its expiry/revocation.
