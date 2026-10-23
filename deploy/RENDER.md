@@ -37,33 +37,76 @@ already does TLS/proxy/SSE; its security headers are baked into
 
 ---
 
+## 0. Free tier vs paid tier (read first)
+
+There are two Render paths for this app. The blueprint at the repo root
+is currently the **FREE-tier** variant (D-108):
+
+| | Paid (`0.5c-512mb` + disk) | Free (current blueprint) |
+|---|---|---|
+| Uploads | persistent disk `/data/uploads` | **Supabase Storage** (`STORAGE_PROVIDER=supabase`, D-108) |
+| Migrations | `preDeployCommand` on every deploy | **paid-only** — run `bunx prisma migrate deploy --schema prisma/schema.postgres.prisma` ONCE locally against the Supabase session-pooler URL before first sync |
+| Seeding | service → Shell → `bun prisma/seed.ts` | **no Shell on free** — run `bun prisma/seed.ts` locally with `DATABASE_URL` pointed at Supabase |
+| Sweeps | two Render cron services | **Render cron has no free plan** — cron-job.org (free), §3 |
+| Sleeps | never | after 15 min idle — keep-alive pinger every 10 min (§3); a missed ping only delays webhooks (Paystack retries ≤ 72 h) |
+| Health probe | disk write round-trip | Supabase upload+read+delete probe (same `/api/health` contract) |
+
+Free-tier prerequisites (once, before the first sync):
+
+1. Supabase project (`deploy/SUPABASE.md` §1) + connection string (§2).
+2. **Two Storage buckets** — Supabase dashboard → Storage → New bucket:
+   `e-tailor-public` (**tick** "Public bucket" — public reads) and
+   `e-tailor-private` (leave it private). Object paths mirror the
+   disk layout (`<kind>/<name>`), but every read still flows through the
+   app's `/api/files/*` permission layer — bucket URLs are never exposed.
+3. Grab **Project URL** + **service_role key** (Project Settings → API)
+   for the blueprint prompts `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`
+   (server-side only — the service_role key bypasses row-level security).
+4. `bunx prisma migrate deploy --schema prisma/schema.postgres.prisma`
+   locally (DATABASE_URL = session pooler).
+5. Optionally seed locally (see §2).
+
+Switching back to the paid tier later: attach a disk, set
+`STORAGE_PROVIDER=disk` (+ `UPLOAD_DIR=/data/uploads`), add the two cron
+services from git history — no code changes, the provider seam (D-022)
+absorbs it. Existing Supabase-Storage objects do NOT migrate themselves:
+copy them (dashboard download / `mc`-style S3 tool) into `/data/uploads`
+if any were created on free before switching.
+
 ## 1. Deploy (first time)
 
 1. **Push** this repo to GitHub (done — `main`).
 2. Render Dashboard → **New + → Blueprint** → select the `e-tailor` repo.
-   Render reads `render.yaml` and proposes: one web service + two cron jobs.
+   Render reads `render.yaml` and proposes: one web service (the FREE
+   blueprint has no cron services — sweeps run via cron-job.org, §3).
 3. Fill the prompted secrets (`sync: false` values):
    - `DATABASE_URL` → the **Supabase session-pooler URL** — create the
      project first and paste the exact string from **SUPABASE.md §2**
      (never the transaction-pooler or IPv6-only direct URL)
    - `NEXTAUTH_URL` → `https://e-tailor.onrender.com` (adjust if Render
      suffixes the subdomain; update again when you add a custom domain)
-   - `CRON_SECRET` → generate once (`openssl rand -hex 32`), paste the
+   - `CRON_SECRET` → generate once (`openssl rand -hex 32`); on the FREE
+     blueprint it is prompted once (the web service) and the same value
+     goes into the cron-job.org Bearer headers (§3); on PAID, paste the
      **same value in all three prompts** (web + both cron jobs)
    - `PAYSTACK_SECRET_KEY` → leave empty for a staging boot (dev simulator
      stands in, D-gap: key presence gates it, not NODE_ENV); LIVE key
      before real orders
    - `SENTRY_DSN` → empty is fine (runtime-only, zero footprint, D-098)
+   - `SUPABASE_URL` → Project URL from Supabase Project Settings → API
+     (e.g. `https://<ref>.supabase.co`)
+   - `SUPABASE_SERVICE_ROLE_KEY` → the **service_role** key from the same
+     page — server-side only, never the anon key
 4. **Apply.** Build ≈ 3–6 min (`bun install` → `prisma generate --schema
-   prisma/schema.postgres.prisma` → `next build` →
-   `preDeployCommand` creates `/data` dirs + applies the committed
-   migrations to Supabase). The build logs will show two benign warnings —
+   prisma/schema.postgres.prisma` → `next build`). On the FREE tier there
+   is no `preDeployCommand` — migrations were applied locally in §0 step 4.
+   The build logs will show two benign warnings —
    `[categories] prerender skipped` and `[sitemap] catalogue queries
    unavailable` — because the build runs **without the DB**; both routes
    are DB-tolerant since D-105 and fill in at request time.
 5. Verify: `https://<your-subdomain>.onrender.com/api/health` → **200**
    `{"status":"ok", …}`. This checks DB reachability (Supabase), the
-   ledger-balance invariant, and uploads writability — a money tripwire,
+   ledger-balance invariant, and storage writability — a money tripwire,
    not a ping. The health check also pings Supabase every few seconds,
    which keeps a free-tier project from ever hitting the 7-day
    inactivity pause (SUPABASE.md §8).
@@ -88,12 +131,16 @@ Prisma client was never generated (a missing build step, not a code bug).
 
 ## 2. First boot: data
 
-`preDeployCommand` runs `prisma migrate deploy --schema
-prisma/schema.postgres.prisma` on every deploy — committed migrations only
-(D-106; no more `db push`). The database starts **empty**: no categories,
-no tailors, no users. Choose one:
+Migrations were applied **locally** on the free tier (§0 step 4 —
+`preDeployCommand` is paid-only; on paid, it runs `prisma migrate deploy
+--schema prisma/schema.postgres.prisma` on every deploy — committed
+migrations only, D-106; no more `db push`). The database starts
+**empty**: no categories, no tailors, no users. Choose one:
 
-- **Demo state** — service → **Shell** tab → `bun prisma/seed.ts`. This is
+- **Demo state (free tier)** — run the seed locally with `DATABASE_URL`
+  pointed at the Supabase session pooler: `bunx prisma migrate deploy
+  --schema prisma/schema.postgres.prisma` (idempotent) then
+  `bun prisma/seed.ts`. This is
   the full demo catalogue + the three demo accounts (`0800000001` admin,
   `0800000002` Amaka, `08012345678` Ngozi). ⚠️ Re-running the seed rotates
   user ids and invalidates existing sign-in sessions — run it once.
@@ -107,7 +154,23 @@ no tailors, no users. Choose one:
 
 ## 3. Cron jobs
 
-Two cron services mirror the systemd timers at `*/15 * * * *`:
+Two sweep routes must fire every 15 min. On the **FREE tier** there are
+no Render cron services — use **cron-job.org** (free): create three jobs,
+each a GET with header `Authorization: Bearer <CRON_SECRET>` (Jobs →
+Advanced → Headers), pointing at `https://<your-subdomain>.onrender.com`:
+
+| cron-job.org job | URL | Schedule |
+|---|---|---|
+| keep-alive | `/api/health` | every 10 min (prevents the 15-min sleep) |
+| order sweeps | `/api/cron/order-sweeps` | every 15 min |
+| payout sweep | `/api/cron/payout-sweep` | every 15 min |
+
+Non-2xx marks the run failed in cron-job.org's history — alert there if
+you care. Any external scheduler works the same way (GitHub Actions,
+UptimeRobot) — the routes only need the Bearer secret.
+
+On the **PAID tier**, two Render cron services mirror the systemd timers
+(`*/15 * * * *`), equivalent to the cron-job.org sweep jobs above:
 
 | Service | Route | Does |
 |---|---|---|
@@ -224,4 +287,7 @@ the rest in the dashboard **Environment** tab as needed — notable ones:
 with `OTP_DEV_MODE=false`), `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` +
 `EMAIL_FROM`, `DEFAULT_COMMISSION_BPS`, `AUTORELEASE_HOURS`,
 `ORDER_SLA_HOURS`, `PAYOUT_*`, `PERF_*`, `SENTRY_ENVIRONMENT`. Never set
-`DEV_WEBHOOK_SECRET` in production.
+`DEV_WEBHOOK_SECRET` in production. On the free tier the blueprint also
+sets `STORAGE_PROVIDER=supabase` + `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`
+(D-108 — uploads live in Supabase Storage; bucket names default to
+`e-tailor-public`/`e-tailor-private`).

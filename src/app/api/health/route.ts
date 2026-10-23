@@ -7,21 +7,20 @@
  *             (src/lib/ledger.ts ledgerBalances). If this ever fails the
  *             money story is broken and the platform should page someone,
  *             not serve traffic as if nothing happened.
- *   uploads — the upload root is writable (probe file round-trip); KYC +
- *             portfolio writes fail opaquely to users if it isn't.
+ *   uploads — storage is writable (probe round-trip, D-108): disk root
+ *             probe file, or a Supabase Storage upload+read+delete when
+ *             STORAGE_PROVIDER=supabase. KYC + portfolio writes fail
+ *             opaquely to users if it isn't.
  *
  * 200 + {"status":"ok"} when all pass; 503 + per-check detail otherwise.
  * External uptime monitors should alert on anything but 200.
  * no-store: a cached health answer is a lie.
  */
-import { promises as fs } from "node:fs"
-import path from "node:path"
-
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
 import { ledgerBalances } from "@/lib/ledger"
-import { uploadRoot } from "@/lib/storage"
+import { probeStorage } from "@/lib/storage"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -57,20 +56,7 @@ async function checkLedger(): Promise<CheckResult> {
 }
 
 async function checkUploads(): Promise<CheckResult> {
-  const t0 = Date.now()
-  const dir = uploadRoot()
-  try {
-    const probe = path.join(dir, `.health-probe-${Date.now()}`)
-    await fs.writeFile(probe, "ok")
-    await fs.unlink(probe)
-    return { ok: true, ms: Date.now() - t0, detail: dir }
-  } catch (err) {
-    return {
-      ok: false,
-      ms: Date.now() - t0,
-      detail: `${dir}: ${(err as Error).message}`,
-    }
-  }
+  return probeStorage() // provider-aware since D-108 (disk root / Supabase Storage)
 }
 
 export async function GET() {

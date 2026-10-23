@@ -690,3 +690,20 @@ Stage Summary:
 - origin/main is now fully up to date: the Supabase Postgres production path (derived pg schema, committed migrations, dialect-aware client generation, backups D-106/D-107, deploy/SUPABASE.md, scripts/local-pg.mjs, scripts/verify-pg.ts) and both worklog entries are on the remote.
 - Nothing remains unpushed. The three-commit gap accumulated across two PAT failures and two context resets is closed.
 - Housekeeping note: the PAT was used one-shot only (not written to git config or credential store); it remains valid for future one-shot pushes until its expiry/revocation.
+
+---
+Task ID: render-free-port
+Agent: main
+Task: Port the app to the Render FREE tier after the user hit paid-only walls (no disk on free, cron lost the free plan, preDeployCommand is paid-only) — user chose Render free over Vercel/Oracle.
+
+Work Log:
+- Design: keep the D-022 promise — swap the storage BACKEND behind `saveBuffer`/`readStored`/`deleteStored`, zero call-site changes. `STORAGE_PROVIDER` env selects `disk` (default, unchanged) or `supabase` (Supabase Storage REST: plain fetch + service_role key, x-upsert uploads, 30s timeout — zero new deps). Public kinds (portfolio/listing/review) -> `e-tailor-public`, private kinds (kyc/milestone/chat/dispute) -> `e-tailor-private`; object key mirrors the disk layout (`<kind>/<name>`), so DB paths and all HMAC signed-URL logic are provider-independent. Config validated lazily (never at module import — D-107 lesson).
+- `/api/health` uploads check is now `probeStorage()` (D-108): disk write-probe (gained first-boot mkdir tolerance) or Supabase upload+read+delete round trip — the money tripwire keeps its meaning on both tiers.
+- Verification: wrote `scripts/verify-storage.ts` — a faithful local mock of the Supabase Storage REST protocol (status codes + JSON error bodies, auth, x-upsert semantics). 21/21 PASS: bucket routing, round-trips byte-equal, 404->null, traversal guard, delete idempotence, wrong-key 401 -> throw, config guards, disallowed MIME, probes on both providers. Gates: tsc 0 errors in src/+scripts/, eslint clean on changed files, check-env contract holds (new vars documented in both templates), production build green (39/39 pages), standalone smoke: /api/health 200 all-green after the probe mkdir fix.
+- render.yaml rewritten for FREE: one web service (plan free, frankfurt), no disk / no cron services / no preDeployCommand; envVars add STORAGE_PROVIDER=supabase + SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (sync:false); ASCII-only env comments (the Render validation lesson). Sweeps + keep-alive move to cron-job.org (RENDER.md §3 has the exact 3-job table with Bearer headers).
+- deploy/RENDER.md: new §0 (free vs paid table, prerequisites incl. the two Storage buckets + local migrate/seed, tier-switch path), §1/§2/§3/§10 de-staled. DECISIONS D-108 appended.
+- Fixed a TS 5.7 quirk en route: fetch body param typed `BodyInit` (Uint8Array<ArrayBufferLike> isn't BodyInit), plus a self-inflicted edit collision in saveBuffer (duplicate line) caught by immediate re-read.
+
+Stage Summary:
+- The app now deploys on Render FREE at $0/month (web free + Supabase Postgres free + Supabase Storage free + cron-job.org free). Paid-tier path preserved: flip STORAGE_PROVIDER=disk + attach disk + restore cron services — config only, no code.
+- Unpushed: this commit (blocked on one-shot PAT usage in the next push).

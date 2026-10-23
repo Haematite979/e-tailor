@@ -1720,3 +1720,38 @@ fresh clone, manual Render service, CI.
 **Rule mirrors `dbDialect` in `src/lib/db.ts`** — the two must never disagree;
 both treat `file:` as SQLite-default and `postgres://` as the derived-schema
 path, and both refuse anything else.
+
+## D-108 · Post-spec · Render FREE-tier path: uploads move to Supabase Storage behind the D-022 provider seam
+**Decision:** `src/lib/storage.ts` gains a second provider selected by
+`STORAGE_PROVIDER` (`disk` default | `supabase`). The supabase provider
+implements the same three-call surface (`saveBuffer` / `readStored` /
+`deleteStored`) against the Supabase Storage REST API — zero new
+dependencies (plain `fetch`, service_role key auth, `x-upsert` on
+uploads, 30 s timeout). Public kinds (portfolio/listing/review) map to
+`SUPABASE_BUCKET_PUBLIC` (default `e-tailor-public`), private kinds
+(kyc/milestone/chat/dispute) to `SUPABASE_BUCKET_PRIVATE` (default
+`e-tailor-private`); the object key mirrors the disk layout
+(`<kind>/<name>`), so DB-stored `/api/files/<kind>/<name>` paths and all
+signed-URL logic are unchanged under both providers — call sites don't
+change (the D-022 promise, kept). Config is validated lazily (never at
+module import) so a missing env can't recreate the D-107
+"Failed to collect page data" build failure.
+**Why:** the Render free tier has no persistent disks and its cron
+services lost the free plan, so the paid blueprint (disk +
+`preDeployCommand` + cron services) cannot run there. Free + Supabase
+Storage + external keep-alive/sweeps (cron-job.org) is the $0 path:
+web service always awake (pinger every 10 min beats the 15-min
+spin-down, and Paystack retries webhooks ≤ 72 h regardless), sweeps hit
+the same CRON_SECRET routes, migrations run once locally (preDeployCommand
+is paid-only). The `/api/health` uploads check is now `probeStorage()`
+(provider-aware: disk write-probe or Supabase upload+read+delete round
+trip) so the money tripwire keeps its meaning on both tiers.
+**Constraints accepted on free:** 512 MB RAM, ephemeral local disk
+(backups of uploads live in Supabase; `scripts/backup.ts` remains the
+VM/paid path), keep-alive is a tolerated-but-gray practice. Switching
+tiers later is config-only (`STORAGE_PROVIDER` flip + disk attach);
+existing Storage objects don't self-migrate (documented in RENDER.md §0).
+**Verified:** `bun scripts/verify-storage.ts` — a local mock of the
+Supabase Storage REST protocol proves both providers against the same
+interface contract (round-trips, bucket routing, 404→null, traversal
+guards, auth failure, config guards, probes).
