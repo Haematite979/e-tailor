@@ -720,3 +720,20 @@ Work Log:
 
 Stage Summary:
 - Code/deploy work for the Render FREE tier is 100% complete and pushed. Remaining items are all user-side: rotate Supabase DB password + CRON_SECRET (leak follow-up), create the two Storage buckets, run migrate+seed once against Supabase (commands delivered; I can run them if the user pastes the session-pooler URL), re-run the Render Blueprint, create 3 cron-job.org jobs.
+
+---
+Task ID: supabase-migrate-seed
+Agent: main
+Task: Run the one-time free-tier DB setup against the user's Supabase project (user pasted the session-pooler URL) — migrate + seed + close the seed-image gap.
+
+Work Log:
+- Pre-flight: confirmed prisma/migrations (0001_init + lock), pg schema committed, seed needs no extra env, uploads/ gitignored. Noted the project is now aws-1-eu-central-1 (Frankfurt — matches the Render region) and the pasted password was already URL-encoded (rotation done).
+- Generated the pg client (schema.postgres.prisma), ran `prisma migrate deploy` against the session-pooler URL (inline env, never persisted): 0001_init applied successfully.
+- Seeded against Supabase: 8 categories, 9 users, 5 tailors (3 ACTIVE / 1 PENDING_REVIEW / 1 DRAFT dual-role), 7 listings, 14 portfolio items, 22 historical orders, 20 reviews (+1 hidden), 104->138 ledger lines, 5+1 payouts, 2 disputes, 3 coupons, commission setting, review report. Verified: users=9 listings=7 orders=24 ledgerLines=138.
+- Image audit: portfolio/listing imagery = static SVGs in public/img (provider-independent, fine on Render). ONLY 2 seeded KYC PNGs went through saveBuffer -> local disk uploads/kyc/ — those two would 404 on Render's admin KYC page.
+- Wrote scripts/sync-uploads-to-supabase.ts: disk -> Supabase Storage one-shot (same <kind>/<name> object keys, FILENAME_RE filter, upsert + GET byte-verify, --dry-run, --root). Dry-run green (2 files -> e-tailor-private/kyc/), tsc clean for the script.
+- Restored the SQLite client afterwards (local dev state preserved).
+- SECURITY: user's pasted pooler URL used inline only — never written to .env, git, or this log.
+
+Stage Summary:
+- Supabase DB is fully migrated + seeded and ready for the Render Blueprint. Remaining gap is 2 demo KYC files: when the user supplies SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (same values they paste into Render), one `bun scripts/sync-uploads-to-supabase.ts` run finishes the demo. Unpushed: this commit (push follows immediately).
