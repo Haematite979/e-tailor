@@ -767,3 +767,16 @@ Work Log:
 
 Stage Summary:
 - If the 502 persists after the new deploy, the next diagnostic is the dashboard Logs/Events (deploy Live vs Failed + last ~30 log lines): health-check 503 paths (DATABASE_URL typo / storage key wrong) would show there. HOSTNAME=0.0.0.0 is the highest-probability fix and zero-risk.
+
+---
+Task ID: render-live
+Agent: main
+Task: Confirm first successful Render free-tier deploy after the HOSTNAME=0.0.0.0 fix.
+
+Work Log:
+- User reported "it deployed successfully" after the 72ab4be push auto-deployed.
+- Verified from outside: /api/health = {"status":"ok"} with all three checks green — db (19ms, Supabase Postgres), ledger invariant (debits === credits), uploads (supabase:e-tailor-private — the apikey-header fix confirmed working live). Root page HTTP 200.
+- HOSTNAME=0.0.0.0 was the fix for the fast-502: Next standalone bound to the container hostname without it.
+
+Stage Summary:
+- THE APP IS LIVE at https://e-tailor.onrender.com on the Render FREE tier ($0/mo): Render free web + Supabase Postgres free + Supabase Storage free + cron-job.org (pending setup). Full staging demo seeded and reachable. Remaining user items: 3 cron-job.org jobs (keep-alive 10min /api/health + 2 sweeps 15min with Bearer CRON_SECRET), revoke the GitHub PAT, demo accounts 0800000001/0800000002/08012345678.
