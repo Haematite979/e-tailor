@@ -707,3 +707,16 @@ Work Log:
 Stage Summary:
 - The app now deploys on Render FREE at $0/month (web free + Supabase Postgres free + Supabase Storage free + cron-job.org free). Paid-tier path preserved: flip STORAGE_PROVIDER=disk + attach disk + restore cron services — config only, no code.
 - Unpushed: this commit (blocked on one-shot PAT usage in the next push).
+
+---
+Task ID: render-free-verify
+Agent: main
+Task: "do everything and tell me the keys i need" — confirm the Render FREE-tier port is complete/pushed, run final sanity gates, deliver the key list + cron-job.org steps.
+
+Work Log:
+- Verified remote sync: ls-remote (one-shot credential) shows refs/heads/main = f82891c = local HEAD — the free-tier port commit IS on GitHub; working tree clean.
+- Re-ran gates on the pushed state: scripts/verify-storage.ts PASSED (both providers honor the D-022 surface), check-env contract holds (no drift), tsc clean in src/+scripts/ (only pre-existing Playwright type mismatches in tests/e2e/*.spec.ts remain — excluded from next build, not a deploy blocker).
+- Confirmed nothing was left uncommitted: storage.ts supabase provider, free render.yaml, RENDER.md runbook, env templates, D-108 all in f82891c.
+
+Stage Summary:
+- Code/deploy work for the Render FREE tier is 100% complete and pushed. Remaining items are all user-side: rotate Supabase DB password + CRON_SECRET (leak follow-up), create the two Storage buckets, run migrate+seed once against Supabase (commands delivered; I can run them if the user pastes the session-pooler URL), re-run the Render Blueprint, create 3 cron-job.org jobs.
