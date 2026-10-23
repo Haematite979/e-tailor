@@ -72,5 +72,11 @@ services:
       # Staging defaults (flip in the dashboard for launch).
       - key: OTP_DEV_MODE
         value: "true"
+      # Next standalone server.js binds to $HOSTNAME when the env var is
+      # set; Render containers set it to the instance hostname, which the
+      # edge proxy cannot reach -> fast 502. Pin to all interfaces (the
+      # server.js fallback that Render's proxy expects).
+      - key: HOSTNAME
+        value: 0.0.0.0
       - key: TZ
         value: Africa/Lagos

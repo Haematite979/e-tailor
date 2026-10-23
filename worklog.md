@@ -753,3 +753,17 @@ Work Log:
 
 Stage Summary:
 - Demo state on Supabase is now COMPLETE: schema migrated, demo data seeded, both buckets correct, seeded KYC files in place, privacy verified. The apikey+Bearer fix (b6822aa successor) is the last deploy-blocking code change; without it Render uploads/probe would 403. Remaining user actions: re-run Blueprint (keys list delivered), 3 cron-job.org jobs, revoke PAT.
+
+---
+Task ID: render-502-hostname
+Agent: main
+Task: Diagnose user's HTTP 502 on the first Render deploy (e-tailor.onrender.com).
+
+Work Log:
+- Remote probe: fast (0.5s) 502 with x-render-origin-server: Render — edge knows the service, nothing healthy behind it (not a timeout, not a wrong subdomain).
+- Ruled out bun-on-native-runtime (Render docs + Bun's own Render guide confirm bun ships on the Node native runtime).
+- Root-cause candidate confirmed in the generated .next/standalone/server.js (read locally, line 9): `const hostname = process.env.HOSTNAME || '0.0.0.0'` — Render containers set HOSTNAME to the instance hostname; server.js then binds to that instead of all interfaces, so the edge proxy connects to nothing -> fast 502. The documented Next-standalone gotcha; NODE_ENV was verified already handled (server.js line 5 sets production).
+- Fix pushed: render.yaml envVars add HOSTNAME=0.0.0.0 (ASCII-only comment per the blueprint validation lesson). Blueprint auto-deploy picks it up.
+
+Stage Summary:
+- If the 502 persists after the new deploy, the next diagnostic is the dashboard Logs/Events (deploy Live vs Failed + last ~30 log lines): health-check 503 paths (DATABASE_URL typo / storage key wrong) would show there. HOSTNAME=0.0.0.0 is the highest-probability fix and zero-risk.
