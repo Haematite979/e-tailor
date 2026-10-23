@@ -119,6 +119,9 @@ for (const t of tasks) {
       {
         method: "POST",
         headers: {
+          // apikey + Bearer — new sb_secret_* keys require the apikey header
+          // on current Storage builds (Bearer alone 403s, live-verified).
+          apikey: SERVICE_KEY,
           Authorization: `Bearer ${SERVICE_KEY}`,
           "Content-Type": mime,
           "x-upsert": "true",
@@ -137,7 +140,12 @@ for (const t of tasks) {
     const got = await fetch(
       `${SUPABASE_URL}/storage/v1/object/${t.bucket}/${t.kind}/${t.name}`,
       {
-        headers: { Authorization: `Bearer ${SERVICE_KEY}` },
+        headers: {
+          // apikey + Bearer — new sb_secret_* keys require the apikey header
+          // on current Storage builds (Bearer alone 403s, live-verified).
+          apikey: SERVICE_KEY,
+          Authorization: `Bearer ${SERVICE_KEY}`,
+        },
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
       },

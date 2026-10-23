@@ -737,3 +737,19 @@ Work Log:
 
 Stage Summary:
 - Supabase DB is fully migrated + seeded and ready for the Render Blueprint. Remaining gap is 2 demo KYC files: when the user supplies SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (same values they paste into Render), one `bun scripts/sync-uploads-to-supabase.ts` run finishes the demo. Unpushed: this commit (push follows immediately).
+
+---
+Task ID: supabase-storage-sync
+Agent: main
+Task: Sync the 2 seeded KYC files to Supabase Storage (user supplied SUPABASE_URL + sb_secret key) — and fix the live-discovered apikey-header incompatibility.
+
+Work Log:
+- First key the user pasted was sb_publishable_* (browser-safe anon equivalent) — flagged it, no harm (designed to be public); user then supplied the correct sb_secret_* key.
+- Live probes: both buckets exist and are correctly configured (e-tailor-public public=true, e-tailor-private public=false — user created them).
+- CRITICAL LIVE FIND: this project's Storage build rejects Bearer-only auth for sb_secret_* keys — 403 "Invalid Compact JWS" on object PUT (reproduced via curl). The key is only recognised from the `apikey` header (supabase-js's standard pair). The D-108 provider (and the sync tool) sent Bearer only -> would have broken ALL uploads AND the /api/health storage probe on Render (deploy would never go healthy).
+- Fix: supabaseFetch (src/lib/storage.ts, the single storage/v1 touchpoint per grep) now sends apikey + Bearer; sync script's PUT + verify GET patched too (one malformed intermediate edit caught and corrected). Mock suite PASSED after the change (protocol mock unaffected).
+- Ran the real sync: 2/2 KYC PNGs uploaded + byte-verified into e-tailor-private/kyc/ (upsert = idempotent). Negative test: unauthenticated public GET on the private bucket -> "Bucket not found" (invisible from outside — correct).
+- Cleaned the curl .hdr-test.png probe object.
+
+Stage Summary:
+- Demo state on Supabase is now COMPLETE: schema migrated, demo data seeded, both buckets correct, seeded KYC files in place, privacy verified. The apikey+Bearer fix (b6822aa successor) is the last deploy-blocking code change; without it Render uploads/probe would 403. Remaining user actions: re-run Blueprint (keys list delivered), 3 cron-job.org jobs, revoke PAT.

@@ -164,6 +164,11 @@ async function supabaseFetch(
     {
       method,
       headers: {
+        // apikey + Bearer (what supabase-js sends): legacy JWT keys accept
+        // either, but the NEW sb_secret_* keys are only recognised from the
+        // `apikey` header on current Storage builds — Bearer alone 403s with
+        // "Invalid Compact JWS" (found live against lblmvrebnegztksjflxd).
+        apikey: cfg.key,
         Authorization: `Bearer ${cfg.key}`,
         ...(method === "POST"
           ? {
