@@ -40,7 +40,6 @@ services:
     # Supabase DB over the session pooler — idempotent on every deploy.
     preDeployCommand: mkdir -p /data/uploads /data/backups && bunx prisma migrate deploy --schema prisma/schema.postgres.prisma
     startCommand: bun .next/standalone/server.js
-    maxShutdownDelaySeconds: 60
     disk:
       name: e-tailor-data
       mountPath: /data     # uploads + backup archives live here; survives
@@ -50,38 +49,35 @@ services:
     # only (re-running rotates user ids — read deploy/RENDER.md §2 first):
     # initialDeployHook: bun prisma/seed.ts
     envVars:
-      # ── the database is Supabase Postgres (D-106) ──
-      # Paste the SESSION POOLER URL at the sync prompt (never transaction
-      # 6543 — prepared statements + migrate advisory locks break; never the
-      # IPv6-only direct URL). Exact shape: deploy/SUPABASE.md §2.
+      # DATABASE_URL: Supabase session-pooler URL (D-106, SUPABASE.md S2)
+      # Never the transaction pooler (port 6543) or the IPv6-only direct URL.
       - key: DATABASE_URL
         sync: false
       - key: UPLOAD_DIR
         value: /data/uploads
       - key: BACKUP_DIR
         value: /data/backups
-      # ── generated once on first sync, visible in the dashboard ──
-      - key: NEXTAUTH_SECRET   # rotating this signs everyone out
+      # Auto-generated on first sync (visible in dashboard afterward)
+      - key: NEXTAUTH_SECRET
         generateValue: true
       - key: OTP_PEPPER
         generateValue: true
       - key: DELIVERY_CODE_SECRET
         generateValue: true
-      # ── prompted at first sync ──
-      - key: NEXTAUTH_URL  # https://e-tailor.onrender.com — or your custom
-        sync: false        # domain once added (then update this + restart)
-      - key: CRON_SECRET   # SAME value in all three services below
+      # Prompted at first sync (same value in all three services)
+      - key: NEXTAUTH_URL
         sync: false
-      - key: PAYSTACK_SECRET_KEY  # empty = dev simulator (staging boot);
-        sync: false               # LIVE key before real orders
-      - key: SENTRY_DSN    # empty = zero monitoring footprint (D-098)
+      - key: CRON_SECRET
         sync: false
-      # ── sensible defaults — flip for launch ──
-      - key: OTP_DEV_MODE  # true = OTP codes shown in the UI (demo boot).
-        value: "true"      # For launch: set false here or in the dashboard,
-                           # add SMS_PROVIDER=termii + TERMII_* keys.
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      # Staging defaults (flip for launch in dashboard)
+      - key: OTP_DEV_MODE
+        value: "true"
       - key: TZ
-        value: Africa/Lagos  # business-day semantics (payout weekday, SLA)
+        value: Africa/Lagos
 
   # ── sweep cron jobs (stand-ins for the systemd timers) ───────────────────
   # Same CRON_SECRET-guarded HTTP routes as bun scripts/run-sweeps.ts.
@@ -89,9 +85,7 @@ services:
     name: e-tailor-sweep-orders
     runtime: node
     region: frankfurt
-    plan: free            # draws on the 750 free instance-hours/month; if
-                          # the sync rejects free for cron, use 0.5c-512mb
-                          # (both jobs ≈ $1/mo total at 15-min cadence)
+    plan: starter
     schedule: "*/15 * * * *"
     buildCommand: "true"  # nothing to build — bun is on the runtime PATH
     startCommand: >-
@@ -102,14 +96,14 @@ services:
           type: web
           name: e-tailor
           property: host
-      - key: CRON_SECRET   # SAME value as the web service
+      - key: CRON_SECRET
         sync: false
 
   - type: cron
     name: e-tailor-sweep-payouts
     runtime: node
     region: frankfurt
-    plan: free
+    plan: starter
     schedule: "*/15 * * * *"
     buildCommand: "true"
     startCommand: >-
@@ -120,5 +114,5 @@ services:
           type: web
           name: e-tailor
           property: host
-      - key: CRON_SECRET   # SAME value as the web service
+      - key: CRON_SECRET
         sync: false
