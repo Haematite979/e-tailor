@@ -7,6 +7,7 @@ import { ArrowLeftIcon, InfoIcon, ShieldCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { SigninDoodles } from "@/components/doodles"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { normalizeNgPhone, formatPhoneForDisplay } from "@/lib/phone"
@@ -127,10 +128,11 @@ export function SignInForm({
   }
 
   return (
-    <div className="rise flex flex-col gap-6">
-      <div className="flex flex-col gap-2 text-center">
+    <div className="rise relative flex flex-col gap-6">
+      <SigninDoodles />
+      <div className="relative flex flex-col gap-2 text-center">
         <h1 className="font-display text-h2">
-          {step === "phone" ? "Welcome to E-Tailor" : "Enter your code"}
+          {step === "phone" ? "Welcome to Fitisha" : "Enter your code"}
         </h1>
         <p className="text-body text-muted-foreground">
           {step === "phone"

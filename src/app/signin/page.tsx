@@ -12,7 +12,7 @@ import { isDevDelivery } from "@/lib/sms"
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to E-Tailor with your phone number.",
+  description: "Sign in to Fitisha with your phone number.",
 }
 
 export default async function SignInPage({

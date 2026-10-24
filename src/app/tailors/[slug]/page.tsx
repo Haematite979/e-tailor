@@ -143,7 +143,7 @@ export default async function StorefrontPage({
                   </span>
                 </span>
               ) : (
-                <span>New on E-Tailor</span>
+                <span>New on Fitisha</span>
               )}
               {store.responseMinutesAvg != null ? (
                 <span className="flex items-center gap-1">

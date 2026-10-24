@@ -26,7 +26,7 @@ class ResendEmailProvider implements EmailProvider {
 
   async send({ to, subject, text }: { to: string; subject: string; text: string }) {
     const apiKey = process.env.RESEND_API_KEY
-    const from = process.env.EMAIL_FROM ?? "E-Tailor <notifications@e-tailor.ng>"
+    const from = process.env.EMAIL_FROM ?? "Fitisha <notifications@fitisha.ng>"
     if (!apiKey) throw new Error("RESEND_API_KEY is not set")
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",

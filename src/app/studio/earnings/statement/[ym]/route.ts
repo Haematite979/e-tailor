@@ -42,7 +42,7 @@ export async function GET(
 
   const stmt = await buildStatement(db, tailor.id, month.year, month.month)
   const csv = statementCsv(stmt, tailor.businessName)
-  const filename = `e-tailor-statement-${ym}.csv`
+  const filename = `fitisha-statement-${ym}.csv`
 
   return new NextResponse(csv, {
     status: 200,

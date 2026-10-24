@@ -24,23 +24,23 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL ?? "http://localhost:3000"),
   title: {
-    default: "E-Tailor — Trusted tailors, made to measure",
-    template: "%s · E-Tailor",
+    default: "Fitisha — Trusted tailors, made to measure",
+    template: "%s · Fitisha",
   },
   description:
     "Nigeria's trusted marketplace for custom tailoring and alterations. Browse verified tailors, pay safely into escrow, and track your order to delivery.",
   keywords: ["tailor", "tailoring", "custom clothes", "alterations", "Nigeria", "escrow"],
   openGraph: {
-    title: "E-Tailor — Trusted tailors, made to measure",
+    title: "Fitisha — Trusted tailors, made to measure",
     description:
       "Browse verified tailors, pay safely into escrow, and track your order to delivery.",
     type: "website",
-    siteName: "E-Tailor",
-    images: [{ url: "/og-default.png", width: 1200, height: 630, alt: "E-Tailor — trusted tailors, made to measure" }],
+    siteName: "Fitisha",
+    images: [{ url: "/og-default.png", width: 1200, height: 630, alt: "Fitisha — trusted tailors, made to measure" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "E-Tailor — Trusted tailors, made to measure",
+    title: "Fitisha — Trusted tailors, made to measure",
     description:
       "Browse verified tailors, pay safely into escrow, and track your order to delivery.",
     images: ["/og-default.png"],

@@ -33,7 +33,7 @@ export function Logo({ className }: { className?: string }) {
         <circle cx="23" cy="9" r="1.6" fill="currentColor" />
       </svg>
       <span className="font-display text-xl font-extrabold tracking-tight text-foreground">
-        E&#8209;Tailor
+        Fitisha
       </span>
     </span>
   )

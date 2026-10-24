@@ -916,7 +916,7 @@ export function OnboardingWizard({
                       </p>
                       <p>
                         <strong className="text-foreground">Commission.</strong>{" "}
-                        E-Tailor deducts a platform commission from each
+                        Fitisha deducts a platform commission from each
                         completed order (shown per order before you accept).
                       </p>
                       <p>

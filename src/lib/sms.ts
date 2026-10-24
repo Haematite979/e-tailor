@@ -34,7 +34,7 @@ class TermiiSmsProvider implements SmsProvider {
 
   async deliverOtp(phone: string, code: string) {
     const apiKey = process.env.TERMII_API_KEY
-    const sender = process.env.TERMII_SENDER_ID ?? "E-Tailor"
+    const sender = process.env.TERMII_SENDER_ID ?? "Fitisha"
     if (!apiKey) throw new Error("TERMII_API_KEY is not set")
     const res = await fetch("https://api.ng.termii.com/api/sms/send", {
       method: "POST",
@@ -42,7 +42,7 @@ class TermiiSmsProvider implements SmsProvider {
       body: JSON.stringify({
         to: phone,
         from: sender,
-        sms: `Your E-Tailor code is ${code}. It expires in 10 minutes.`,
+        sms: `Your Fitisha code is ${code}. It expires in 10 minutes.`,
         type: "plain",
         channel: "generic",
         api_key: apiKey,
@@ -54,7 +54,7 @@ class TermiiSmsProvider implements SmsProvider {
 
   async sendMessage(phone: string, text: string) {
     const apiKey = process.env.TERMII_API_KEY
-    const sender = process.env.TERMII_SENDER_ID ?? "E-Tailor"
+    const sender = process.env.TERMII_SENDER_ID ?? "Fitisha"
     if (!apiKey) throw new Error("TERMII_API_KEY is not set")
     const res = await fetch("https://api.ng.termii.com/api/sms/send", {
       method: "POST",

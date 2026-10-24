@@ -9,6 +9,7 @@ import {
 import { UiKitDemo } from "@/components/demo/ui-kit-demo"
 import { SearchBar } from "@/components/search/search-bar"
 import { RecentlyViewedStrip } from "@/components/recently-viewed"
+import { HeroDoodles, StitchDivider } from "@/components/doodles"
 import { TailorCard } from "@/components/tailor-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getCategoriesWithCounts, getTopTailors } from "@/lib/queries"
@@ -20,7 +21,7 @@ export default function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "E-Tailor",
+    name: "Fitisha",
     url: siteUrl,
     potentialAction: {
       "@type": "SearchAction",
@@ -52,8 +53,10 @@ export default function Home() {
 /* ------------------------------------------------------------------ */
 function Hero() {
   return (
-    <section className="border-b border-border bg-surface">
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-6 px-4 py-16 text-center sm:px-6 sm:py-24">
+    <section className="relative overflow-hidden border-b border-border bg-surface">
+      <HeroDoodles />
+      <StitchDivider className="absolute inset-x-0 bottom-3" />
+      <div className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center gap-6 px-4 py-16 text-center sm:px-6 sm:py-24">
         <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-4 py-1.5 text-small font-medium text-muted-foreground">
           <ShieldCheckIcon className="size-4 text-success" aria-hidden="true" />
           Escrow-protected tailoring marketplace

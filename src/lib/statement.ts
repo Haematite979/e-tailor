@@ -179,7 +179,7 @@ export function csvCell(value: string | number | null): string {
 /** CSV export of one statement month (spec 3.12's export habit, tailor-side). */
 export function statementCsv(stmt: Statement, businessName: string): string {
   const rows: (string | number | null)[][] = [
-    ["E-Tailor earnings statement"],
+    ["Fitisha earnings statement"],
     [businessName],
     [formatStatementMonth(stmt.year, stmt.month)],
     [],

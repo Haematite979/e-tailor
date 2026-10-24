@@ -780,3 +780,19 @@ Work Log:
 
 Stage Summary:
 - THE APP IS LIVE at https://e-tailor.onrender.com on the Render FREE tier ($0/mo): Render free web + Supabase Postgres free + Supabase Storage free + cron-job.org (pending setup). Full staging demo seeded and reachable. Remaining user items: 3 cron-job.org jobs (keep-alive 10min /api/health + 2 sweeps 15min with Bearer CRON_SECRET), revoke the GitHub PAT, demo accounts 0800000001/0800000002/08012345678.
+
+---
+Task ID: fitisha-rebrand-doodles
+Agent: main
+Task: Rebrand E-Tailor -> Fitisha (user's name pick) + add strategically placed tailoring-themed background doodles in the exact design-token palette.
+
+Work Log:
+- Domain availability pre-checked before the pick: fitisha.com confirmed UNREGISTERED via RDAP + fitisha.ng open (user chose Fitisha; ona.ng/uwe.ng/sewa.ng/hemline.ng also open, temi.ng taken).
+- New src/components/doodles.tsx (D-109): 9 tailoring doodle primitives (thread squiggle, running-stitch line, measuring tape, button, scissors, sparkle, needle, spool, dress form) + 4 composites (HeroDoodles, SigninDoodles, StitchDivider, FooterDoodles). All strokes use EXACT CSS vars (var(--accent)/--accent-text/--accent-strong/--text-muted) -> on-palette by construction, dark-theme aware; aria-hidden + pointer-events-none; corners-only placement (never behind body text).
+- Placements: hero cluster + stitch divider (home), sparkle/button accents (sign-in card), scissors/dress-form/spool flanking the footer rule.
+- Rebrand sweep via scripts/rebrand-fitisha.py: 24 asserted replacements across 18 files (metadata, logo wordmark, SMS/Email sender defaults, payout statement CSV + its check assertion, leakage banner copy, admin export + statement download filenames, geocode UA, OG generator text) — leftover scan: NONE. OG/apple-icon/favicon regenerated with the Fitisha wordmark.
+- Deliberately kept (live infra): Supabase bucket names, system@etailor.internal DB actor, Paystack customer id domain, etailor-pin class, __etailorBus global.
+- Gates: eslint clean, tsc clean in src/, production build green.
+
+Stage Summary:
+- App is now Fitisha everywhere users look. Push triggers auto-deploy; NEXTAUTH_URL subdomain remains e-tailor.onrender.com until the user registers fitisha.ng/.com and adds a custom domain (then update NEXTAUTH_URL + Paystack webhook URLs per RENDER.md §6).

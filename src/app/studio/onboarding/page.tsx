@@ -77,7 +77,7 @@ export default async function StudioOnboardingPage() {
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-h2">
-          {tailor ? "Finish your studio setup" : "Sell your craft on E-Tailor"}
+          {tailor ? "Finish your studio setup" : "Sell your craft on Fitisha"}
         </h1>
         <p className="text-body text-muted-foreground">
           {tailor

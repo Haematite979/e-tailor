@@ -203,7 +203,7 @@ export async function drivePayout(payoutId: string, actorId: string): Promise<"p
       amountMinor: payout.amountMinor,
       currency: payout.currency,
       recipientCode: payout.tailor.bank.providerRecipientCode,
-      reason: "E-Tailor earnings payout",
+      reason: "Fitisha earnings payout",
     })
   } catch (err) {
     if (err instanceof DuplicateTransferError) {

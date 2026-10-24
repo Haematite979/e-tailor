@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     url.searchParams.set("limit", "5")
 
     const res = await fetch(url, {
-      headers: { "User-Agent": "E-Tailor-onboarding/1.0 (contact: dev@etailor.local)" },
+      headers: { "User-Agent": "Fitisha-onboarding/1.0 (contact: dev@fitisha.local)" },
       signal: AbortSignal.timeout(6000),
     })
     if (!res.ok) throw new Error(`nominatim ${res.status}`)

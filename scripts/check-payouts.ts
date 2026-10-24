@@ -422,7 +422,7 @@ async function main() {
 
     const csv = statementCsv(stmt, 'Fix,ture "P"')
     check("csv escapes quotes", csv.includes('"Fix,ture ""P"""'))
-    check("csv header row", csv.startsWith("E-Tailor earnings statement"))
+    check("csv header row", csv.startsWith("Fitisha earnings statement"))
     check("csv totals row", csv.trimEnd().endsWith(`${(stmt.feesMinor / 100).toFixed(2)},${(stmt.earnedNetMinor / 100).toFixed(2)},${(stmt.paidOutMinor / 100).toFixed(2)}`))
 
     check("ledger balanced after group 5", await ledgerBalances())

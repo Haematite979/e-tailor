@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Logo } from "@/components/logo"
+import { FooterDoodles } from "@/components/doodles"
 
 const FOOTER_SECTIONS = [
   {
@@ -73,8 +74,9 @@ export function SiteFooter() {
             </nav>
           ))}
         </div>
-        <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-small text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 E-Tailor. Made with care in Lagos.</p>
+        <div className="relative mt-10 flex flex-col gap-3 border-t border-border pt-6 text-small text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <FooterDoodles />
+          <p>© 2026 Fitisha. Made with care in Lagos.</p>
           <p className="flex items-center gap-2">
             <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 text-success">
               <path

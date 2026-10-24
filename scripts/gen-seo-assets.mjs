@@ -62,7 +62,7 @@ const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
   <svg x="96" y="120" width="150" height="150" viewBox="0 0 32 32">${markPath(ACCENT)}</svg>
 
   <!-- wordmark -->
-  <text x="96" y="372" font-family="DejaVu Sans" font-weight="bold" font-size="92" fill="#ffffff">E-Tailor</text>
+  <text x="96" y="372" font-family="DejaVu Sans" font-weight="bold" font-size="92" fill="#ffffff">Fitisha</text>
   <text x="96" y="436" font-family="DejaVu Sans" font-size="38" fill="${TEXT_MUTED}">Trusted tailors, made to measure</text>
 
   <!-- escrow chip -->

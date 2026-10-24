@@ -507,7 +507,7 @@ export default async function OrderDetailPage({
                   ? `Paid ${new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(pay.createdAt)} · reference ${pay.providerRef} · held in escrow until delivery was confirmed.`
                   : ""
               })()}{" "}
-              E-Tailor Nigeria — support@etailor.ng
+              Fitisha Nigeria — support@fitisha.ng
             </p>
           </CardContent>
         </Card>

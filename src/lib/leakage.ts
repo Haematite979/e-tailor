@@ -7,7 +7,7 @@
  * for the Step 15 fraud pass. Paid/order-scoped conversations are exempt
  * (tailors legitimately share courier links etc. once money is escrowed).
  *
- * Regexes favour false negatives over false positives: "e-tailor",
+ * Regexes favour false negatives over false positives: "fitisha",
  * prices ("₦2,000"), order numbers and version strings must not trigger.
  */
 
@@ -58,11 +58,11 @@ export function detectLeakage(body: string): LeakageHit | null {
 export function leakageBanner(kind: LeakageKind): string {
   switch (kind) {
     case "phone":
-      return "It looks like you shared a phone number. For your protection, keep chat and payment here on e-Tailor — payments made off-platform aren't covered by escrow or our dispute process. Your message was still sent."
+      return "It looks like you shared a phone number. For your protection, keep chat and payment here on Fitisha — payments made off-platform aren't covered by escrow or our dispute process. Your message was still sent."
     case "email":
-      return "It looks like you shared an email address. For your protection, keep chat and payment here on e-Tailor — payments made off-platform aren't covered by escrow or our dispute process. Your message was still sent."
+      return "It looks like you shared an email address. For your protection, keep chat and payment here on Fitisha — payments made off-platform aren't covered by escrow or our dispute process. Your message was still sent."
     case "link":
-      return "It looks like you shared a link. For your protection, keep chat and payment here on e-Tailor — payments made off-platform aren't covered by escrow or our dispute process. Your message was still sent."
+      return "It looks like you shared a link. For your protection, keep chat and payment here on Fitisha — payments made off-platform aren't covered by escrow or our dispute process. Your message was still sent."
   }
 }
 

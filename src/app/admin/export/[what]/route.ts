@@ -93,7 +93,7 @@ export async function GET(
           : "NO",
       ],
     ]
-    return csvResponse(rows, `e-tailor-ledger-${account ? `${account.toLowerCase()}-` : ""}${stamp()}.csv`)
+    return csvResponse(rows, `fitisha-ledger-${account ? `${account.toLowerCase()}-` : ""}${stamp()}.csv`)
   }
 
   if (what === "payouts") {
@@ -148,7 +148,7 @@ export async function GET(
         p.tailor.slug,
       ]),
     ]
-    return csvResponse(rows, `e-tailor-payouts-${status ? `${status.toLowerCase()}-` : ""}${stamp()}.csv`)
+    return csvResponse(rows, `fitisha-payouts-${status ? `${status.toLowerCase()}-` : ""}${stamp()}.csv`)
   }
 
   if (what === "orders") {
