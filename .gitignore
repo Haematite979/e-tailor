@@ -79,3 +79,4 @@ server.log
 .auth/
 test-results/
 /backups/
+upload/

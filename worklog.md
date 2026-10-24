@@ -796,3 +796,17 @@ Work Log:
 
 Stage Summary:
 - App is now Fitisha everywhere users look. Push triggers auto-deploy; NEXTAUTH_URL subdomain remains e-tailor.onrender.com until the user registers fitisha.ng/.com and adds a custom domain (then update NEXTAUTH_URL + Paystack webhook URLs per RENDER.md §6).
+
+---
+Task ID: doodles-v2-ethnic
+Agent: main
+Task: Doodles v2 — the user's reference screenshot (African ethnic textile pattern, marigold on black) arrived after the v1 push; match its style and EXACT colour.
+
+Work Log:
+- Found the reference as upload/Screenshot_2026-10-24_13-08-13.png (magnific.com ethnic pattern: vertical bands of zigzags, concentric diamonds, dot chains, triangle rows, waves, rings in orange). Removed it from git (git rm --cached + upload/ gitignored) — user uploads must not be committed.
+- Colour extraction (PIL, pattern crop): core-stroke average #f79220 (34.6k orange px; mode cluster #fb911b/#f9911b). Registered as a token: --doodle: #f79220 in globals.css :root with provenance comment (same value in dark — marigold pops on both).
+- doodles.tsx v2: all strokes now var(--doodle). New ethnic family: single motifs (MotifDiamond concentric + centre dot, MotifZigzag, MotifDotChain, MotifTriangles, MotifWave+dot chain, MotifRing, SparkleDoodle) and composites (EthnicBand full-height 6-band column, EthnicStrip single-row seam). HeroDoodles = two edge bands at 0.13 opacity (lg+) + corner scatter at 0.30-0.45; SigninDoodles + FooterDoodles (EthnicStrip on the rule) + StitchDivider all doodle-coloured. Tailoring primitives replaced — the reference style IS the doodle language now.
+- Gates: eslint clean, tsc clean (src), build green 39/39.
+
+Stage Summary:
+- Background doodle system now matches the reference exactly: African ethnic geometric bands, exact #f79220, edge-hugging + whisper opacity so body text stays clean. Fitisha rebrand from the previous commit rides along on the same deploy.

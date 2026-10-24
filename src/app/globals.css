@@ -144,6 +144,11 @@
   --warning-contrast: #ffffff;
   --danger-contrast: #ffffff;
   --info-contrast: #ffffff;
+  /* Doodle colour (D-109): EXACT marigold extracted from the user's
+     African-textile reference (core-stroke average #f79220). Background
+     doodles ONLY — never UI text/icons (contrast untested). Same value
+     in dark mode: marigold pops on both themes by design. */
+  --doodle: #f79220;
 
   --radius-sm: 6px;
   --radius-md: 10px;
