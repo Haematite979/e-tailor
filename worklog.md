@@ -810,3 +810,19 @@ Work Log:
 
 Stage Summary:
 - Background doodle system now matches the reference exactly: African ethnic geometric bands, exact #f79220, edge-hugging + whisper opacity so body text stays clean. Fitisha rebrand from the previous commit rides along on the same deploy.
+
+---
+Task ID: doodles-verify
+Agent: Super Z (main agent)
+Task: Visual verification of Fitisha rebrand + doodles v2 on the live site (user re-sent the reference image after context loss).
+
+Work Log:
+- Confirmed main == origin/main at 5500eac (rebrand a0ee1c3 + doodles v2 5500eac already pushed; Render auto-deployed).
+- /api/health green (db/ledger/uploads ok), uptimeSeconds aligns with deploy time -> new build serving.
+- Live HTML: "Fitisha" x18 on homepage, var(--doodle) SVGs present; --doodle: #f79220 confirmed in globals.css.
+- Playwright screenshots (scripts/screenshot-doodles.ts): home desktop light + dark, mobile, signin.
+- Dark mode mirrors the reference (marigold on near-black); mobile hides edge bands, keeps subtle accents; signin/footer accents render correctly.
+
+Stage Summary:
+- No code changes needed — task was already complete and live; verified end-to-end.
+- Screenshot script persisted at scripts/screenshot-doodles.ts for future visual checks.
