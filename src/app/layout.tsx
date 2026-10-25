@@ -74,7 +74,13 @@ export default function RootLayout({
           >
             Skip to content
           </a>
-          <div className="flex min-h-screen flex-col">
+          {/* isolate makes the spines' z-index:-1 fall behind everything
+              inside the shell while staying above the page background. */}
+          <div className="relative isolate flex min-h-screen flex-col">
+            {/* Doodle spine (D-110): ethnic trim on both document edges,
+                every route, scrolling with content. Hidden < lg via CSS. */}
+            <div aria-hidden="true" className="doodle-spine doodle-spine-left" />
+            <div aria-hidden="true" className="doodle-spine doodle-spine-right" />
             <SiteHeader />
             {/* tabIndex=-1 makes the skip link actually MOVE focus here,
                 not just scroll (Step 16 keyboard journey). */}

@@ -10,12 +10,13 @@
  *
  * Design rules:
  * - Decorative only: aria-hidden, pointer-events-none; the composites
- *   are absolute-positioned and parents opt into `relative
- *   overflow-hidden`.
- * - "Strategic" placement: full-height pattern bands hugging the page
- *   EDGES at whisper opacity (0.10–0.14), a few single motifs scattered
- *   in hero corners (0.25–0.4), one strip above the footer rule. Never
- *   behind body text.
+ *   are absolute-positioned and parents opt into `relative`.
+ * - "Strategic" placement (v3 — user asked for denser + more pages):
+ *   full-page ethnic spines hug the DOCUMENT edges on every route at
+ *   0.22 opacity (globals.css, hidden < lg); hero carries edge bands
+ *   (0.20) plus a dense scatter (0.45–0.7); inner pages drop in
+ *   PageScatter (0.45–0.55) in their corners; one strip above the
+ *   footer rule. Never directly behind body text.
  * - Wobble in the paths (irregular beziers, rounded caps) keeps the
  *   hand-drawn feel of the reference.
  */
@@ -96,6 +97,28 @@ export function MotifRing({ className }: DoodleProps) {
     <svg viewBox="0 0 34 34" fill="none" aria-hidden="true" className={className}>
       <circle cx="17" cy="17" r="13" {...S} strokeWidth="2.6" />
       <circle cx="17" cy="17" r="2.6" fill="var(--doodle)" />
+    </svg>
+  )
+}
+
+/** Concentric squares — the reference's square-in-square column. */
+export function MotifSquares({ className }: DoodleProps) {
+  return (
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true" className={className}>
+      <rect x="3" y="3" width="34" height="34" rx="2" {...S} strokeWidth="2.6" />
+      <rect x="11" y="11" width="18" height="18" rx="1.5" {...S} strokeWidth="2.2" />
+      <circle cx="20" cy="20" r="2.2" fill="var(--doodle)" />
+    </svg>
+  )
+}
+
+/** Vertical chain of hand-drawn loops (reference's circle column). */
+export function MotifLoops({ className }: DoodleProps) {
+  return (
+    <svg viewBox="0 0 24 96" fill="none" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="8" {...S} strokeWidth="2.4" />
+      <circle cx="12" cy="48" r="8" {...S} strokeWidth="2.4" />
+      <circle cx="12" cy="84" r="8" {...S} strokeWidth="2.4" />
     </svg>
   )
 }
@@ -203,31 +226,63 @@ export function EthnicStrip({ className }: DoodleProps) {
 /* Page composites                                                     */
 /* ------------------------------------------------------------------ */
 
-/** Hero background: edge bands + a light scatter of single motifs. */
+/** Hero background: edge bands + a dense scatter of single motifs (v3 —
+ *  user asked for denser; all placements keep the headline/search column
+ *  roughly 24%–76% x clear of direct overlap). */
 export function HeroDoodles() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <EthnicBand className="absolute -left-6 top-0 hidden h-full opacity-[0.13] lg:block" />
-      <EthnicBand flip className="absolute -right-6 top-0 hidden h-full opacity-[0.13] lg:block" />
-      <MotifDiamond className="absolute right-[18%] top-8 size-9 rotate-6 opacity-35 md:size-11" />
-      <MotifRing className="absolute left-[14%] top-16 size-7 opacity-30" />
-      <MotifZigzag className="absolute left-[8%] bottom-24 hidden w-20 opacity-30 sm:block" />
-      <MotifTriangles className="absolute right-[10%] bottom-20 hidden w-24 opacity-30 sm:block" />
-      <MotifDotChain className="absolute left-[26%] top-10 hidden h-20 opacity-35 md:block" />
-      <MotifWave className="absolute bottom-28 right-[26%] hidden w-24 opacity-30 md:block" />
-      <SparkleDoodle className="absolute left-[30%] bottom-40 size-5 opacity-45" />
-      <SparkleDoodle className="absolute right-[32%] top-24 size-4 opacity-40" />
+      <EthnicBand className="absolute -left-6 top-0 hidden h-full opacity-20 lg:block" />
+      <EthnicBand flip className="absolute -right-6 top-0 hidden h-full opacity-20 lg:block" />
+      {/* right side */}
+      <MotifDiamond className="absolute right-[16%] top-8 size-10 rotate-6 opacity-60 md:size-12" />
+      <MotifSquares className="absolute right-[12%] top-56 hidden size-9 opacity-55 md:block" />
+      <MotifLoops className="absolute right-[9%] top-10 hidden h-24 opacity-55 md:block" />
+      <MotifRing className="absolute right-[7%] bottom-40 size-6 opacity-50" />
+      <MotifTriangles className="absolute right-[8%] bottom-20 hidden w-28 opacity-60 sm:block" />
+      <MotifDotChain className="absolute right-[22%] bottom-24 hidden h-16 opacity-50 md:block" />
+      <MotifWave className="absolute bottom-28 right-[26%] hidden w-28 opacity-55 md:block" />
+      <MotifZigzag className="absolute right-[28%] top-6 hidden w-16 opacity-45 md:block" />
+      <SparkleDoodle className="absolute right-[32%] top-24 size-5 opacity-65" />
+      {/* left side */}
+      <MotifRing className="absolute left-[12%] top-14 size-8 opacity-55" />
+      <MotifSquares className="absolute left-[16%] top-8 hidden size-9 opacity-55 md:block" />
+      <MotifDotChain className="absolute left-[24%] top-10 hidden h-24 opacity-60 md:block" />
+      <MotifLoops className="absolute left-[9%] top-44 hidden h-24 opacity-50 md:block" />
+      <MotifZigzag className="absolute left-[6%] bottom-24 hidden w-24 opacity-60 sm:block" />
+      <MotifDiamond className="absolute left-[7%] bottom-10 size-8 -rotate-12 opacity-55" />
+      <SparkleDoodle className="absolute left-[30%] bottom-40 size-6 opacity-70" />
     </div>
   )
 }
 
-/** Small accents floating around the sign-in card heading. */
+/** Small accents floating around the sign-in card heading (v2 — denser). */
 export function SigninDoodles() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <MotifDiamond className="absolute -right-4 top-1 size-7 rotate-12 opacity-40" />
-      <MotifDotChain className="absolute -left-3 top-8 h-14 opacity-40" />
-      <MotifWave className="absolute -bottom-1 right-4 hidden w-24 opacity-35 sm:block" />
+      <MotifDiamond className="absolute -right-4 top-1 size-8 rotate-12 opacity-60" />
+      <MotifDotChain className="absolute -left-3 top-8 h-16 opacity-60" />
+      <MotifLoops className="absolute -left-5 bottom-6 hidden h-14 opacity-50 sm:block" />
+      <MotifWave className="absolute -bottom-3 right-2 hidden w-24 opacity-55 sm:block" />
+      <SparkleDoodle className="absolute -right-2 bottom-10 size-5 opacity-55" />
+    </div>
+  )
+}
+
+/**
+ * Inner-page accent layer — drop inside any `relative` page wrapper.
+ * Top-right cluster + bottom-left whisper; positive insets only, so it
+ * can never introduce overflow on narrow containers.
+ */
+export function PageScatter({ className }: DoodleProps) {
+  return (
+    <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${className ?? ""}`}>
+      <MotifDiamond className="absolute right-3 top-6 size-8 rotate-12 opacity-50 sm:right-6" />
+      <MotifSquares className="absolute right-16 top-16 hidden size-7 -rotate-6 opacity-45 sm:block" />
+      <SparkleDoodle className="absolute right-8 top-28 hidden size-5 opacity-55 sm:block" />
+      <MotifDotChain className="absolute right-24 top-4 hidden h-16 opacity-45 md:block" />
+      <MotifZigzag className="absolute bottom-6 left-4 hidden w-20 opacity-50 sm:block" />
+      <MotifRing className="absolute bottom-14 left-10 hidden size-6 opacity-45 md:block" />
     </div>
   )
 }
@@ -236,7 +291,7 @@ export function SigninDoodles() {
 export function StitchDivider({ className }: DoodleProps) {
   return (
     <div aria-hidden="true" className={`pointer-events-none flex justify-center ${className ?? ""}`}>
-      <svg viewBox="0 0 220 16" fill="none" className="w-full max-w-3xl opacity-45">
+      <svg viewBox="0 0 220 16" fill="none" className="w-full max-w-3xl opacity-60">
         <path
           d="M3 11 C 40 4, 80 13, 112 8 C 145 3, 185 12, 217 6"
           {...S}
@@ -253,7 +308,16 @@ export function StitchDivider({ className }: DoodleProps) {
 export function FooterDoodles() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-4 hidden justify-center px-6 md:flex">
-      <EthnicStrip className="w-full max-w-md opacity-40" />
+      <EthnicStrip className="w-full max-w-md opacity-55" />
+    </div>
+  )
+}
+
+/** Full-width ethnic strip between sections — bolder cousin of StitchDivider. */
+export function EthnicDivider({ className }: DoodleProps) {
+  return (
+    <div aria-hidden="true" className={`pointer-events-none flex justify-center px-6 ${className ?? ""}`}>
+      <EthnicStrip className="w-full max-w-2xl opacity-55" />
     </div>
   )
 }

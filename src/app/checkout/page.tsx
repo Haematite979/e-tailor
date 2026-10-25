@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { CheckoutWizard } from "@/components/checkout/checkout-wizard"
 import { db } from "@/lib/db"
 import { getCartView } from "@/lib/cart"
+import { PageScatter } from "@/components/doodles"
 import { requireUser } from "@/lib/rbac"
 import type { MeasurementUnit } from "@/lib/measurements"
 
@@ -76,7 +77,8 @@ export default async function CheckoutPage({
   }))
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-10 sm:px-6">
+    <div className="relative mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-10 sm:px-6">
+      <PageScatter />
       <header className="flex flex-col gap-1">
         <p className="text-small text-muted-foreground">
           <Link

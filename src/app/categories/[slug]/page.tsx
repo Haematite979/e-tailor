@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { measurementLabel } from "@/lib/catalog"
 import { db } from "@/lib/db"
 import { searchTailors } from "@/lib/search"
+import { PageScatter } from "@/components/doodles"
 
 /** Category browse pages are cached and revalidated with the catalogue. */
 export const revalidate = 300
@@ -69,7 +70,8 @@ export default async function CategoryPage({
   const fields = (category.measurementFields as string[]) ?? []
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+    <div className="relative mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+      <PageScatter />
       <nav aria-label="Breadcrumb" className="mb-4">
         <ol className="flex flex-wrap items-center gap-1 text-small text-muted-foreground">
           <li>

@@ -9,7 +9,7 @@ import {
 import { UiKitDemo } from "@/components/demo/ui-kit-demo"
 import { SearchBar } from "@/components/search/search-bar"
 import { RecentlyViewedStrip } from "@/components/recently-viewed"
-import { HeroDoodles, StitchDivider } from "@/components/doodles"
+import { HeroDoodles, StitchDivider, EthnicDivider } from "@/components/doodles"
 import { TailorCard } from "@/components/tailor-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getCategoriesWithCounts, getTopTailors } from "@/lib/queries"
@@ -42,6 +42,7 @@ export default function Home() {
       <CategoriesStrip />
       <RecentlyViewedStrip />
       <TopTailors />
+      <EthnicDivider className="py-4" />
       <HowItWorks />
       <UiKitSection />
     </>

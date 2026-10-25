@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { ListingCard } from "@/components/listings/listing-card"
+import { PageScatter } from "@/components/doodles"
 import { RecordView } from "@/components/recently-viewed"
 import { SaveButton } from "@/components/save-button"
 import { PortfolioGrid } from "@/components/storefront/portfolio-grid"
@@ -100,7 +101,8 @@ export default async function StorefrontPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+    <div className="relative mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+      <PageScatter />
       <RecordView
         entry={{
           kind: "tailor",

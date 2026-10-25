@@ -728,3 +728,39 @@
     border-color: #999 !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Doodle spine (D-110): full-page ethnic trim on BOTH document edges,  */
+/* on every route — injected once by the root layout. The tile repeats  */
+/* vertically and scrolls with the content. The marigold is baked into  */
+/* the data-URI (SVG backgrounds can't read CSS custom properties); it  */
+/* is the same #f79220 as --doodle above. Hidden below lg — narrow      */
+/* viewports have no gutter to spend on trim. z-index:-1 inside the     */
+/* isolated layout wrapper keeps it strictly behind all content.        */
+/* ------------------------------------------------------------------ */
+.doodle-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 76px;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: repeat-y;
+  background-position: top center;
+  background-size: 76px 360px;
+  opacity: 0.22;
+}
+.doodle-spine-left {
+  left: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 360' fill='none' stroke='%23f79220' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M38 12 L64 38 L38 64 L12 38 Z'/%3E%3Cpath d='M38 24 L52 38 L38 52 L24 38 Z' stroke-width='2'/%3E%3Ccircle cx='38' cy='38' r='2.4' fill='%23f79220' stroke='none'/%3E%3Cpath d='M14 92 H62' stroke-width='1.8' stroke-dasharray='5 6'/%3E%3Cpath d='M12 120 L24 104 L36 120 L48 104 L60 120'/%3E%3Ccircle cx='38' cy='152' r='8'/%3E%3Ccircle cx='38' cy='184' r='8'/%3E%3Ccircle cx='38' cy='216' r='8'/%3E%3Cpath d='M10 252 C 20 244 30 260 38 252 C 46 244 56 260 66 252'/%3E%3Ccircle cx='24' cy='274' r='2.4' fill='%23f79220' stroke='none'/%3E%3Ccircle cx='52' cy='274' r='2.4' fill='%23f79220' stroke='none'/%3E%3Cpath d='M16 322 L28 300 L40 322 Z'/%3E%3Cpath d='M40 300 L52 322 L64 300 Z' stroke-width='2'/%3E%3Ccircle cx='38' cy='344' r='2.4' fill='%23f79220' stroke='none'/%3E%3C/svg%3E");
+}
+.doodle-spine-right {
+  right: 0;
+  transform: scaleX(-1);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 360' fill='none' stroke='%23f79220' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M38 12 L64 38 L38 64 L12 38 Z'/%3E%3Cpath d='M38 24 L52 38 L38 52 L24 38 Z' stroke-width='2'/%3E%3Ccircle cx='38' cy='38' r='2.4' fill='%23f79220' stroke='none'/%3E%3Cpath d='M14 92 H62' stroke-width='1.8' stroke-dasharray='5 6'/%3E%3Cpath d='M12 120 L24 104 L36 120 L48 104 L60 120'/%3E%3Ccircle cx='38' cy='152' r='8'/%3E%3Ccircle cx='38' cy='184' r='8'/%3E%3Ccircle cx='38' cy='216' r='8'/%3E%3Cpath d='M10 252 C 20 244 30 260 38 252 C 46 244 56 260 66 252'/%3E%3Ccircle cx='24' cy='274' r='2.4' fill='%23f79220' stroke='none'/%3E%3Ccircle cx='52' cy='274' r='2.4' fill='%23f79220' stroke='none'/%3E%3Cpath d='M16 322 L28 300 L40 322 Z'/%3E%3Cpath d='M40 300 L52 322 L64 300 Z' stroke-width='2'/%3E%3Ccircle cx='38' cy='344' r='2.4' fill='%23f79220' stroke='none'/%3E%3C/svg%3E");
+}
+@media (max-width: 1023.9px) {
+  .doodle-spine {
+    display: none;
+  }
+}

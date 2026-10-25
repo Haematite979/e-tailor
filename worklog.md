@@ -826,3 +826,20 @@ Work Log:
 Stage Summary:
 - No code changes needed — task was already complete and live; verified end-to-end.
 - Screenshot script persisted at scripts/screenshot-doodles.ts for future visual checks.
+
+---
+Task ID: doodles-v3
+Agent: Super Z (main agent)
+Task: "denser and on more pages" — doodle system v3.
+
+Work Log:
+- globals.css: new .doodle-spine — full-page ethnic trim on BOTH document edges (repeating SVG tile 76x360, marigold baked as data-URI since SVG backgrounds can't read CSS vars; same #f79220 as --doodle), opacity 0.22, z-index:-1, hidden < lg.
+- layout.tsx: root shell -> `relative isolate` + two spine divs; every route now carries the trim (account/studio/admin included).
+- doodles.tsx v3: new motifs MotifSquares (concentric squares) + MotifLoops (loop chain) from the reference; HeroDoodles densified (bands 0.13->0.20, scatter 9->16 motifs at 0.45-0.70); new PageScatter for inner pages (positive insets, no overflow risk); new EthnicDivider (section strip); SigninDoodles denser (wave nudged below the last text line); StitchDivider 0.45->0.60; FooterDoodles 0.40->0.55.
+- PageScatter wired into /search, /categories/[slug], /tailors/[slug], /cart (both states), /checkout; EthnicDivider between Top-rated tailors and How-it-works on /.
+- Verified: bun run build clean; prod server screenshots (home light/dark, /search, /cart, /signin) — spines visible on both edges, denser hero mirrors the reference on dark, no text collisions. Stale dev server on :3000 killed; standalone needs NEXTAUTH_SECRET/NEXTAUTH_URL/DATABASE_URL env (ignores .env).
+- Storefront 404s locally (local SQLite lacks seed stores after pg migration) — same PageScatter pattern as /search; will verify on live after deploy.
+
+Stage Summary:
+- Doodle v3 committed pending push (no stored GitHub credentials in env — need user to supply PAT or push).
+- Screenshots: tool-results/v2-*.png; scripts: screenshot-doodles-v2.ts.

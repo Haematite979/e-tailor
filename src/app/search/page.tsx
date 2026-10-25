@@ -11,6 +11,7 @@ import { getCategoriesWithCounts } from "@/lib/queries"
 import { getCurrentUser } from "@/lib/rbac"
 import { parseSearchQuery } from "@/lib/search-params"
 import { searchTailors } from "@/lib/search"
+import { PageScatter } from "@/components/doodles"
 
 type RawParams = Record<string, string | string[] | undefined>
 
@@ -70,7 +71,8 @@ export default async function SearchPage({
   const q = parsed.q?.trim()
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+    <div className="relative mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+      <PageScatter />
       <nav aria-label="Breadcrumb" className="mb-4">
         <ol className="flex flex-wrap items-center gap-1 text-small text-muted-foreground">
           <li>

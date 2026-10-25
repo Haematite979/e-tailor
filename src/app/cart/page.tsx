@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { CartLineControls } from "@/components/cart/cart-line-controls"
+import { PageScatter } from "@/components/doodles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -33,7 +34,8 @@ export default async function CartPage() {
 
   if (view.groups.length === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-5 px-4 py-20 text-center sm:px-6">
+      <div className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center gap-5 px-4 py-20 text-center sm:px-6">
+        <PageScatter />
         <span className="flex size-16 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
           <ShoppingBagIcon className="size-7" aria-hidden="true" />
         </span>
@@ -56,7 +58,8 @@ export default async function CartPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-10 sm:px-6">
+    <div className="relative mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-10 sm:px-6">
+      <PageScatter />
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-h2">Your cart</h1>
         <p className="text-body text-muted-foreground">
