@@ -1,4 +1,4 @@
-# E-Tailor on Render
+# Fitisha on Render
 
 The Render counterpart of `deploy/OPERATIONS.md` (the VM/VPS runbook). Same
 codebase, same env contract (`.env.production.example`), same operational
@@ -234,11 +234,12 @@ you which artifacts are trustworthy.
 ## 6. Custom domain
 
 Dashboard → service → **Settings → Custom Domains** → add
-`etailor.yourdomain.ng` → point the DNS CNAME/A records as instructed →
-TLS issues automatically. Then: update `NEXTAUTH_URL` to the new origin
-(Environment tab) → deploy (or restart) → update **both** Paystack webhook
-URLs. The OTP same-origin check follows `NEXTAUTH_URL`, so nothing else
-needs `ALLOWED_ORIGIN_HOSTS` on Render (no host-rewriting proxy in front).
+`fitisha.com` (or `www.fitisha.com`) → point the DNS CNAME/A records as
+instructed → TLS issues automatically. Then: update `NEXTAUTH_URL` to the
+new origin (Environment tab) → deploy (or restart) → update **both**
+Paystack webhook URLs. The OTP same-origin check follows `NEXTAUTH_URL`,
+so nothing else needs `ALLOWED_ORIGIN_HOSTS` on Render (no host-rewriting
+proxy in front).
 
 ## 7. Upgrades & rollback
 
@@ -291,3 +292,47 @@ with `OTP_DEV_MODE=false`), `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` +
 sets `STORAGE_PROVIDER=supabase` + `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`
 (D-108 — uploads live in Supabase Storage; bucket names default to
 `e-tailor-public`/`e-tailor-private`).
+
+## 11. Go-live checklist (staging → production)
+
+The free-tier deploy ships in a deliberately **staging posture**:
+`OTP_DEV_MODE=true` (codes shown in the UI + seeded quick-logins on
+/signin) and an empty `PAYSTACK_SECRET_KEY` (the /dev/pay + /dev/payout
+simulators stand in for real money). All of it is server-gated and
+reverts automatically — nothing to delete, only env to set:
+
+1. **Domain** — buy `fitisha.com` (unregistered as of 2026-10-24; the
+   `.ng` alternative is fitisha.ng), then follow **§6**: DNS → Custom
+   Domains → `NEXTAUTH_URL=https://fitisha.com` → restart → update both
+   Paystack webhook URLs.
+2. **Real SMS (Termii)** — `SMS_PROVIDER=termii`, `TERMII_API_KEY`,
+   `TERMII_SENDER_ID=Fitisha` (11-char sender-ID limit; 7 used) and
+   `OTP_DEV_MODE=false`. After this, codes only travel by SMS and the
+   seeded quick-login buttons vanish from /signin (the accounts
+   themselves still exist — see step 5).
+3. **Real money (Paystack)** — set `PAYSTACK_SECRET_KEY` +
+   `PAYSTACK_PUBLIC_KEY` (live keys from Settings → API Keys). The
+   simulators 404 instantly (`isDevPayments()` = "no secret key") and
+   the provider rail swaps to Paystack. Register the webhooks per **§4**
+   and make one small real charge → escrow → release → payout cycle.
+4. **Email (optional but recommended)** — `EMAIL_PROVIDER=resend`,
+   `RESEND_API_KEY`, `EMAIL_FROM="Fitisha <notifications@fitisha.ng>"`.
+5. **Demo data decision** — the DB currently holds the demo seed
+   (9 users / 7 listings / 24 orders / 138 ledger lines, phones
+   0800000001/2 and 08012345678). Going live either (a) keep it as
+   showcase content (fine for a soft launch — demo tailors can't
+   receive real payouts until real KYC + bank details are entered), or
+   (b) wipe: `npx prisma migrate reset --schema prisma/schema.postgres.prisma`
+   against the Supabase session-pooler URL, skip `prisma db seed`, and
+   onboard real tailors through /studio/onboarding.
+6. **Verify the flip** —
+   ```
+   curl -s https://<origin>/api/health                      # all ok
+   curl -s -X POST https://<origin>/api/auth/otp/request \
+        -H 'content-type: application/json' \
+        -d '{"phone":"<your-real-phone>"}'                  # no devCode in response
+   curl -s -o /dev/null -w '%{http_code}' https://<origin>/dev/pay    # 404
+   curl -s -o /dev/null -w '%{http_code}' https://<origin>/dev/payout # 404
+   ```
+   /signin must show no "Dev build" banner. cron-job.org jobs keep
+   running unchanged (they only need CRON_SECRET, already set).

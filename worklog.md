@@ -843,3 +843,17 @@ Work Log:
 Stage Summary:
 - Doodle v3 committed pending push (no stored GitHub credentials in env — need user to supply PAT or push).
 - Screenshots: tool-results/v2-*.png; scripts: screenshot-doodles-v2.ts.
+
+---
+Task ID: go-live-runbook
+Agent: Super Z (main agent)
+Task: "move on" — go-live readiness sweep (staging -> production).
+
+Work Log:
+- Audited every dev surface: OTP dev code is server-gated (api/auth/otp/request returns devCode only when isDevDelivery()); seeded quick-logins render only when isDevDelivery(); /dev/pay + /dev/payout 404 once PAYSTACK_SECRET_KEY is set (isDevPayments/isDevPayouts = !secret); provider rail swaps Dev->Paystack on the same single switch; webhooks /api/webhooks/paystack + /payouts are HMAC-SHA512-verified.
+- Confirmed demo tailors cannot receive real payouts without bank details (Paystack resolve -> transferrecipient needs bankCode+accountNumber).
+- deploy/RENDER.md: rebranded header + custom-domain example (fitisha.com); added §11 "Go-live checklist" — ordered flip list (domain, Termii + OTP_DEV_MODE=false, Paystack live keys + webhooks + test cycle, Resend email, demo-data decision keep-vs-wipe, curl verification incl. no-devCode + simulator 404s).
+- .env.production.example: 2 rebrand touches (header, EMAIL_FROM example).
+
+Stage Summary:
+- Docs-only commit; production flip requires zero code changes — pure env work.
