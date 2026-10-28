@@ -1,0 +1,3 @@
+{
+  "/api/cron/payout-sweep/route": "app/api/cron/payout-sweep/route.js"
+}

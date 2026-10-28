@@ -1,0 +1,185 @@
+{
+  "node": {
+    "4042a11b9533a12685e4283c3f3bafe8ef7da99e0c": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "switchRoleAction",
+          "filename": "src/app/actions/auth.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "switchRoleAction",
+      "filename": "src/app/actions/auth.ts"
+    },
+    "0043a94387f3ffc9651faabbf38b0a3dfb08ecda65": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "getLiveBadgesAction",
+          "filename": "src/app/actions/notifications.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "getLiveBadgesAction",
+      "filename": "src/app/actions/notifications.ts"
+    },
+    "00a21741c34c54465b06671ca048399d3fc9df96b7": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "markAllNotificationsReadAction",
+          "filename": "src/app/actions/notifications.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "markAllNotificationsReadAction",
+      "filename": "src/app/actions/notifications.ts"
+    },
+    "40855c236b4b2ffc7723b88a4079ad1024e8613170": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "requestPayoutAction",
+          "filename": "src/app/actions/payouts.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "requestPayoutAction",
+      "filename": "src/app/actions/payouts.ts"
+    },
+    "40962a2e6dad8793ebb388c71003a23a30366a1924": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "saveBasicsAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "saveBasicsAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "40b763aa6e05bf5b2d74c4d30fbb55878d1865eebe": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "saveLocationAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "saveLocationAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "409722049a3275e434a813ba4488916ce501627882": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "addPortfolioItemAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "addPortfolioItemAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "408f878b617d9323be72dd85b4b31439d4ba639839": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "removePortfolioItemAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "removePortfolioItemAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "400cbb84a1ac94b448706dfc2cf6af17124a57a35b": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "updatePortfolioCaptionAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "updatePortfolioCaptionAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "40d6481e0062627dcb24757ec6ea4a87f0b0b3a093": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "saveKycAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "saveKycAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "4087a48533ef0e9ffc4dd23f092a72b4f6b0525e64": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "saveBankAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "saveBankAction",
+      "filename": "src/app/actions/onboarding.ts"
+    },
+    "0058a0fb2e2758018d6f626e692298bbf444ac9f1f": {
+      "workers": {
+        "app/studio/earnings/page": {
+          "moduleId": 610641,
+          "async": false,
+          "exportedName": "submitForReviewAction",
+          "filename": "src/app/actions/onboarding.ts"
+        }
+      },
+      "layer": {
+        "app/studio/earnings/page": "action-browser"
+      },
+      "exportedName": "submitForReviewAction",
+      "filename": "src/app/actions/onboarding.ts"
+    }
+  },
+  "edge": {}
+}

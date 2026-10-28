@@ -1,0 +1,3 @@
+{
+  "/api/files/review/[name]/route": "app/api/files/review/[name]/route.js"
+}

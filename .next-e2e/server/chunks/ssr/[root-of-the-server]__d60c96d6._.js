@@ -1,0 +1,3 @@
+module.exports=[193695,(a,b,c)=>{b.exports=a.x("next/dist/shared/lib/no-fallback-error.external.js",()=>require("next/dist/shared/lib/no-fallback-error.external.js"))},495044,a=>{a.n(a.i(352425))},574162,a=>{a.n(a.i(839375))},744314,a=>{a.n(a.i(809361))},650645,a=>{a.n(a.i(827572))},43619,a=>{a.n(a.i(379962))},13718,a=>{a.n(a.i(685523))},118198,a=>{a.n(a.i(545518))},262212,a=>{a.n(a.i(866114))},758863,a=>{"use strict";a.i(570396);var b=a.i(673727),c=a.i(22239);async function d({searchParams:a}){let d=await a,e=(0,c.safeNextPath)(d.next,""),f=await (0,c.getCurrentUser)();f||(0,b.redirect)("/signin"),(0,b.redirect)(e||(0,c.roleHome)(await (0,c.getActiveRole)(f)))}a.s(["default",()=>d])}];
+
+//# sourceMappingURL=%5Broot-of-the-server%5D__d60c96d6._.js.map

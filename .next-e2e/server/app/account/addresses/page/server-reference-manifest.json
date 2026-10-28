@@ -1,0 +1,95 @@
+{
+  "node": {
+    "4042a11b9533a12685e4283c3f3bafe8ef7da99e0c": {
+      "workers": {
+        "app/account/addresses/page": {
+          "moduleId": 911322,
+          "async": false,
+          "exportedName": "switchRoleAction",
+          "filename": "src/app/actions/auth.ts"
+        }
+      },
+      "layer": {
+        "app/account/addresses/page": "action-browser"
+      },
+      "exportedName": "switchRoleAction",
+      "filename": "src/app/actions/auth.ts"
+    },
+    "0043a94387f3ffc9651faabbf38b0a3dfb08ecda65": {
+      "workers": {
+        "app/account/addresses/page": {
+          "moduleId": 911322,
+          "async": false,
+          "exportedName": "getLiveBadgesAction",
+          "filename": "src/app/actions/notifications.ts"
+        }
+      },
+      "layer": {
+        "app/account/addresses/page": "action-browser"
+      },
+      "exportedName": "getLiveBadgesAction",
+      "filename": "src/app/actions/notifications.ts"
+    },
+    "00a21741c34c54465b06671ca048399d3fc9df96b7": {
+      "workers": {
+        "app/account/addresses/page": {
+          "moduleId": 911322,
+          "async": false,
+          "exportedName": "markAllNotificationsReadAction",
+          "filename": "src/app/actions/notifications.ts"
+        }
+      },
+      "layer": {
+        "app/account/addresses/page": "action-browser"
+      },
+      "exportedName": "markAllNotificationsReadAction",
+      "filename": "src/app/actions/notifications.ts"
+    },
+    "40a6ecac2614bc6aeff8ef3051058a80b27fa3b072": {
+      "workers": {
+        "app/account/addresses/page": {
+          "moduleId": 911322,
+          "async": false,
+          "exportedName": "deleteAddressAction",
+          "filename": "src/app/actions/addresses.ts"
+        }
+      },
+      "layer": {
+        "app/account/addresses/page": "action-browser"
+      },
+      "exportedName": "deleteAddressAction",
+      "filename": "src/app/actions/addresses.ts"
+    },
+    "40779ae4a8f9940fe31e7f6a1d8bdea6d301b9ec67": {
+      "workers": {
+        "app/account/addresses/page": {
+          "moduleId": 911322,
+          "async": false,
+          "exportedName": "setDefaultAddressAction",
+          "filename": "src/app/actions/addresses.ts"
+        }
+      },
+      "layer": {
+        "app/account/addresses/page": "action-browser"
+      },
+      "exportedName": "setDefaultAddressAction",
+      "filename": "src/app/actions/addresses.ts"
+    },
+    "40a5bc0aa9a87127b5b5bf22d87176c1db8a66b7e6": {
+      "workers": {
+        "app/account/addresses/page": {
+          "moduleId": 911322,
+          "async": false,
+          "exportedName": "saveAddressAction",
+          "filename": "src/app/actions/addresses.ts"
+        }
+      },
+      "layer": {
+        "app/account/addresses/page": "action-browser"
+      },
+      "exportedName": "saveAddressAction",
+      "filename": "src/app/actions/addresses.ts"
+    }
+  },
+  "edge": {}
+}

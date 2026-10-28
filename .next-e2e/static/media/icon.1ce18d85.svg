@@ -1,0 +1,17 @@
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- E-Tailor app icon: scissors over a stitched card, brand tokens. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#8a3b2e"/>
+  <!-- dashed stitch border -->
+  <rect x="8" y="8" width="48" height="48" rx="10" fill="none"
+        stroke="#f3efe9" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>
+  <!-- blades -->
+  <g stroke="#f3efe9" stroke-width="4" stroke-linecap="round">
+    <line x1="22" y1="46" x2="46" y2="18"/>
+    <line x1="22" y1="18" x2="46" y2="46"/>
+  </g>
+  <!-- pivot -->
+  <circle cx="34" cy="32" r="3.4" fill="#8a3b2e" stroke="#f3efe9" stroke-width="2.5"/>
+  <!-- handles -->
+  <circle cx="19" cy="50" r="5.5" fill="none" stroke="#f3efe9" stroke-width="4"/>
+  <circle cx="19" cy="14" r="5.5" fill="none" stroke="#f3efe9" stroke-width="4"/>
+</svg>
