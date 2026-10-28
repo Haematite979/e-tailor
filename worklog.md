@@ -857,3 +857,16 @@ Work Log:
 
 Stage Summary:
 - Docs-only commit; production flip requires zero code changes — pure env work.
+
+---
+Task ID: go-live-runbook-2
+Agent: Super Z (main agent)
+Task: "keep showcase" — user answered RENDER.md §11 step 5: demo seed stays.
+
+Work Log:
+- Verified the safety claims in code before writing them down: createPayout refuses a tailor without bank.providerRecipientCode (src/lib/payout-flow.ts L95-97); the weekly sweep skips no-bank tailors explicitly ("<slug>: no bank", /api/cron/payout-sweep L82-85) — demo escrow accrues but can never pay out.
+- deploy/RENDER.md §11 step 5 rewritten as a recorded decision (keep, D-111) with the watch-item (real customer can pay for a demo listing once live keys are on; unwind via admin console D-083; onboard real tailors before paid marketing) and the wipe path kept for a later harder cut.
+- DECISIONS.md: D-111 appended (decision, why, operational consequence, clean provider state at flip).
+
+Stage Summary:
+- Docs-only; demo seed confirmed as the soft-launch merchandising. No runtime change.

@@ -1755,3 +1755,28 @@ existing Storage objects don't self-migrate (documented in RENDER.md §0).
 Supabase Storage REST protocol proves both providers against the same
 interface contract (round-trips, bucket routing, 404→null, traversal
 guards, auth failure, config guards, probes).
+
+## D-111 · Post-spec · Soft launch keeps the demo seed as showcase content
+**Decision:** at the staging → production flip we do NOT wipe the demo
+seed (9 users / 7 listings / 24 orders / 138 ledger lines, phones
+0800000001/2 and 08012345678). It stays as marketplace showcase
+content so the live site opens with populated search results,
+storefronts and reviews instead of empty states. The wipe path remains
+documented in RENDER.md §11 step 5 for a harder cut later
+(`prisma migrate reset` against the Supabase session-pooler URL, skip
+the seed, onboard through /studio/onboarding).
+**Why:** a marketplace with zero tailors cannot demonstrate its own
+value — the seed IS the soft-launch merchandising. The safety analysis
+holds because money movement is bank-gated end to end: `createPayout`
+refuses a tailor without `bank.providerRecipientCode`
+(src/lib/payout-flow.ts), and the weekly sweep skips such tailors
+explicitly (`"<slug>: no bank"` in /api/cron/payout-sweep) — demo
+escrow balances simply accrue and nothing can pay out until a real
+human completes KYC + bank details on the account.
+**Operational consequence:** once real Paystack keys are live, a real
+customer CAN pay for a demo listing — the charge is real and escrow
+holds it, but the demo tailor can never withdraw it. Unwind through
+the admin orders/disputes console (D-083 refund paths); onboard the
+first real tailors before any paid marketing. All seeded/demo money
+movement is DB-journaled only (the /dev simulators never touched a
+real provider), so flipping to live keys starts provider state clean.

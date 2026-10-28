@@ -317,14 +317,21 @@ reverts automatically — nothing to delete, only env to set:
    and make one small real charge → escrow → release → payout cycle.
 4. **Email (optional but recommended)** — `EMAIL_PROVIDER=resend`,
    `RESEND_API_KEY`, `EMAIL_FROM="Fitisha <notifications@fitisha.ng>"`.
-5. **Demo data decision** — the DB currently holds the demo seed
-   (9 users / 7 listings / 24 orders / 138 ledger lines, phones
-   0800000001/2 and 08012345678). Going live either (a) keep it as
-   showcase content (fine for a soft launch — demo tailors can't
-   receive real payouts until real KYC + bank details are entered), or
-   (b) wipe: `npx prisma migrate reset --schema prisma/schema.postgres.prisma`
-   against the Supabase session-pooler URL, skip `prisma db seed`, and
-   onboard real tailors through /studio/onboarding.
+5. **Demo data — DECIDED: keep as showcase content (D-111)** — the
+   demo seed (9 users / 7 listings / 24 orders / 138 ledger lines,
+   phones 0800000001/2 and 08012345678) stays for the soft launch so
+   the marketplace opens populated instead of empty. Safe because
+   money movement is bank-gated end to end: `createPayout` refuses a
+   tailor without bank details and the weekly sweep skips them
+   explicitly (`"<slug>: no bank"`) — demo escrow balances accrue but
+   can never pay out until a real human completes KYC + bank details.
+   Watch-item once real keys are live: a real customer CAN pay for a
+   demo listing; unwind via the admin orders/disputes console (D-083)
+   and onboard real tailors (/studio/onboarding) before paid
+   marketing. The wipe option stays available for a harder cut later:
+   `npx prisma migrate reset --schema prisma/schema.postgres.prisma`
+   against the Supabase session-pooler URL, skip `prisma db seed`,
+   onboard via /studio/onboarding.
 6. **Verify the flip** —
    ```
    curl -s https://<origin>/api/health                      # all ok
