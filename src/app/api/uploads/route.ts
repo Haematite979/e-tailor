@@ -24,6 +24,10 @@
  * dispute uploads (Step 14) are available to any signed-in user; the
  * open/message actions re-verify dispute membership before a row
  * references them.
+ *
+ * request uploads (custom-request board, D-112) are available to any
+ * signed-in user; the create/edit actions re-verify brief ownership
+ * before a CustomRequest row references them.
  */
 import { NextResponse } from "next/server"
 
@@ -38,7 +42,7 @@ import {
   type UploadKind,
 } from "@/lib/storage"
 
-const KINDS: UploadKind[] = ["portfolio", "listing", "kyc", "milestone", "chat", "review", "dispute"]
+const KINDS: UploadKind[] = ["portfolio", "listing", "kyc", "milestone", "chat", "review", "dispute", "request"]
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()

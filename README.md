@@ -883,6 +883,26 @@ loads are console-error clean). Unused dependencies (recharts wrapper,
 framer-motion) are recorded in DECISIONS.md for a later cleanup, not
 removed here (D-095).
 
+## Custom request board (post-spec, D-112)
+
+Customers who don't see the right service can now **post a brief** instead of
+hunting listings: `/requests/new` collects the job (category, description,
+budget ceiling, deadline, who supplies the fabric, up to 6 inspiration
+photos, an optional frozen measurement-profile snapshot) and matching
+tailors — ACTIVE studios whose onboarding categories include the brief's —
+get notified and bid from **Studio → Request board** (`/studio/requests`).
+One bid per studio, editable while it waits; the customer compares bids on
+the brief page and awards one.
+
+Awarding converts the brief into a **standard order** at the bid's price —
+the tailor accepts it through the normal respond flow (capacity check,
+delivery fee, due date, SLA) and the customer pays into escrow exactly like
+any other order. Money never touches the board itself; the brief's photos
+land on the order's reference images; rival bids stay private (a count
+only). Briefs auto-close after 14 days (`REQUEST_EXPIRY_DAYS`), and the
+sweep notifies everyone once. The demo seed ships three briefs (two open
+with waiting bids, one closed) so the board is populated on first run.
+
 ## Deployment & operations (Step 17)
 
 The final spec step: deploy, env vars, webhooks, domains, monitoring,

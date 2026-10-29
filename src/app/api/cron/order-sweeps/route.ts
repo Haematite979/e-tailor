@@ -14,6 +14,9 @@
  *     PERF_SUSPEND_AFTER_DAYS (default 7) → SUSPENDED from search.
  *     Recovered metrics clear the warning. Un-suspension is an admin
  *     action (Step 15 console).
+ *  5. REQUEST-BOARD EXPIRY (D-112): OPEN custom requests past
+ *     `expiresAt` → EXPIRED; the customer and every PENDING bidder are
+ *     notified. Nothing was ever charged — the board holds no money.
  *
  * Auth: `Authorization: Bearer <CRON_SECRET>`, compared timing-safe.
  * With no CRON_SECRET configured the route refuses everything (a cron
@@ -309,6 +312,58 @@ async function runSweeps() {
     }
   }
 
+  // --- 5. Request-board expiry (D-112) ------------------------------------
+  // OPEN briefs past their board window close themselves; nobody was ever
+  // charged. Customer + waiting bidders are told once (the flip is
+  // conditional, so a request processed in a previous run matches zero
+  // rows here).
+  const staleRequests = await db.customRequest.findMany({
+    where: { status: "OPEN", expiresAt: { lte: now } },
+    select: {
+      id: true,
+      title: true,
+      customerId: true,
+      bids: { where: { status: "PENDING" }, select: { tailor: { select: { userId: true } } } },
+    },
+    take: 200,
+  })
+  let requestsExpired = 0
+  for (const request of staleRequests) {
+    try {
+      const flipped = await db.customRequest.updateMany({
+        where: { id: request.id, status: "OPEN" },
+        data: { status: "EXPIRED" },
+      })
+      if (flipped.count === 0) continue
+      // Terminal bids, so no tailor's "My bids" shows a waiting offer on a
+      // lapsed brief.
+      await db.bid.updateMany({
+        where: { requestId: request.id, status: "PENDING" },
+        data: { status: "DECLINED" },
+      })
+      requestsExpired++
+      await logAudit(systemId, "request.expire", `request:${request.id}`, { title: request.title })
+      await notifyUser({
+        userId: request.customerId,
+        type: "request.expired",
+        title: `Your brief expired: ${request.title}`,
+        body: "The board window closed with no awarded bid — nothing was charged. Post it again with tweaks, or message a tailor directly.",
+        href: "/requests/new",
+      })
+      for (const bid of request.bids) {
+        await notifyUser({
+          userId: bid.tailor.userId,
+          type: "request.expired",
+          title: `Brief expired: ${request.title}`,
+          body: "The customer's board window lapsed without an award. Fresh briefs land on the board as customers post them.",
+          href: "/studio/requests",
+        })
+      }
+    } catch (err) {
+      console.error(`[sweeps] request expiry failed for ${request.id}`, err)
+    }
+  }
+
   return {
     remindedCount,
     released,
@@ -318,7 +373,8 @@ async function runSweeps() {
     perfWarned,
     perfSuspended,
     perfCleared,
-    scanned: dueSoon.length + releasable.length + stale.length + activeTailors.length,
+    requestsExpired,
+    scanned: dueSoon.length + releasable.length + stale.length + activeTailors.length + staleRequests.length,
   }
 }
 

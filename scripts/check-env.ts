@@ -31,6 +31,7 @@ const FRAMEWORK_VARS = new Set([
  * (playwright.config.ts header), not app environment. */
 const TEST_VARS = new Set([
   "E2E_BASE_URL", // playwright.config.ts + tests/e2e/global-setup.mjs
+  "BASE_URL", // screenshot harnesses (scripts/screenshot-doodles*.ts) — target site override
 ])
 
 /** Documented but deliberately not read (reserved) — each needs a reason. */

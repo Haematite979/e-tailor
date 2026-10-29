@@ -143,6 +143,9 @@ function EmptyState({ q }: { q?: string }) {
       <Button variant="secondary" asChild>
         <Link href="/search">Clear filters &amp; browse all</Link>
       </Button>
+      <Button variant="ghost" asChild>
+        <Link href="/requests/new">Or post a custom request — let tailors come to you</Link>
+      </Button>
     </div>
   )
 }

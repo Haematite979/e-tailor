@@ -61,6 +61,7 @@ export default async function StudioPage() {
       disputeRate: true,
       perfState: true,
       verifiedAt: true,
+      categoryIds: true,
       kyc: { select: { reason: true } },
       _count: {
         select: {
@@ -108,9 +109,24 @@ export default async function StudioPage() {
     tailorInFlightMinor(db, tailor.id),
   ])
 
+  // Request board (D-112): open briefs whose category matches the studio.
+  const myCategories = Array.isArray(tailor.categoryIds) ? (tailor.categoryIds as string[]) : []
+  const openBriefs =
+    tailor.status === "ACTIVE" && myCategories.length > 0
+      ? await db.customRequest.findMany({
+          where: { status: "OPEN", expiresAt: { gt: new Date() } },
+          select: { categoryId: true, customerId: true },
+          take: 100,
+        })
+      : []
+  const boardCount = openBriefs.filter(
+    (brief) => brief.customerId !== user.id && myCategories.includes(brief.categoryId),
+  ).length
+
   const stats = [
     { label: "Requests waiting", value: String(waiting), href: "/studio/orders" },
     { label: "Jobs in progress", value: String(activeJobs), href: "/studio/orders?f=active" },
+    { label: "Open briefs to bid on", value: String(boardCount), href: "/studio/requests" },
     { label: "Active listings", value: String(tailor._count.listings), href: "/studio/listings" },
     { label: "Portfolio pieces", value: String(tailor._count.portfolio), href: null },
   ]
@@ -321,6 +337,13 @@ export default async function StudioPage() {
           className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           orders board
+        </Link>
+        ; customer briefs you can bid on live on the{" "}
+        <Link
+          href="/studio/requests"
+          className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          request board
         </Link>
         .
       </p>

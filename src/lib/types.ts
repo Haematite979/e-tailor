@@ -13,6 +13,13 @@ export type FulfilmentMethod = "DROPOFF" | "PICKUP" | "TAILOR_DELIVERY" | "COURI
 
 export type FabricSource = "CUSTOMER" | "TAILOR"
 
+/**
+ * Who supplies the fabric for a custom request (D-112). "EITHER" is board
+ * vocabulary — the brief hasn't decided yet and invites the tailor's take;
+ * it collapses to CUSTOMER | TAILOR when the awarded order is placed.
+ */
+export type FabricSourceChoice = "CUSTOMER" | "TAILOR" | "EITHER"
+
 export type PaymentKind = "ESCROW_DEPOSIT" | "BALANCE" | "REFUND"
 
 export type PaymentStatus = "PENDING" | "SUCCESS" | "FAILED"

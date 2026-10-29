@@ -19,7 +19,7 @@
  *
  * Object path inside a bucket mirrors the disk layout exactly:
  *   <kind>/<32-hex>.<ext>   e.g. `kyc/ab12….pdf`, `listing/ab12….png`
- * Public kinds: portfolio, listing, review. Private kinds: kyc,
+ * Public kinds: portfolio, listing, review, request. Private kinds: kyc,
  * milestone, chat, dispute.
  *
  * Every read still flows through `/api/files/<kind>/<name>` routes (the
@@ -45,6 +45,7 @@ export type UploadKind =
   | "chat"
   | "review"
   | "dispute"
+  | "request"
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -77,6 +78,11 @@ export const ALLOWED_MIME: Record<UploadKind, readonly string[]> = {
   // semantics, D-075). The message action re-verifies dispute membership
   // before a DisputeMessage row references them.
   dispute: ["image/jpeg", "image/png", "image/webp"],
+  // Request-board inspiration photos are PUBLIC (same bucket semantics as
+  // portfolio — the whole board's tailors see the brief). The create/edit
+  // action re-verifies brief ownership before a CustomRequest row
+  // references them (D-112).
+  request: ["image/jpeg", "image/png", "image/webp"],
 }
 
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
@@ -87,6 +93,7 @@ export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   chat: 8 * 1024 * 1024,
   review: 8 * 1024 * 1024,
   dispute: 8 * 1024 * 1024,
+  request: 8 * 1024 * 1024,
 }
 
 export function uploadRoot(): string {

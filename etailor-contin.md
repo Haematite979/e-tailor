@@ -98,9 +98,10 @@ Nothing remains from the spec's 17-step build order. The next work is real-world
 - `PAYSTACK_PUBLIC_KEY` — reserved, unused.
 - Postgres graduation (D-001): point `DATABASE_URL` at Postgres, `prisma migrate`,
   swap LIKE search for FTS — documented path, not launch work.
-- Phase 2 backlog (spec Section 14): job board/bidding, courier API, fabric
-  marketplace, tailor subscriptions, video consultations, loyalty points,
-  multi-language UI.
+- Phase 2 backlog (spec Section 14): ~~job board/bidding~~ **BUILT post-spec
+  (D-112, custom request board: /requests + /studio/requests, briefs → bids →
+  award → standard order pipeline)**; courier API, fabric marketplace, tailor
+  subscriptions, video consultations, loyalty points, multi-language UI.
 
 ---
 

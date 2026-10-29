@@ -11,7 +11,7 @@ import { NextResponse } from "next/server"
 
 import { CONTENT_TYPE_BY_EXT, FILENAME_RE, readStored, type UploadKind } from "@/lib/storage"
 
-const PUBLIC_KINDS: readonly UploadKind[] = ["portfolio", "listing", "review"]
+const PUBLIC_KINDS: readonly UploadKind[] = ["portfolio", "listing", "review", "request"]
 
 export async function servePublicFile(
   kind: UploadKind,

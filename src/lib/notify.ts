@@ -57,6 +57,11 @@ export type NotifyEventType =
   | "listing.moderated" // tailor: admin deactivated/reactivated their listing (Step 15)
   | "review.moderated" // customer: admin hid/restored their review (Step 15)
   | "tailor.status" // tailor: admin suspended/restored the studio (Step 15)
+  | "request.new" // tailors: a brief matching their categories is on the board (D-112)
+  | "request.bid" // customer: a bid arrived on their brief
+  | "request.not_awarded" // tailor: another bid won the brief
+  | "request.closed" // tailor: the customer closed the brief without awarding
+  | "request.expired" // customer (+ bidders): the board window lapsed
 
 export type PrefCategory = "orders" | "messages" | "money"
 
@@ -90,6 +95,11 @@ const CATEGORY_BY_EVENT: Record<NotifyEventType, PrefCategory> = {
   "listing.moderated": "orders",
   "review.moderated": "orders",
   "tailor.status": "orders",
+  "request.new": "orders",
+  "request.bid": "orders",
+  "request.not_awarded": "orders",
+  "request.closed": "orders",
+  "request.expired": "orders",
 }
 
 // ---------------------------------------------------------------------------

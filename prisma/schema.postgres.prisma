@@ -71,6 +71,20 @@ enum DisputeStatus {
   RESOLVED
 }
 
+enum RequestStatus {
+  OPEN
+  AWARDED // a bid won; the converted Order carries the money flow (orderId set)
+  CLOSED // customer closed the board without awarding
+  EXPIRED // sweep closed it past expiresAt
+}
+
+enum BidStatus {
+  PENDING
+  ACCEPTED
+  DECLINED // lost the award (or request closed/expired)
+  WITHDRAWN // tailor pulled out; can re-bid while the request is OPEN
+}
+
 // ---------------------------------------------------------------------------
 // Accounts & tailors
 // ---------------------------------------------------------------------------
@@ -100,6 +114,7 @@ model User {
   disputeMessages DisputeMessage[]      @relation("DisputeMessageAuthors")
   auditLogs       AuditLog[]
   favorites       Favorite[]
+  customRequests  CustomRequest[]       @relation("CustomerRequests")
 }
 
 model TailorProfile {
@@ -145,6 +160,7 @@ model TailorProfile {
   payouts   Payout[]
   conversations Conversation[] @relation("TailorConversations")
   favoritedBy Favorite[]
+  bids      Bid[]
 
   @@index([status, ratingAvg])
 }
@@ -189,6 +205,7 @@ model Category {
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children Category[] @relation("CategoryTree")
   listings Listing[]
+  customRequests CustomRequest[]
 }
 
 model Listing {
@@ -354,6 +371,7 @@ model Order {
   dispute            Dispute?
   review             Review?
   ledger             LedgerEntry[]
+  customRequest      CustomRequest? @relation("RequestOrder")
 
   @@index([customerId, createdAt])
   @@index([tailorId, status])
@@ -417,6 +435,77 @@ model OrderEvent {
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Custom request board (post-spec, Phase 2 "job board/bidding")
+// ---------------------------------------------------------------------------
+
+/// A customer-posted brief on the request board: "make this for me" without
+/// a listing in mind. Tailors whose categories match bid on it; the
+/// customer awards ONE bid, and the award converts into the standard Order
+/// machinery (accept → escrow → milestones → chat) at the bid's price.
+/// Money NEVER moves here — the converted order's escrow flow carries it
+/// (D-112). refImages settle the OrderItem.refImages open question: the
+/// brief's inspiration photos land on the converted OrderItem.
+model CustomRequest {
+  id           String        @id @default(cuid())
+  customerId   String
+  categoryId   String
+  title        String
+  description  String
+  budgetMinor  Int? // optional ceiling — bids may exceed it, flagged in UI
+  currency     String        @default("NGN")
+  deadline     DateTime? // optional "needed by"
+  fabricSource String // FabricSourceChoice: CUSTOMER | TAILOR | EITHER
+  refImages    Json          // string[] — public /api/files/request/* URLs
+  // Optional frozen measurement snapshot, same shape as
+  // Order.measurementSnapshot ({ label, unit, data, sourceProfileId }) so
+  // the converted order can adopt it verbatim.
+  measurements Json?
+  status       RequestStatus @default(OPEN)
+  awardedBidId String?       @unique
+  orderId      String?       @unique // set at award → the converted order
+  // Board auto-close: the order-sweeps cron expires OPEN requests past
+  // this. Default 14 days (REQUEST_EXPIRY_DAYS, clamped 3–60).
+  expiresAt    DateTime
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  customer   User     @relation("CustomerRequests", fields: [customerId], references: [id], onDelete: Restrict)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  bids       Bid[]    @relation("RequestBids")
+  awardedBid Bid?     @relation("RequestAwardedBid", fields: [awardedBidId], references: [id], onDelete: SetNull)
+  order      Order?   @relation("RequestOrder", fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([status, expiresAt]) // sweep scan
+  @@index([customerId, createdAt])
+  @@index([categoryId, status]) // board filtering
+}
+
+/// A tailor's offer on a custom request. One row per tailor per request
+/// (unique) — resubmitting while PENDING edits it in place instead of
+/// spamming the thread; WITHDRAWN frees the slot for a re-bid. Awarding
+/// one bid atomically accepts it and declines every other PENDING bid.
+model Bid {
+  id             String    @id @default(cuid())
+  requestId      String
+  tailorId       String
+  amountMinor    Int
+  currency       String    @default("NGN")
+  turnaroundDays Int
+  note           String?
+  status         BidStatus @default(PENDING)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  request CustomRequest @relation("RequestBids", fields: [requestId], references: [id], onDelete: Cascade)
+  tailor  TailorProfile @relation(fields: [tailorId], references: [id], onDelete: Cascade)
+  awardedForRequest CustomRequest? @relation("RequestAwardedBid")
+
+  @@unique([requestId, tailorId])
+  @@index([tailorId, status])
+  @@index([requestId, status, amountMinor])
 }
 
 // ---------------------------------------------------------------------------

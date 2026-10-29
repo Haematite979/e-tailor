@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { BadgeCheckIcon, CalendarIcon, HeartIcon, MailIcon, MapPinIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
+import { BadgeCheckIcon, CalendarIcon, HeartIcon, MailIcon, MapPinIcon, NotebookPenIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
 import Link from "next/link"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -31,6 +31,7 @@ export default async function AccountPage() {
           measurements: true,
           addresses: true,
           favorites: true,
+          customRequests: { where: { status: "OPEN" } },
         },
       },
     },
@@ -60,6 +61,12 @@ export default async function AccountPage() {
       label: "Saved tailors & services",
       value: String(user._count.favorites),
       href: "/account/saved",
+    },
+    {
+      icon: NotebookPenIcon,
+      label: "Open briefs",
+      value: String(user._count.customRequests),
+      href: "/requests",
     },
     {
       icon: MapPinIcon,

@@ -1780,3 +1780,48 @@ the admin orders/disputes console (D-083 refund paths); onboard the
 first real tailors before any paid marketing. All seeded/demo money
 movement is DB-journaled only (the /dev simulators never touched a
 real provider), so flipping to live keys starts provider state clean.
+
+## D-112 · Post-spec · Custom request board: briefs → bids → award reuses the order pipeline untouched
+**Decision:** the Phase 2 "job board/bidding" item ships as two additive
+tables — `CustomRequest` (customer brief: category, budget ceiling,
+deadline, fabric-source choice CUSTOMER/TAILOR/EITHER, public inspiration
+photos via a new `request` upload kind, optional measurement-profile
+snapshot, `expiresAt` board window) and `Bid` (one per tailor per
+request, unique; PENDING edits in place; WITHDRAWN frees a re-bid).
+The customer awards ONE bid; the award converts atomically inside one
+transaction — request flips OPEN→AWARDED (conditional `updateMany`), the
+bid ACCEPTS, the other PENDING bids DECLINE, and
+`convertAwardedRequestToOrder` (src/lib/requests.ts) creates an inactive
+anchor Listing + a standard `Order` at REQUESTED (subtotal = bid price,
+measurement snapshot adopted, brief photos onto `OrderItem.refImages`,
+fabric EITHER → null) + an ACCEPTED `Quote` row + a narrating
+`OrderEvent`. The order then flows through the EXISTING machinery —
+the tailor's respond/accept path (capacity, delivery fee, due date,
+SLA), escrow payment, milestones, chat, delivery, disputes, reviews.
+Money never moves on the board itself.
+**Why:** re-deriving a second acceptance/payment path for board jobs
+would duplicate the most dangerous code in the app; the conversion
+instead is a thin bridge that lands the job at the pipeline's front
+door. The synthetic listing keeps `OrderItem.listingId`'s required
+invariant (every downstream surface — receipts, milestones, disputes,
+reviews — keeps its assumptions) while `active: false` keeps it out of
+search and the studio catalogue reads as history. The brief's photos
+landing on `OrderItem.refImages` settles the Step 10/11 open question
+about where customer reference images live. Bids are private between
+bidder and customer (rivals surface as a COUNT only) so the board can't
+become a poaching tool; brief photos are a public `request` upload kind
+(board semantics — same treatment as portfolio) under unguessable
+32-hex names.
+**Bounds** live in src/lib/requests.ts as the single source of truth
+(₦500 bid floor / ₦1M ceiling, 1–90 day turnaround, ≤6 photos, ≤5 open
+briefs per customer, 14-day board window via `REQUEST_EXPIRY_DAYS`
+clamped 3–60, documented in both env templates). The order-sweeps cron
+gains a fifth section: OPEN briefs past `expiresAt` → EXPIRED, PENDING
+bids declined, customer + bidders notified once (conditional flip =
+idempotent). Closing does the same synchronously.
+**Verified:** scripts/check-requests.ts (37 checks: bounds, conversion
+adversaries, inactive anchor listing, zero escrow movement at award,
+sweep auth/expiry/idempotency, ledger balanced throughout) + a browser
+E2E golden path (scripts/e2e-requests.ts, 11 checks): post → bid →
+award → converted order → tailor accepts → customer pays into escrow.
+

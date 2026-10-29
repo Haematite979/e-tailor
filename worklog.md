@@ -870,3 +870,26 @@ Work Log:
 
 Stage Summary:
 - Docs-only; demo seed confirmed as the soft-launch merchandising. No runtime change.
+
+---
+Task ID: feature-request-board
+Agent: Super Z (main agent)
+Task: "i want to add another feature" — user chose Requests (custom-request board, briefs → bids → award) at Full-grade depth.
+
+Work Log:
+- Design grounded in the existing machinery: OrderStatus already had REQUESTED→QUOTED→ACCEPTED and Quote exists; the award converts a brief into a STANDARD REQUESTED order so the tailor's existing accept path (capacity, delivery fee, due date, SLA) and escrow payment carry everything. No second money path.
+- Schema (both via schema.prisma + pg:schema regen, pg:check clean): CustomRequest (brief w/ budget ceiling, deadline, fabricSource CUSTOMER/TAILOR/EITHER, refImages, measurement snapshot, expiresAt board window) + Bid (unique per tailor/request, PENDING-edit-in-place, WITHDRAWN re-bid) + enums RequestStatus/BidStatus; relations on User/Category/TailorProfile/Order; awardedBidId @unique (1:1).
+- src/lib/requests.ts: bounds single-source (₦500/₦1M bids, 1-90d turnaround, ≤6 photos, ≤5 open briefs, REQUEST_EXPIRY_DAYS clamp 3-60 default 14), matchedTailorUserIds (category fan-out ≤100), convertAwardedRequestToOrder (tx orchestrator: inactive anchor Listing keeps OrderItem.listingId invariant; OrderItem.refImages = brief photos — settles the Step 10/11 open question; fabric EITHER → null; ACCEPTED Quote row; narrating OrderEvent).
+- Uploads: new public "request" kind (storage.ts + serve-file.ts + /api/files/request/[name] + uploads route KINDS).
+- Actions (src/app/actions/requests.ts): create/edit/close brief (ownership + conditional flips + rate limits + audit + notify fan-out), submit/withdraw bid (upsert semantics, own-brief guard), awardBidAction (reserve-then-convert in one tx, P2002 retry loop, losers declined + notified). Measurement attach passes only a profile id — server freezes the snapshot under ownership check (tamper-proof).
+- UI: /requests list, /requests/new composer (photos, budget, deadline, fabric radios, measurement select), /requests/[id] (brief + bids + two-step Award + close + inline edit via details), /studio/requests board (category-filtered, my-bids outcomes, locked-until-active), /studio/requests/[id] (brief + bid editor + withdraw + won-state). CTAs: account menu "My briefs", account overview stat, search empty-state, studio dashboard stat + footer pointer.
+- Notify: request.new/bid/not_awarded/closed/expired added to the catalog (orders category). Sweep: section 5 in /api/cron/order-sweeps (OPEN past expiresAt → EXPIRED, bids declined, notify once; close does it synchronously).
+- Seed: 3 demo briefs (2 open w/ 3 waiting bids, 1 closed) + FK-safe wipe additions; showcase continuity (D-111).
+- Gates: tsc clean (src/), eslint clean on all touched files, build green (50 static pages), check-env zero drift (REQUEST_EXPIRY_DAYS documented in both templates; BASE_URL screenshot-harness var filed under TEST_VARS), check-requests.ts 37/37, check-order-flow.ts 59/59 (shared sweep route), ledger balanced after the E2E money loop, reseeded to pristine demo state.
+- Browser E2E (scripts/e2e-requests.ts) 11/11: Ngozi posts brief → Amaka bids from the board → Ngozi awards → converted order page → Amaka accepts (confirming due date) → Ngozi pays into escrow (dev rail). Screenshots tool-results/req-0*.png.
+- Bugs found & fixed during verification: (1) brief left PENDING bids dangling on close/expiry — both paths now decline them; (2) Field's cloneElement put the form id on the ₦-prefix wrapper div → duplicate-id strict-mode violations in E2E — prefix spans dropped, placeholders carry the ₦; (3) stale duplicate standalone server processes held old in-memory rate-limiter state and poisoned E2E OTP budgets — kill by PID, one server per run; (4) the OTP limiter counts even 429s against the 5/hour phone budget — E2E paces sends 61s apart, never rapid-retries; (5) waitForURL matched /requests/new vacuously while the create action was in-flight — regex excludes the composer route and waits for the detail heading.
+
+Stage Summary:
+- Deliverables: the Phase 2 job board as a full-grade feature — 2 tables, 1 conversion orchestrator, 6 actions, 4 new routes + 2 client components, 5 notification types, sweep section, demo seed, env contract, 37-check suite + 11-check browser E2E.
+- Key decision logged: D-112 (award converts to the standard pipeline; anchor listing inactive; board holds no money; bids private).
+- Next: courier API, fabric marketplace, subscriptions, video consultations, loyalty, multi-language (Phase 2 remainder); /help + /legal content still deferred (D-095).

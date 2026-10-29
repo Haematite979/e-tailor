@@ -301,6 +301,12 @@ The free-tier deploy ships in a deliberately **staging posture**:
 simulators stand in for real money). All of it is server-gated and
 reverts automatically — nothing to delete, only env to set:
 
+0. **Schema drift** — when the repo's Prisma schema has grown new tables
+   since the last deploy (e.g. D-112's `CustomRequest`/`Bid`), push them
+   to Supabase ONCE, locally, before deploying the new build:
+   `npx prisma db push --schema prisma/schema.postgres.prisma` against
+   the Supabase session-pooler `DATABASE_URL`. Additive tables are
+   non-destructive; the demo seed (D-111) is untouched.
 1. **Domain** — buy `fitisha.com` (unregistered as of 2026-10-24; the
    `.ng` alternative is fitisha.ng), then follow **§6**: DNS → Custom
    Domains → `NEXTAUTH_URL=https://fitisha.com` → restart → update both
