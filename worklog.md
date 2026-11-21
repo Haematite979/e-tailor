@@ -893,3 +893,17 @@ Stage Summary:
 - Deliverables: the Phase 2 job board as a full-grade feature — 2 tables, 1 conversion orchestrator, 6 actions, 4 new routes + 2 client components, 5 notification types, sweep section, demo seed, env contract, 37-check suite + 11-check browser E2E.
 - Key decision logged: D-112 (award converts to the standard pipeline; anchor listing inactive; board holds no money; bids private).
 - Next: courier API, fabric marketplace, subscriptions, video consultations, loyalty, multi-language (Phase 2 remainder); /help + /legal content still deferred (D-095).
+
+Agent: Super Z (main agent)
+Task: Production rollout of the D-112 tables + demo briefs (unblocked the live board).
+
+Work Log:
+- User supplied the production Supabase DATABASE_URL in chat; ran `npx prisma db push --schema prisma/schema.postgres.prisma` from the sandbox — additive, completed in 10s, no drops or warnings.
+- Verified via scripts/prod-verify.mjs (Prisma client generated from the postgres schema): CustomRequest + Bid tables present with full column sets, RequestStatus/BidStatus enums in place, awardedBidId unique index present. fabricSource is a String by design (validated in src/lib/requests.ts), not an enum.
+- Baseline drift vs the seed numbers is healthy activity, not loss: +1 user (real signup +2348141978113, 2026-10-23), +1 order (ET-MVLDGO82, READY_FOR_DELIVERY, placed as demo Ngozi with its chat thread), +4 ledger lines from the live cron auto-releasing delivered demo orders (ET-002566, ET-00256C). Disputes 2 / conversations 1 unchanged in character.
+- Seeded the 3 demo briefs via scripts/prod-seed-requests.mjs (mirrors prisma/seed.ts exactly; idempotent — skips if briefs exist; resolves demo users/profiles/categories by phone/slug and hard-fails if any are missing). Result: 2 open (2 + 1 waiting bids) + 1 closed.
+- Live check: https://e-tailor.onrender.com/requests → 307 /signin?callbackUrl=%2Frequests — the designed requireUser gate on "My briefs"; board routes exist in the deployed build and now have their tables. Post-push counts: 10 users / 7 listings / 25 orders / 142 ledger / 3 requests / 3 bids.
+
+Stage Summary:
+- Deliverables: production tables pushed, demo briefs live, three ops scripts (prod-verify / prod-inspect-extra / prod-seed-requests) committed for reuse.
+- Follow-ups for the user: rotate the Supabase DB password (exposed in chat) and update DATABASE_URL on Render if it changes; revoke the GitHub PAT exposed earlier; remaining go-live checklist items (domain, Termii, Paystack live keys).
