@@ -1929,3 +1929,36 @@ currentColor); D-114 regression probe 8/8 still green; 14 screenshots
 across light/dark/mobile/home/search/signin/storefront (reviews tab
 activated)/service/account/requests/studio/earnings with VLM passes —
 icons clean everywhere, solid/outline star semantics intact.
+
+## D-116 · Post-spec · Real OTP delivery: Termii hardened for production
+
+**Decision:** the SMS layer stays provider-abstracted with Termii as
+the production provider, but every OTP/transactional send now goes on
+Termii's **DND (transactional) route** by default (`channel: "dnd"`,
+overridable via `TERMII_CHANNEL`). Sending is wrapped in a 10s abort
+timeout with exactly one retry on 5xx/network failures; 4xx never
+retries (bad key / drained wallet never gets better). Termii's
+response body is parsed: `message_id` + wallet `balance` are logged
+per send, with a warning below `TERMII_BALANCE_WARN` (default ₦1000)
+so a drained wallet is noticed before sign-ins start failing. A
+provider failure at `/api/auth/otp/request` now returns a clean 502
+with retryable copy instead of an unhandled 500. Two new env vars
+(`TERMII_CHANNEL`, `TERMII_BALANCE_WARN`) documented in both
+templates; `scripts/check-termii.ts` proves the contract offline
+(19 checks: request shape, dnd default, retry policy, 4xx no-retry,
+200-with-non-ok-code rejection, balance warning, provider selection
+precedence) and doubles as a `--live --to=080…` probe for key
+validation. `OTP_DEV_MODE=true` still forces the dev provider
+regardless of `SMS_PROVIDER` — flipping to production is:
+`SMS_PROVIDER=termii` + real `TERMII_API_KEY`/`TERMII_SENDER_ID` +
+`OTP_DEV_MODE=false`.
+**Why:** user request ("let's work on a real OTP system"). The OTP
+core (hashed codes, 10-min TTL, 5-attempt cap, atomic consume, phone
++ IP rate limits, CSRF origin check) was already spec-grade; the gap
+was the delivery leg. Nigeria-specific: a large share of mobile
+lines have DND active and the generic promo route silently drops to
+them — for sign-in codes that is broken delivery, not degraded. The
+DND route needs one-time activation on the Termii account (support
+request) and costs more per SMS (reported ₦5.5–8 vs ₦3.5–5 generic,
+Sep-2026 figures); failing loudly during setup beats silently
+undelivered OTPs in production, hence dnd-by-default.

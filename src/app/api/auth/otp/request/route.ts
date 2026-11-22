@@ -125,7 +125,20 @@ export async function POST(request: Request) {
   }
 
   const code = await issueOtp(phone)
-  const { devCode } = await getSmsProvider().deliverOtp(phone, code)
+
+  // Delivery failures (provider down, wallet drained, key revoked) must not
+  // surface as a raw 500 — log the server-side detail, give the user a
+  // retryable message. Rate limits above still protect the spend.
+  let devCode: string | undefined
+  try {
+    ;({ devCode } = await getSmsProvider().deliverOtp(phone, code))
+  } catch (err) {
+    console.error("[otp/request] SMS delivery failed:", err)
+    return NextResponse.json(
+      { error: "We couldn't send the SMS just now. Wait a moment and try again." },
+      { status: 502 },
+    )
+  }
 
   return NextResponse.json({
     ok: true,

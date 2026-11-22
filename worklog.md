@@ -974,3 +974,19 @@ Work Log:
 Stage Summary:
 - Deliverables: full HugeIcons migration (96 files, ~349 icon sites), dependency swap, codemod + geometry-dump + verification scripts, D-115 decision record.
 - Next: commit + push + Render auto-deploy, live icon spot-check.
+
+---
+Agent: Super Z (main agent)
+Task: "let's work on a real otp system, tell me what i need" (D-116).
+
+Work Log:
+- Audit first: OTP core already production-grade (crypto-random 6-digit, sha256+pepper at rest, 10-min TTL, single active code, 5-attempt cap, atomic consume, rate limits 1/min/phone + 5/h/phone + 10/h/IP, CSRF origin check). The gap was the delivery leg: TermiiSmsProvider was a skeleton (generic channel, no timeout, no retry, no response parsing, raw 500 on failure).
+- src/lib/sms.ts rewritten: shared post() + sendWithRetry(); TERMII_CHANNEL defaults to "dnd" (Nigerian DND lines silently drop the generic promo route — generic is broken delivery for sign-in codes); 10s AbortSignal timeout; one retry on 5xx/network only; TermiiError carries status; response parsed for message_id + balance with a low-balance warning (TERMII_BALANCE_WARN, default ₦1000); API key never logged.
+- /api/auth/otp/request: delivery failures now 502 with friendly retryable copy + server-side error log (was an unhandled 500).
+- .env.example + .env.production.example: TERMII_CHANNEL / TERMII_BALANCE_WARN documented with the DND-activation note (check-env.ts contract holds).
+- scripts/check-termii.ts: offline contract checks with stubbed global fetch — 19/19 PASS (request shape, dnd default + override, 502/network retry-once, 402 no-retry with detail, 200-with-non-ok-code rejection, missing-key fail-fast, dev-mode precedence, 300-char sendMessage cap). --live --to=080… mode sends one real SMS + prints balance for key validation.
+- Gates: check-env ok, tsc clean (src/ + script), eslint clean, production build green.
+
+Stage Summary:
+- Deliverables: production-ready Termii provider (DND route, timeout/retry, balance telemetry, clean failure path), env docs, offline + live verification script, D-116 decision record.
+- Next: user side — Termii account, Sender ID "Fitisha" approval, DND-route activation, wallet top-up, API key; then flip SMS_PROVIDER/TERMII_API_KEY/TERMII_SENDER_ID + OTP_DEV_MODE=false in Render and run the live probe.
