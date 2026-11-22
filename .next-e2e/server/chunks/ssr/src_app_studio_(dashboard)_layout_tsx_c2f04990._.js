@@ -1,3 +1,0 @@
-module.exports=[592792,a=>{"use strict";var b=a.i(907997);a.i(570396);var c=a.i(673727),d=a.i(22239);async function e({children:a}){let e=await (0,d.guardRole)("TAILOR","/studio");return e.ok||("unauthenticated"===e.reason&&(0,c.redirect)("/signin?callbackUrl=%2Fstudio"),(0,c.redirect)("/studio/onboarding")),(0,b.jsx)(b.Fragment,{children:a})}a.s(["default",()=>e])}];
-
-//# sourceMappingURL=src_app_studio_%28dashboard%29_layout_tsx_c2f04990._.js.map

@@ -19,9 +19,9 @@ const NAV_LINKS = [
 ] as const
 
 /*
- * Floating-pill navbar (D-113, after the navbar.gallery "Zenwood" inspo):
- * instead of one full-width bar, three white islands float over the page —
- * a status pill, a logo+links pill, and an actions cluster — each
+ * Floating-pill navbar (D-113, after the navbar.gallery "Zenwood" inspo;
+ * D-114: status pill dropped at user request): white islands float over
+ * the page — a logo+links pill and an actions cluster — each
  * rounded-full with a hairline border, translucent surface and the soft
  * --shadow-float token. The header container itself is transparent, so on
  * the home page the hero slides underneath the islands (the hero pulls up
@@ -30,7 +30,8 @@ const NAV_LINKS = [
  * reskin of the same elements.
  *
  * Every pill keeps the 44px minimum touch target: icon links are size-11
- * inside py-1 pills, giving a uniform 52px island height.
+ * inside py-1 pills, giving a uniform 54px island height (44 content +
+ * 8 padding + 2 border).
  */
 const PILL =
   "flex shrink-0 items-center rounded-full border border-border bg-surface/95 py-1 shadow-float backdrop-blur-md"
@@ -79,24 +80,6 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-40">
       <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-3 sm:px-6 lg:px-8">
-        {/* Left island — status pill on desktop; hamburger + logo on mobile.
-         * The status chip is the inspo's "available for projects" badge:
-         * green dot + lowercase label. Marketplace translation: the board
-         * is live, tailors are taking orders. xl+ only — at lg the axis
-         * spends its width on the CTAs instead (decorative first to go). */}
-        <div className="hidden items-center xl:flex">
-          <div className={cn(PILL, "px-4")}>
-            <p className="flex h-11 items-center gap-2.5 text-small font-medium text-foreground">
-              <span className="relative flex size-2" aria-hidden="true">
-                {/* static halo — no keyframes (Section 9) */}
-                <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-30" />
-                <span className="relative inline-flex size-2 rounded-full bg-success" />
-              </span>
-              open for orders
-            </p>
-          </div>
-        </div>
-
         {/* Mobile island: hamburger + logo in one pill */}
         <div className={cn(PILL, "gap-0.5 pl-1 pr-4 md:hidden")}>
           <MobileMenu user={user} activeRole={activeRole} />
@@ -139,8 +122,8 @@ export async function SiteHeader() {
         {/* Right island — one white pill per session state, matching the
          * inspo's single right-hand island. Signed in: theme, Messages,
          * bell, cart + the avatar circle beside it. Signed out: the same
-         * icons, a hairline, then the CTAs — so the axis reads as three
-         * islands total (status / nav / actions) on desktop. Below sm the
+         * icons, a hairline, then the CTAs — so the axis reads as two
+         * islands (nav / actions) on desktop. Below sm the
          * pill holds Messages + bell (signed in) or just Sign in (signed
          * out); theme + cart stay in the drawer (Step 11). */}
         <div className="flex items-center gap-2">

@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  /* E2E builds (scripts/e2e-prepare.sh) target a separate dist dir so
+   * the production build under test never clobbers the dev server's
+   * .next — the standalone server serves from .next-e2e/standalone. */
+  ...(process.env.E2E_BUILD ? { distDir: ".next-e2e" } : {}),
   /*
    * Dev origins — the z.ai preview gateway serves this app on
    * preview-chat-<session-id>.space-z.ai (subdomain changes per chat

@@ -1856,3 +1856,39 @@ green; hoverfine: selectors compile inside the hover media block; VLM
 screenshot passes (light/dark/mobile/tablet/signed-in/secondary page)
 plus a Playwright geometry probe (scripts/probe-navbar-geometry.ts,
 probe-navbar-md.ts) asserting uniform heights, alignment and gutters.
+
+## D-114 · Post-spec · Header slims to two islands; UI-kit showcase leaves the home page
+
+**Decision:** at user request, the D-113 status pill ("open for
+orders", xl-only left island) is removed — the header is now two
+islands (logo+links pill, actions cluster) on desktop — and the "The
+UI kit" demo section (the Step 2 verification showcase) is gone from
+the home page along with its now-unreferenced `ui-kit-demo.tsx`
+component.
+**Why:** both were scaffolding-era artifacts on a production-bound
+marketing surface. The status pill was decorative (the inspo's
+"available for projects" badge, translated but not functional), and a
+component gallery means nothing to a Nigerian customer looking for a
+tailor.
+**Consequential fixes found by the removal review:**
+1. The footer's "Become a tailor" pointed at `/#ui-kit` (placeholder)
+   — now `/studio/onboarding`, matching the header CTA.
+2. The hero underlap pair was 76px while the real header is 78px
+   (12 + 54 + 12; the D-113 comment miscounted the pill as 52px —
+   it forgot the 2px border). The 2px shortfall left a body-bg
+   (`--bg`) seam above the hero's `--surface` at y=0..2, visible in
+   dark mode (#121212 vs #181818). Pair corrected to
+   `-mt-[78px] pt-[78px]` — content still lands exactly at the header
+   bottom, and the hero surface now reaches y=0.
+3. Repo hygiene: an Oct-28 auto-commit had swept 1451 `.next-e2e`
+   build-output files into git. Untracked + ignored; and the e2e
+   pipeline's missing distDir wiring (the script always assumed a
+   "custom distDir" that no config provided — builds silently went to
+   `.next`) is now real: `next.config.ts` sets `distDir: ".next-e2e"`
+   under `E2E_BUILD=1`, so `e2e-prepare.sh` works as designed again.
+**Verification:** tsc clean (src/), eslint clean, production build
+green (via the repaired e2e pipeline); scripts/verify-d114.ts — 8/8
+DOM assertions (no status pill desktop+mobile, no #ui-kit, footer CTA
+target, uniform 54px pills, 78px header, h1 clears pills, hero top at
+y=0) — plus VLM passes on the full-page desktop and mobile
+screenshots.

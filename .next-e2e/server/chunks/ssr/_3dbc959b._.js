@@ -1,3 +1,0 @@
-module.exports=[773980,a=>{"use strict";let b=globalThis;function c(a,c){let d=(b.__etailorBus||(b.__etailorBus=new Map),b.__etailorBus);for(let b of a){let a=d.get(b);if(a)for(let b of a)try{b(c)}catch(a){console.error("[events] listener threw",a)}}}a.s(["publish",()=>c])},4684,a=>{"use strict";var b=a.i(719789),c=a.i(244306);a.s([],786430),a.i(786430),a.s(["0043a94387f3ffc9651faabbf38b0a3dfb08ecda65",()=>c.getLiveBadgesAction,"00a21741c34c54465b06671ca048399d3fc9df96b7",()=>c.markAllNotificationsReadAction,"4042a11b9533a12685e4283c3f3bafe8ef7da99e0c",()=>b.switchRoleAction],4684)}];
-
-//# sourceMappingURL=_3dbc959b._.js.map

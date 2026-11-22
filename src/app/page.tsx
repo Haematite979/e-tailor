@@ -6,7 +6,6 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 
-import { UiKitDemo } from "@/components/demo/ui-kit-demo"
 import { SearchBar } from "@/components/search/search-bar"
 import { RecentlyViewedStrip } from "@/components/recently-viewed"
 import { HeroDoodles, StitchDivider, EthnicDivider } from "@/components/doodles"
@@ -44,7 +43,6 @@ export default function Home() {
       <TopTailors />
       <EthnicDivider className="py-4" />
       <HowItWorks />
-      <UiKitSection />
     </>
   )
 }
@@ -55,11 +53,12 @@ export default function Home() {
 function Hero() {
   return (
     /* -mt/pt pair pulls the hero surface up behind the floating navbar
-     * islands (D-113): 76px = the header's in-flow height (pt-3 + 52px
-     * pill + pb-3). The pt cancels it for the content inside, so only the
+     * islands (D-113): 78px = the header's in-flow height (pt-3 + 54px
+     * pill + pb-3; the pill is h-11 content 44 + py-1 8 + border 2).
+     * The pt cancels it for the content inside, so only the
      * hero background + doodles extend under the pills — the inspo's
      * full-bleed-sky-behind-the-navbar effect. */
-    <section className="relative -mt-[76px] overflow-hidden border-b border-border bg-surface pt-[76px]">
+    <section className="relative -mt-[78px] overflow-hidden border-b border-border bg-surface pt-[78px]">
       <HeroDoodles />
       <StitchDivider className="absolute inset-x-0 bottom-3" />
       <div className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center gap-6 px-4 py-16 text-center sm:px-6 sm:py-24">
@@ -255,33 +254,6 @@ function HowItWorks() {
             </li>
           ))}
         </ol>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* UI kit showcase (Step 2 verification)                                */
-/* ------------------------------------------------------------------ */
-function UiKitSection() {
-  return (
-    <section id="ui-kit" aria-labelledby="ui-kit-heading" className="bg-surface-2/50">
-      <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 sm:py-24">
-        <div className="flex flex-col gap-2">
-          <h2 id="ui-kit-heading" className="font-display text-h1 font-semibold text-foreground">
-            The UI kit
-          </h2>
-          <p className="max-w-2xl text-body text-muted-foreground">
-            Every component below follows the motion system: exact transition
-            properties (never <code className="rounded bg-surface px-1.5 py-0.5 text-small">transition: all</code>),
-            no <code className="rounded bg-surface px-1.5 py-0.5 text-small">scale(0)</code> entrances,
-            no ease-in, keyboard-driven actions stay instant, and everything
-            finishes under 300ms.
-          </p>
-        </div>
-        <div className="mt-10">
-          <UiKitDemo />
-        </div>
       </div>
     </section>
   )

@@ -15,7 +15,7 @@ const FOOTER_SECTIONS = [
   {
     heading: "For tailors",
     links: [
-      { label: "Become a tailor", href: "/#ui-kit" },
+      { label: "Become a tailor", href: "/studio/onboarding" },
       { label: "Tailor guide", href: "/#how-it-works" },
       { label: "Earnings & payouts", href: "/#how-it-works" },
       { label: "Verification", href: "/#how-it-works" },
