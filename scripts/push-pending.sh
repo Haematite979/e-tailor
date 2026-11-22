@@ -24,7 +24,11 @@ echo "Repo permission: ${PERMS:-unknown (repo not visible with this token)}"
 [ "$PERMS" = "push=true" ] || { echo "FATAL: token cannot push to $REPO" >&2; exit 1; }
 
 echo "== 3. Pre-push sweep (standing security check) =="
-if git diff --name-only origin/main..HEAD | grep -E '^\.env|\.db$|\.db-journal$|\.pem$|credential'; then
+# Real env files (.env, .env.local, …) are blocked; the two TEMPLATE files
+# (.env.example / .env.production.example) are tracked, secret-free (values
+# empty by design) and REQUIRED to change alongside env-reading code
+# (scripts/check-env.ts enforces the contract).
+if git diff --name-only origin/main..HEAD | grep -E '^\.env|\.db$|\.db-journal$|\.pem$|credential' | grep -vE '^\.env\.(example|production\.example)$'; then
   echo "FATAL: sensitive file staged in pending commits" >&2; exit 1
 fi
 HITS=""
