@@ -54,7 +54,12 @@ export default function Home() {
 /* ------------------------------------------------------------------ */
 function Hero() {
   return (
-    <section className="relative overflow-hidden border-b border-border bg-surface">
+    /* -mt/pt pair pulls the hero surface up behind the floating navbar
+     * islands (D-113): 76px = the header's in-flow height (pt-3 + 52px
+     * pill + pb-3). The pt cancels it for the content inside, so only the
+     * hero background + doodles extend under the pills — the inspo's
+     * full-bleed-sky-behind-the-navbar effect. */
+    <section className="relative -mt-[76px] overflow-hidden border-b border-border bg-surface pt-[76px]">
       <HeroDoodles />
       <StitchDivider className="absolute inset-x-0 bottom-3" />
       <div className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center gap-6 px-4 py-16 text-center sm:px-6 sm:py-24">
@@ -94,7 +99,7 @@ function Hero() {
 /* ------------------------------------------------------------------ */
 function CategoriesStrip() {
   return (
-    <section id="categories" aria-label="Categories" className="border-b border-border">
+    <section id="categories" aria-label="Categories" className="scroll-mt-24 border-b border-border">
       <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
         <Suspense fallback={<CategoryChipsSkeleton />}>
           <CategoryChips />
@@ -142,7 +147,7 @@ function CategoryChipsSkeleton() {
 /* ------------------------------------------------------------------ */
 function TopTailors() {
   return (
-    <section id="tailors" aria-labelledby="tailors-heading" className="border-b border-border">
+    <section id="tailors" aria-labelledby="tailors-heading" className="scroll-mt-24 border-b border-border">
       <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-2">
@@ -224,7 +229,7 @@ function HowItWorks() {
   ] as const
 
   return (
-    <section id="how-it-works" aria-labelledby="how-heading" className="border-b border-border bg-surface">
+    <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-24 border-b border-border bg-surface">
       <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 sm:py-24">
         <h2 id="how-heading" className="text-center font-display text-h1 font-semibold text-foreground">
           How it works

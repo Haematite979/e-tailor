@@ -1825,3 +1825,34 @@ sweep auth/expiry/idempotency, ledger balanced throughout) + a browser
 E2E golden path (scripts/e2e-requests.ts, 11 checks): post → bid →
 award → converted order → tailor accepts → customer pays into escrow.
 
+
+## D-113 · Post-spec · Floating-pill navbar (navbar.gallery inspo) — reskin, same elements
+
+**What:** the full-width sticky bar becomes three floating white islands
+over the page — a green-dot "open for orders" status pill (the inspo's
+"available for projects" chip), a logo-badge + links pill, and an
+actions island — each `rounded-full` with a hairline border,
+`bg-surface/95` + backdrop blur and the new `--shadow-float` runtime
+token (soft/diffuse in light, deepened for the near-black dark hero).
+The header container itself is transparent; the home hero pulls up
+behind the islands (`-mt-[76px] pt-[76px]`), recreating the inspo's
+full-bleed-sky-behind-the-navbar effect.
+**Why:** the user supplied navbar-inspo.png (Zenwood Studio) and asked
+for the navbar design only. Every existing element survives — search on
+the hero, cart/messages/bell/theme with their live wiring, role-aware
+account menu, mobile drawer — this is a pure presentation change in the
+same spirit as D-056/D-110: the marketplace keeps its density but borrows
+the gallery piece's island language.
+**Bounds and guards:** pills are `shrink-0` and breakpoint-tiered so the
+axis never squeezes (measured: uniform 54px height, y=12, 32px gutters at
+1440; no overflow at 768/834/900/1024/1100/1280 — "Become a tailor"
+waits for lg, the status pill for xl). Touch targets stay ≥44px (size-11
+inside py-1 pills). Anchored home sections gained `scroll-mt-24` (fixes
+a pre-existing bug: headings jumped under the sticky bar). The avatar
+trigger joined the island family (surface/95 + float shadow). The mobile
+drawer title's "E-Tailor" leftover from the rebrand is now "Fitisha".
+**Verification:** tsc clean (src/), eslint clean on touched files, build
+green; hoverfine: selectors compile inside the hover media block; VLM
+screenshot passes (light/dark/mobile/tablet/signed-in/secondary page)
+plus a Playwright geometry probe (scripts/probe-navbar-geometry.ts,
+probe-navbar-md.ts) asserting uniform heights, alignment and gutters.

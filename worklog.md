@@ -907,3 +907,20 @@ Work Log:
 Stage Summary:
 - Deliverables: production tables pushed, demo briefs live, three ops scripts (prod-verify / prod-inspect-extra / prod-seed-requests) committed for reuse.
 - Follow-ups for the user: rotate the Supabase DB password (exposed in chat) and update DATABASE_URL on Render if it changes; revoke the GitHub PAT exposed earlier; remaining go-live checklist items (domain, Termii, Paystack live keys).
+
+Agent: Super Z (main agent)
+Task: "copy the navbar design only from navbar-inspo.png" — the Zenwood Studio floating-pill navbar from navbar.gallery, onto Fitisha.
+
+Work Log:
+- VLM-analyzed the inspo: three separate white pill islands (green-dot status chip / logo+links / email chip) floating over a full-bleed hero, ~36-38px tall, hairline border, soft diffuse shadow, justify-between.
+- Design mapping kept all Fitisha functionality: status pill = green dot + "open for orders"; center pill = accent logo badge (needle glyph, extracted as LogoGlyph) + wordmark + the 3 area links; right island = theme/messages/bell/cart + hairline + Become a tailor + Sign in (signed out) or icon pill + avatar (signed in); mobile = hamburger+logo pill and [messages, bell]+avatar (signed in) or a Sign in island (signed out — fixes the empty right side).
+- Tokens: --float-shadow runtime token (light: soft 0.09/0.12; dark: deep 0.55/0.45) mapped through @theme inline as --shadow-float → shadow-float utility; pills = PILL const (rounded-full, border-border, bg-surface/95, backdrop-blur, shrink-0).
+- Home hero underlap: -mt-[76px] pt-[76px] on the hero section (76px = pt-3 + 52px pill + pb-3); transparent sticky header; sections #tailors/#how-it-works/#categories gained scroll-mt-24 (pre-existing anchor-under-header bug).
+- Process hazards hit and solved: (1) stale next-server (retitled process) kept serving the old build — kill by port-owner PID, verify served HTML contains the new classes; (2) networkidle never fires signed-in (SSE stream) — domcontentloaded for post-auth navigations; (3) page.evaluate with a recursive helper breaks under tsx (__name) — iterative traversal; (4) VLM misread gutters/heights that the geometry probe disproved — measurements win; (5) md-breakpoint overflow (768px: pills squeezed, 18px overflow) — "Become a tailor" deferred to lg, status pill to xl, shrink-0 on pills; re-probed 768/834/900/1024/1100/1280 all clean.
+- Rebrand leftover fixed: mobile drawer title "E-Tailor" → "Fitisha".
+- Gates: tsc clean (src/), eslint clean on touched files, build green (twice re-verified), hoverfine media-gating confirmed in emitted CSS, VLM passes on light/dark/mobile/tablet/signed-in/search + final comparison against the inspo (design language captured).
+
+Stage Summary:
+- Deliverables: floating-pill navbar reskin (site-header, logo.tsx LogoGlyph, account-menu avatar, globals.css float-shadow token, home hero underlap + scroll-mt), screenshot + geometry probe scripts.
+- Key decision logged: D-113 (island language borrowed, density kept — a marketplace header is honestly busier than a portfolio chip; measured geometry over VLM perception).
+- Next: push to GitHub + Render when the user rotates the PAT (repo push currently blocked); live site will pick it up on deploy.

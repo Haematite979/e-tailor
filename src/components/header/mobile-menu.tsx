@@ -66,7 +66,7 @@ export function MobileMenu({
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader className="text-left">
-          <DrawerTitle className="font-display text-h3">E&#8209;Tailor</DrawerTitle>
+          <DrawerTitle className="font-display text-h3">Fitisha</DrawerTitle>
           <DrawerDescription>
             {user
               ? `Signed in as ${user.name ?? (user.phone ? formatPhoneForDisplay(user.phone) : "you")}`

@@ -110,6 +110,10 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.16);
+  /* Floating pill navbar (D-113): navbar.gallery-style island shadow —
+     soft and diffuse. Runtime token (--float-shadow, switches with the
+     theme) so the pills stay elevated over the dark hero too. */
+  --shadow-float: var(--float-shadow);
 
   /* Easings — ease-out/ease-in-out utilities use the spec curves */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -154,6 +158,12 @@
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-full: 999px;
+
+  /* Floating pills: soft on the light page background — the border does
+     most of the separation work, the shadow just anchors. Slightly more
+     present than the inspo's (our hero is near-white, not saturated sky,
+     so the islands need a touch more elevation to read as floating). */
+  --float-shadow: 0 2px 8px rgb(0 0 0 / 0.09), 0 16px 40px rgb(0 0 0 / 0.12);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06);
@@ -202,6 +212,10 @@
   --info-contrast: #000000;
 
   --skeleton-sheen: rgb(255 255 255 / 0.07);
+
+  /* Dark surfaces swallow soft black shadows — deepen the float shadow
+     so the pills still read as elevated islands over the dark hero. */
+  --float-shadow: 0 2px 10px rgb(0 0 0 / 0.55), 0 16px 40px rgb(0 0 0 / 0.45);
   color-scheme: dark;
 }
 

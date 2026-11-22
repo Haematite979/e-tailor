@@ -57,7 +57,7 @@ export function AccountMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="pressable flex size-11 items-center justify-center rounded-full border border-border bg-surface-2 text-small font-semibold text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="pressable flex size-11 items-center justify-center rounded-full border border-border bg-surface/95 text-small font-semibold text-foreground shadow-float backdrop-blur-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {/* Initials are decorative; the sr-only text is the full accessible
             name. Keeps Label-in-Name valid (visible text ⊂ accessible name)
