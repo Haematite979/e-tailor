@@ -1,14 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import {
-  BadgeCheckIcon,
-  CalendarClockIcon,
-  HandCoinsIcon,
-  LockIcon,
-  TrophyIcon,
-} from "lucide-react"
-
 import { BidForm, WithdrawBidButton } from "@/components/requests/bid-form"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -16,6 +8,8 @@ import { db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 import { requireUser } from "@/lib/rbac"
 import type { FabricSourceChoice } from "@/lib/types"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BadgeCheckIcon, CalendarClockIcon, HandCoinsIcon, LockKeyholeIcon, TrophyIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Brief" }
 
@@ -90,7 +84,7 @@ export default async function StudioBriefPage({ params }: { params: Promise<{ id
       {myBid?.status === "ACCEPTED" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-accent/40 bg-accent/10 p-4" role="status">
           <div className="flex items-start gap-3">
-            <TrophyIcon className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden="true" />
+            <HugeiconsIcon icon={TrophyIcon} className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden="true" />
             <div className="text-small">
               <p className="font-semibold text-foreground">You won this brief</p>
               <p className="text-muted-foreground">
@@ -147,14 +141,14 @@ export default async function StudioBriefPage({ params }: { params: Promise<{ id
           <div className="flex flex-wrap gap-2 text-small">
             {brief.budgetMinor != null ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-                <HandCoinsIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={HandCoinsIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 Budget around{" "}
                 <strong className="tabular-nums">{formatMoney(brief.budgetMinor, brief.currency)}</strong>
               </span>
             ) : null}
             {brief.deadline ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-                <CalendarClockIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={CalendarClockIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 Needed by{" "}
                 <strong>
                   {new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric" }).format(
@@ -168,7 +162,7 @@ export default async function StudioBriefPage({ params }: { params: Promise<{ id
             </span>
             {hasMeasurements ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-                <LockIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={LockKeyholeIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 Measurements attached — unlocked if you win
               </span>
             ) : null}

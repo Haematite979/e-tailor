@@ -2,11 +2,11 @@
 
 import * as React from "react"
 import { useId } from "react"
-import { AlertCircleIcon } from "lucide-react"
-
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { AlertCircleIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Field — the form building block from Section 9:
@@ -71,7 +71,7 @@ function Field({
           id={errorId}
           className="flex items-center gap-1.5 text-small font-medium text-danger"
         >
-          <AlertCircleIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <HugeiconsIcon icon={AlertCircleIcon} className="size-3.5 shrink-0" aria-hidden="true" />
           {error}
         </p>
       ) : null}

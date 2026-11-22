@@ -15,13 +15,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import {
-  CheckIcon,
-  Loader2Icon,
-  MessageCircleWarningIcon,
-  ShieldCheckIcon,
-  XIcon,
-} from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -43,6 +36,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, LoaderCircleIcon, MessageCircleWarningIcon, ShieldCheckIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 
 function useRun() {
   const router = useRouter()
@@ -94,9 +89,9 @@ export function QuotePanel({
           }}
         >
           {busy === "accept" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <CheckIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Tick02Icon} className="size-4" aria-hidden="true" />
           )}
           Accept offer
         </Button>
@@ -113,9 +108,9 @@ export function QuotePanel({
           }}
         >
           {busy === "decline" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <XIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           )}
           Keep original
         </Button>
@@ -169,9 +164,9 @@ export function FittingPanel({
           }}
         >
           {busy === "approve" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <CheckIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Tick02Icon} className="size-4" aria-hidden="true" />
           )}
           Looks good — continue
         </Button>
@@ -196,9 +191,9 @@ export function FittingPanel({
           }}
         >
           {busy === "adjust" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <MessageCircleWarningIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={MessageCircleWarningIcon} className="size-4" aria-hidden="true" />
           )}
           {adjusting ? "Send adjustment request" : "Needs changes"}
         </Button>
@@ -252,9 +247,9 @@ export function DeliveryPanel({
         }}
       >
         {busy ? (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+          <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <ShieldCheckIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={ShieldCheckIcon} className="size-4" aria-hidden="true" />
         )}
         Received, looks good
       </Button>
@@ -318,7 +313,7 @@ export function CancelPanel({ orderId, refundable }: { orderId: string; refundab
             }}
             className="bg-danger text-white hover:bg-danger/90"
           >
-            {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : null}
             Cancel order
           </AlertDialogAction>
         </AlertDialogFooter>

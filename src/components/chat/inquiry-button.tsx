@@ -8,12 +8,13 @@
  */
 import { useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { MessageSquareIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { startInquiryAction } from "@/app/actions/chat"
 import { Button } from "@/components/ui/button"
 import type { VariantProps } from "class-variance-authority"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { MessageSquareIcon } from "@hugeicons/core-free-icons"
 
 type BtnVariant = VariantProps<typeof Button>["variant"]
 type BtnSize = VariantProps<typeof Button>["size"]
@@ -49,7 +50,7 @@ export function InquiryButton({
 
   return (
     <Button variant={variant} size={size} onClick={start} disabled={pending} className={className} aria-busy={pending}>
-      <MessageSquareIcon className="size-4" aria-hidden />
+      <HugeiconsIcon icon={MessageSquareIcon} className="size-4" aria-hidden />
       {label}
     </Button>
   )

@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ClockIcon, FileCheckIcon } from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { db } from "@/lib/db"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Clock01Icon, FileCheckIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "KYC verification queue" }
 
@@ -44,7 +44,7 @@ export default async function AdminKycQueuePage() {
           </p>
         </div>
         <Badge variant="outline" className="gap-1.5">
-          <ClockIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={Clock01Icon} className="size-3.5" aria-hidden="true" />
           Oldest first
         </Badge>
       </header>
@@ -52,7 +52,7 @@ export default async function AdminKycQueuePage() {
       {queue.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <FileCheckIcon className="size-10 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={FileCheckIcon} className="size-10 text-muted-foreground" aria-hidden="true" />
             <p className="text-body text-muted-foreground">
               New applications land here the moment tailors submit them.
             </p>

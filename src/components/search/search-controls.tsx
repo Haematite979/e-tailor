@@ -2,8 +2,6 @@
 
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { SlidersHorizontalIcon, XIcon } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -25,6 +23,8 @@ import {
   type FilterCategory,
   type FilterState,
 } from "@/components/search/filter-form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, SlidersHorizontalIcon } from "@hugeicons/core-free-icons"
 
 /* ------------------------------------------------------------------ */
 /* Navigation context — every control navigates through one door       */
@@ -204,7 +204,7 @@ function MobileFilters({ categories }: { categories: FilterCategory[] }) {
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
         <Button variant="secondary" className="lg:hidden">
-          <SlidersHorizontalIcon aria-hidden="true" />
+          <HugeiconsIcon icon={SlidersHorizontalIcon} aria-hidden="true" />
           Filters
         </Button>
       </DrawerTrigger>
@@ -334,7 +334,7 @@ function Toolbar({ categories, total }: { categories: FilterCategory[]; total: n
                 aria-label={`Remove filter: ${chip.label}`}
               >
                 {chip.label}
-                <XIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={Cancel01Icon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
               </button>
             </li>
           ))}

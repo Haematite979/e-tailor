@@ -8,7 +8,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, Loader2Icon, MessageSquareQuoteIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -19,6 +18,8 @@ import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, LoaderCircleIcon, MessageSquareQuoteIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 
 type Mode = "accept" | "decline" | "counter"
 
@@ -98,9 +99,9 @@ export function RespondPanel({
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="How to respond">
         {(
           [
-            ["accept", "Accept", CheckIcon],
+            ["accept", "Accept", Tick02Icon],
             ["counter", "Counter-offer", MessageSquareQuoteIcon],
-            ["decline", "Decline", XIcon],
+            ["decline", "Decline", Cancel01Icon],
           ] as const
         ).map(([value, label, Icon]) => (
           <Button
@@ -112,7 +113,7 @@ export function RespondPanel({
             size="sm"
             onClick={() => setMode(value)}
           >
-            <Icon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Icon} className="size-4" aria-hidden="true" />
             {label}
           </Button>
         ))}
@@ -188,7 +189,7 @@ export function RespondPanel({
       )}
 
       <Button type="submit" disabled={busy} aria-busy={busy} variant={mode === "decline" ? "destructive" : "primary"}>
-        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+        {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : null}
         {mode === "accept" ? "Accept & request payment" : mode === "counter" ? "Send counter-offer" : "Decline request"}
       </Button>
     </form>

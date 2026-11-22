@@ -1892,3 +1892,40 @@ DOM assertions (no status pill desktop+mobile, no #ui-kit, footer CTA
 target, uniform 54px pills, 78px header, h1 clears pills, hero top at
 y=0) — plus VLM passes on the full-page desktop and mobile
 screenshots.
+
+## D-115 · Post-spec · Icon library swapped: lucide-react → HugeIcons
+
+**Decision:** every icon-library icon in the app now comes from
+hugeicons.com — `@hugeicons/react` (the `HugeiconsIcon` component) +
+`@hugeicons/core-free-icons` (MIT, ~6.1k icons). lucide-react is
+removed from the dependencies entirely. Hand-drawn brand SVGs (the
+LogoGlyph needle mark, the mobile hamburger, the doodle ornaments)
+are not icon-library icons and stay as they were.
+**Why:** user request ("replace all the icons with icons from
+hugeicons.com"). The free pack is stroke-based at 24px/1.5 — a close
+aesthetic cousin of lucide, slightly lighter.
+**How:** codemod (scripts/migrate-to-hugeicons.mjs) over all 96 files
+that imported lucide — 334 JSX sites plus 15 icon-as-value references
+(stat cards, wizard step metadata, KIND_ICON map, response-mode
+tuples) that needed hand-fixing because an IconSvgObject is data, not
+a component: value sites keep the mapped name and render sites wrap
+in `<HugeiconsIcon icon={...}>`. Every one of the ~90 lucide names
+was mapped to a specific HugeIcons glyph **verified against actual
+SVG geometry** (scripts/dump-hugeicon-geometry.cjs), not by name —
+e.g. `Loader2` → `LoaderCircle` (270° open arc, spins visibly),
+`ArrowRight` → `ArrowRight02` (tail+head; `ArrowRight01` is a fat
+chevron), `Lock` → `LockKeyhole` (hugeicons' `Lock` is a circular
+design), `Timer` → `StopWatch`, `Download` → `Download04`.
+**Styling invariants held:** hugeicons paths bake
+`stroke="currentColor"` and no fill attr, so Tailwind `text-*` colors
+and `fill-warning` star fills propagate exactly as with lucide
+(proven by computed-style probe: filled rating stars render
+`fill: rgb(138,86,6)` solid amber); CSS `size-*` classes override the
+24px width/height attributes; className/aria props pass through
+SVGProps. `animate-spin` loaders spin the arc exactly like lucide.
+**Verification:** tsc clean (src/), eslint clean (all of src/),
+production build green; DOM probe (3 header hugeicons at sw 1.5,
+currentColor); D-114 regression probe 8/8 still green; 14 screenshots
+across light/dark/mobile/home/search/signin/storefront (reviews tab
+activated)/service/account/requests/studio/earnings with VLM passes —
+icons clean everywhere, solid/outline star semantics intact.

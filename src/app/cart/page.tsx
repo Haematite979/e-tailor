@@ -1,14 +1,6 @@
 import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
-import {
-  BadgeCheckIcon,
-  MapPinIcon,
-  ShieldCheckIcon,
-  ShoppingBagIcon,
-  StarIcon,
-} from "lucide-react"
-
 import { CartLineControls } from "@/components/cart/cart-line-controls"
 import { PageScatter } from "@/components/doodles"
 import { Badge } from "@/components/ui/badge"
@@ -16,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { getCartView, type CartGroup, type CartViewItem } from "@/lib/cart"
 import { formatMoney, formatRating } from "@/lib/format"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BadgeCheckIcon, Location01Icon, ShieldCheckIcon, ShoppingBag01Icon, StarIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = {
   title: "Your cart",
@@ -37,7 +31,7 @@ export default async function CartPage() {
       <div className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center gap-5 px-4 py-20 text-center sm:px-6">
         <PageScatter />
         <span className="flex size-16 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
-          <ShoppingBagIcon className="size-7" aria-hidden="true" />
+          <HugeiconsIcon icon={ShoppingBag01Icon} className="size-7" aria-hidden="true" />
         </span>
         <div className="flex flex-col gap-1">
           <h1 className="font-display text-h2">Your cart is empty</h1>
@@ -72,7 +66,7 @@ export default async function CartPage() {
       ))}
 
       <p className="flex items-start gap-2 text-small text-muted-foreground">
-        <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+        <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
         Every checkout is escrow-protected — money moves only after you
         approve the finished work.
       </p>
@@ -101,7 +95,7 @@ function CartGroupCard({ group }: { group: CartGroup }) {
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted-foreground">
               {group.tailor.ratingCount > 0 ? (
                 <span className="flex items-center gap-1">
-                  <StarIcon className="size-3.5 text-warning" aria-hidden="true" />
+                  <HugeiconsIcon icon={StarIcon} className="size-3.5 text-warning" aria-hidden="true" />
                   <span className="tnum">
                     {formatRating(group.tailor.ratingAvg)} ({group.tailor.ratingCount})
                   </span>
@@ -109,13 +103,13 @@ function CartGroupCard({ group }: { group: CartGroup }) {
               ) : null}
               {group.tailor.verified ? (
                 <span className="flex items-center gap-1">
-                  <BadgeCheckIcon className="size-3.5 text-success" aria-hidden="true" />
+                  <HugeiconsIcon icon={BadgeCheckIcon} className="size-3.5 text-success" aria-hidden="true" />
                   Verified
                 </span>
               ) : null}
               {group.tailor.address ? (
                 <span className="flex items-center gap-1">
-                  <MapPinIcon className="size-3.5" aria-hidden="true" />
+                  <HugeiconsIcon icon={Location01Icon} className="size-3.5" aria-hidden="true" />
                   {group.tailor.address}
                 </span>
               ) : null}

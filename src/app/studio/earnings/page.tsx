@@ -1,16 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import {
-  ArrowDownToLineIcon,
-  CalendarDaysIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  DownloadIcon,
-  LandmarkIcon,
-  PiggyBankIcon,
-} from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -33,6 +22,17 @@ import {
   prevStatementMonth,
 } from "@/lib/statement"
 import { BankUpdateForm, RequestPayoutForm } from "@/components/studio/earnings/request-payout-form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowDownToLineIcon,
+  CalendarDaysIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Clock01Icon,
+  Download04Icon,
+  LandmarkIcon,
+  PiggyBankIcon,
+} from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Earnings" }
 
@@ -176,7 +176,7 @@ export default async function EarningsPage({
       label: "In escrow",
       value: formatMoney(pendingEscrow, NGN),
       hint: "Held until delivery is confirmed",
-      icon: ClockIcon,
+      icon: Clock01Icon,
     },
     {
       label: "Lifetime earned",
@@ -201,7 +201,7 @@ export default async function EarningsPage({
           <Card key={c.label}>
             <CardContent className="flex flex-col gap-1 p-5">
               <span className="flex items-center gap-1.5 text-small text-muted-foreground">
-                <c.icon className="size-3.5" aria-hidden="true" />
+                <HugeiconsIcon icon={c.icon} className="size-3.5" aria-hidden="true" />
                 {c.label}
               </span>
               <p className="font-display text-h3 tabular-nums">{c.value}</p>
@@ -325,7 +325,7 @@ export default async function EarningsPage({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <CalendarDaysIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={CalendarDaysIcon} className="size-4 text-muted-foreground" aria-hidden="true" />
                 Statement
               </CardTitle>
               <CardDescription>
@@ -338,20 +338,20 @@ export default async function EarningsPage({
                   {prevStatementMonth(statement.year, statement.month) ? (
                     <Button asChild variant="secondary" size="sm" className="size-9 px-0" aria-label="Previous month">
                       <Link href={`/studio/earnings?m=${prevStatementMonth(statement.year, statement.month)}`}>
-                        <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                        <HugeiconsIcon icon={ChevronLeftIcon} className="size-4" aria-hidden="true" />
                       </Link>
                     </Button>
                   ) : null}
                   {nextStatementMonth(statement.year, statement.month) ? (
                     <Button asChild variant="secondary" size="sm" className="size-9 px-0" aria-label="Next month">
                       <Link href={`/studio/earnings?m=${nextStatementMonth(statement.year, statement.month)}`}>
-                        <ChevronRightIcon className="size-4" aria-hidden="true" />
+                        <HugeiconsIcon icon={ChevronRightIcon} className="size-4" aria-hidden="true" />
                       </Link>
                     </Button>
                   ) : null}
                   <Button asChild variant="secondary" size="sm">
                     <Link href={`/studio/earnings/statement/${statement.year}-${String(statement.month).padStart(2, "0")}`}>
-                      <DownloadIcon className="size-4" aria-hidden="true" /> CSV
+                      <HugeiconsIcon icon={Download04Icon} className="size-4" aria-hidden="true" /> CSV
                     </Link>
                   </Button>
                 </>

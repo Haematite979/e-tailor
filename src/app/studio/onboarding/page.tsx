@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { CheckCircle2Icon } from "lucide-react"
-
 import { OnboardingWizard, type WizardInitial } from "@/components/onboarding/wizard"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/rbac"
 import type { WorkingHours } from "@/lib/kyc"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Become a tailor" }
 
@@ -39,7 +39,7 @@ export default async function StudioOnboardingPage() {
   if (tailor?.status === "PENDING_REVIEW") {
     return (
       <div className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-4 px-4 py-16 text-center sm:px-6">
-        <CheckCircle2Icon className="size-12 text-success" aria-hidden="true" />
+        <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-12 text-success" aria-hidden="true" />
         <h1 className="font-display text-h2">Your application is under review</h1>
         <p className="text-body text-muted-foreground">
           An admin is checking your documents now. This usually takes less

@@ -1,17 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import {
-  AlertTriangleIcon,
-  ArrowDownToLineIcon,
-  BadgeCheckIcon,
-  ClockIcon,
-  MapPinIcon,
-  PiggyBankIcon,
-  ScissorsIcon,
-  StarIcon,
-  TimerIcon,
-} from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +9,18 @@ import { tailorAvailableMinor, tailorInFlightMinor } from "@/lib/ledger"
 import { parseRejection } from "@/lib/kyc"
 import { parsePerfState } from "@/lib/performance"
 import { requireUser } from "@/lib/rbac"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  Alert01Icon,
+  ArrowDownToLineIcon,
+  BadgeCheckIcon,
+  Clock01Icon,
+  Location01Icon,
+  PiggyBankIcon,
+  ScissorsIcon,
+  StarIcon,
+  StopWatchIcon,
+} from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "My studio" }
 
@@ -135,7 +135,7 @@ export default async function StudioPage() {
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-10 sm:px-6">
       {tailor.status === "PENDING_REVIEW" ? (
         <div className="flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 p-4" role="status">
-          <ClockIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+          <HugeiconsIcon icon={Clock01Icon} className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
           <div className="text-small">
             <p className="font-semibold text-foreground">Application under review</p>
             <p className="text-muted-foreground">
@@ -152,7 +152,7 @@ export default async function StudioPage() {
           role="alert"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
+            <HugeiconsIcon icon={Alert01Icon} className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
             <div className="text-small">
               <p className="font-semibold text-foreground">Application rejected</p>
               <p className="text-muted-foreground">
@@ -173,7 +173,7 @@ export default async function StudioPage() {
           role="alert"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+            <HugeiconsIcon icon={Alert01Icon} className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
             <div className="text-small">
               <p className="font-semibold text-foreground">Performance warning</p>
               <p className="text-muted-foreground">
@@ -194,7 +194,7 @@ export default async function StudioPage() {
           <h1 className="font-display text-h2">{tailor.businessName}</h1>
           {tailor.verifiedAt ? (
             <Badge className="border-success/30 bg-success/10 text-success">
-              <BadgeCheckIcon aria-hidden="true" /> Verified
+              <HugeiconsIcon icon={BadgeCheckIcon} aria-hidden="true" /> Verified
             </Badge>
           ) : null}
         </div>
@@ -206,7 +206,7 @@ export default async function StudioPage() {
           </span>
           {tailor.address ? (
             <span className="flex items-center gap-1.5 text-small text-muted-foreground">
-              <MapPinIcon className="size-3.5" aria-hidden="true" />
+              <HugeiconsIcon icon={Location01Icon} className="size-3.5" aria-hidden="true" />
               {tailor.address}
               {tailor.serviceRadiusKm ? ` · ${tailor.serviceRadiusKm}km radius` : ""}
             </span>
@@ -222,14 +222,14 @@ export default async function StudioPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <p className="flex items-center gap-2 text-body">
-              <StarIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <HugeiconsIcon icon={StarIcon} className="size-4 shrink-0 text-warning" aria-hidden="true" />
               <span className="tabular-nums">{tailor.ratingAvg.toFixed(1)}</span>
               <span className="text-muted-foreground">
                 · {tailor.ratingCount} review{tailor.ratingCount === 1 ? "" : "s"}
               </span>
             </p>
             <p className="flex items-center gap-2 text-body">
-              <TimerIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={StopWatchIcon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               {tailor.responseMinutesAvg != null ? (
                 <>
                   Replies in about{" "}
@@ -241,19 +241,19 @@ export default async function StudioPage() {
             </p>
             {tailor.onTimeRate != null ? (
               <p className="flex items-center gap-2 text-body">
-                <ScissorsIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={ScissorsIcon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 On-time rate: <span className="tabular-nums">{Math.round(tailor.onTimeRate * 100)}%</span>
               </p>
             ) : null}
             {tailor.completionRate != null ? (
               <p className="flex items-center gap-2 text-body">
-                <BadgeCheckIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={BadgeCheckIcon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 Completion: <span className="tabular-nums">{Math.round(tailor.completionRate * 100)}%</span>
               </p>
             ) : null}
             {tailor.disputeRate != null && tailor.disputeRate > 0 ? (
               <p className="flex items-center gap-2 text-body">
-                <AlertTriangleIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={Alert01Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 Disputes: <span className="tabular-nums">{Math.round(tailor.disputeRate * 100)}%</span>
               </p>
             ) : null}
@@ -297,7 +297,7 @@ export default async function StudioPage() {
           >
             <span className="flex flex-col gap-1">
               <span className="flex items-center gap-1.5 text-small text-muted-foreground">
-                <PiggyBankIcon className="size-3.5" aria-hidden="true" /> Available balance
+                <HugeiconsIcon icon={PiggyBankIcon} className="size-3.5" aria-hidden="true" /> Available balance
               </span>
               <span className="font-display text-h3 tabular-nums group-hover:text-accent-text">
                 {formatMoney(availableMinor, "NGN")}
@@ -305,7 +305,7 @@ export default async function StudioPage() {
               <span className="flex items-center gap-1.5 text-small text-muted-foreground">
                 {inFlightMinor > 0 ? (
                   <>
-                    <ArrowDownToLineIcon className="size-3.5" aria-hidden="true" />
+                    <HugeiconsIcon icon={ArrowDownToLineIcon} className="size-3.5" aria-hidden="true" />
                     {formatMoney(inFlightMinor, "NGN")} on its way to your bank
                   </>
                 ) : (

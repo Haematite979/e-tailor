@@ -1,10 +1,11 @@
 "use client"
 
-import { SearchIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Search01Icon } from "@hugeicons/core-free-icons"
 
 /**
  * Homepage search. The real search experience (typo tolerance, filters,
@@ -23,7 +24,7 @@ export function HeroSearch() {
       }}
     >
       <div className="relative flex-1">
-        <SearchIcon
+        <HugeiconsIcon icon={Search01Icon}
           className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />

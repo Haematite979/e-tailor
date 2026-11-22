@@ -8,12 +8,13 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ImagePlusIcon, Loader2Icon, SendIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { addDisputeMessageAction } from "@/app/actions/disputes"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, ImageAdd01Icon, LoaderCircleIcon, Sent02Icon } from "@hugeicons/core-free-icons"
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_MB = 8
@@ -132,17 +133,17 @@ export function DisputeMessageForm({
           onClick={() => inputRef.current?.click()}
         >
           {uploading ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <ImagePlusIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={ImageAdd01Icon} className="size-4" aria-hidden="true" />
           )}
           {photos.length >= MAX_PHOTOS ? "Photo limit" : `Evidence (${photos.length}/${MAX_PHOTOS})`}
         </Button>
         <Button type="submit" size="sm" disabled={busy || uploading} aria-busy={busy}>
           {busy ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <SendIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Sent02Icon} className="size-4" aria-hidden="true" />
           )}
           {viewerRole === "ADMIN" ? "Post note" : "Post to thread"}
         </Button>
@@ -161,7 +162,7 @@ export function DisputeMessageForm({
                   aria-label="Remove photo"
                   onClick={() => setPhotos((p) => p.filter((u) => u !== url))}
                 >
-                  <XIcon className="size-3" aria-hidden="true" />
+                  <HugeiconsIcon icon={Cancel01Icon} className="size-3" aria-hidden="true" />
                 </button>
               </li>
             ))}

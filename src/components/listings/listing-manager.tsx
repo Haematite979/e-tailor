@@ -9,7 +9,6 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ExternalLinkIcon, PencilIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { HoldConfirmButton } from "@/components/hold-confirm-button"
@@ -17,6 +16,8 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { formatMoney, formatTurnaround } from "@/lib/format"
 import { deleteListingAction, toggleListingActiveAction } from "@/app/actions/listings"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Add01Icon, ExternalLinkIcon, PencilEdit01Icon } from "@hugeicons/core-free-icons"
 
 export type ManagedListing = {
   id: string
@@ -77,7 +78,7 @@ export function ListingManager({
         </div>
         <Button asChild>
           <Link href="/studio/listings/new">
-            <PlusIcon className="size-4" aria-hidden="true" /> New service
+            <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" /> New service
           </Link>
         </Button>
       </div>
@@ -98,7 +99,7 @@ export function ListingManager({
           </p>
           <Button asChild className="mt-2">
             <Link href="/studio/listings/new">
-              <PlusIcon className="size-4" aria-hidden="true" /> Create a service
+              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" /> Create a service
             </Link>
           </Button>
         </div>
@@ -171,14 +172,14 @@ export function ListingManager({
 
                 <Button asChild variant="secondary" size="sm">
                   <Link href={`/studio/listings/${listing.id}/edit`}>
-                    <PencilIcon className="size-4" aria-hidden="true" /> Edit
+                    <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden="true" /> Edit
                   </Link>
                 </Button>
 
                 {listing.active && studioActive ? (
                   <Button asChild variant="ghost" size="sm">
                     <a href={`/services/${listing.slug}`} target="_blank" rel="noreferrer">
-                      <ExternalLinkIcon className="size-4" aria-hidden="true" /> View
+                      <HugeiconsIcon icon={ExternalLinkIcon} className="size-4" aria-hidden="true" /> View
                     </a>
                   </Button>
                 ) : null}

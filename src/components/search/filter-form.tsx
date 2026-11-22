@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { CrosshairIcon, MapPinIcon, SearchIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -10,6 +9,8 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { buildSearchUrl } from "@/lib/search-params"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, CrosshairIcon, Location01Icon, Search01Icon } from "@hugeicons/core-free-icons"
 
 export type FilterCategory = { slug: string; name: string; count: number }
 
@@ -267,7 +268,7 @@ function NearbyField({
       {hasLocation ? (
         <div className="flex flex-col gap-2.5">
           <p className="flex items-center gap-2 text-small text-foreground">
-            <MapPinIcon className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <HugeiconsIcon icon={Location01Icon} className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <span className="truncate">{state.loc || "Pinned location"}</span>
             <button
               type="button"
@@ -275,7 +276,7 @@ function NearbyField({
               className="pressable ml-auto inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hoverfine:bg-surface-2"
               aria-label="Clear location"
             >
-              <XIcon className="size-4" aria-hidden="true" />
+              <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
             </button>
           </p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Maximum distance">
@@ -292,7 +293,7 @@ function NearbyField({
             <Label htmlFor="area-search" className="sr-only">
               Search an area
             </Label>
-            <SearchIcon
+            <HugeiconsIcon icon={Search01Icon}
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
@@ -335,7 +336,7 @@ function NearbyField({
             </ul>
           )}
           <Button type="button" variant="secondary" onClick={useMyLocation} className="w-full">
-            <CrosshairIcon aria-hidden="true" />
+            <HugeiconsIcon icon={CrosshairIcon} aria-hidden="true" />
             Use my location
           </Button>
         </div>

@@ -8,11 +8,12 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Loader2Icon, PartyPopperIcon, XCircleIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { awardBidAction, closeRequestAction } from "@/app/actions/requests"
 import { Button } from "@/components/ui/button"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { CancelCircleIcon, LoaderCircleIcon, PartyPopperIcon } from "@hugeicons/core-free-icons"
 
 export function AwardBidButton({
   requestId,
@@ -52,7 +53,7 @@ export function AwardBidButton({
   if (!armed) {
     return (
       <Button size="sm" variant="secondary" onClick={() => setArmed(true)}>
-        <PartyPopperIcon className="size-4" aria-hidden="true" /> Award
+        <HugeiconsIcon icon={PartyPopperIcon} className="size-4" aria-hidden="true" /> Award
       </Button>
     )
   }
@@ -61,7 +62,7 @@ export function AwardBidButton({
     <div className="flex items-center gap-2" role="group" aria-label="Confirm award">
       <Button size="sm" disabled={busy} onClick={() => void award()} aria-busy={busy}>
         {busy ? (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+          <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
         ) : null}
         Award {amount} to {studioName}?
       </Button>
@@ -105,7 +106,7 @@ export function CloseRequestButton({ requestId }: { requestId: string }) {
   if (!armed) {
     return (
       <Button size="sm" variant="ghost" onClick={() => setArmed(true)}>
-        <XCircleIcon className="size-4" aria-hidden="true" /> Close without awarding
+        <HugeiconsIcon icon={CancelCircleIcon} className="size-4" aria-hidden="true" /> Close without awarding
       </Button>
     )
   }
@@ -113,7 +114,7 @@ export function CloseRequestButton({ requestId }: { requestId: string }) {
   return (
     <div className="flex items-center gap-2" role="group" aria-label="Confirm close">
       <Button size="sm" variant="destructive" disabled={busy} onClick={() => void close()} aria-busy={busy}>
-        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+        {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : null}
         Close this brief?
       </Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => setArmed(false)}>

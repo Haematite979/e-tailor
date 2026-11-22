@@ -1,11 +1,11 @@
 import Image from "next/image"
 import Link from "next/link"
-import { BadgeCheckIcon, ClockIcon, MapPinIcon, SparklesIcon, StarIcon, TimerIcon } from "lucide-react"
-
 import { SaveButton } from "@/components/save-button"
 import { InteractiveCard } from "@/components/ui/card"
 import { formatMoney, formatRating, formatTurnaround } from "@/lib/format"
 import type { TailorCardData } from "@/lib/types"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BadgeCheckIcon, Clock01Icon, Location01Icon, SparklesIcon, StarIcon, StopWatchIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Photo-first tailor card (Section 9): cover image with reserved aspect
@@ -41,7 +41,7 @@ export function TailorCard({
         />
         {tailor.verified && (
           <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur-sm">
-            <BadgeCheckIcon className="size-3.5 text-info" aria-hidden="true" />
+            <HugeiconsIcon icon={BadgeCheckIcon} className="size-3.5 text-info" aria-hidden="true" />
             Verified
           </span>
         )}
@@ -74,7 +74,7 @@ export function TailorCard({
           {tailor.businessName}
         </h3>
         <p className="flex items-center gap-1.5 text-small text-muted-foreground">
-          <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
           {tailor.location}
           {tailor.distanceKm != null && (
             <span className="tnum">· {tailor.distanceKm} km away</span>
@@ -82,12 +82,12 @@ export function TailorCard({
         </p>
         <p className="flex items-center gap-3 text-small text-muted-foreground">
           <span className="tnum flex items-center gap-1 font-medium text-foreground">
-            <StarIcon className="size-3.5 fill-warning text-warning" aria-hidden="true" />
+            <HugeiconsIcon icon={StarIcon} className="size-3.5 fill-warning text-warning" aria-hidden="true" />
             {formatRating(tailor.ratingAvg)}
             <span className="font-normal text-muted-foreground">({tailor.ratingCount})</span>
           </span>
           <span className="flex items-center gap-1">
-            <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <HugeiconsIcon icon={Clock01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
             replies in ~{tailor.responseMinutesAvg}m
           </span>
         </p>
@@ -100,19 +100,19 @@ export function TailorCard({
               >
                 {badge === "TOP_RATED" && (
                   <>
-                    <StarIcon className="size-3 fill-warning text-warning" aria-hidden="true" />
+                    <HugeiconsIcon icon={StarIcon} className="size-3 fill-warning text-warning" aria-hidden="true" />
                     Top rated
                   </>
                 )}
                 {badge === "FAST_RESPONDER" && (
                   <>
-                    <TimerIcon className="size-3 text-success" aria-hidden="true" />
+                    <HugeiconsIcon icon={StopWatchIcon} className="size-3 text-success" aria-hidden="true" />
                     Fast responder
                   </>
                 )}
                 {badge === "NEW" && (
                   <>
-                    <SparklesIcon className="size-3 text-accent-text" aria-hidden="true" />
+                    <HugeiconsIcon icon={SparklesIcon} className="size-3 text-accent-text" aria-hidden="true" />
                     New
                   </>
                 )}

@@ -1,7 +1,7 @@
 import Link from "next/link"
-import { MessageSquareIcon } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { MessageSquareIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Conversation list rows (Step 11). Presentational + server-rendered;
@@ -41,7 +41,7 @@ export function ConversationsList({
   if (rows.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-14 text-center">
-        <MessageSquareIcon className="size-8 text-muted-foreground" aria-hidden />
+        <HugeiconsIcon icon={MessageSquareIcon} className="size-8 text-muted-foreground" aria-hidden />
         <p className="text-body font-medium">{emptyTitle}</p>
         <p className="max-w-sm text-small text-muted-foreground">{emptyBody}</p>
       </div>

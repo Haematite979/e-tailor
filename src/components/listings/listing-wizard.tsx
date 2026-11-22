@@ -11,19 +11,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import {
-  ArrowLeftIcon,
-  CameraIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  InfoIcon,
-  PackageIcon,
-  PlusIcon,
-  ScissorsIcon,
-  Trash2Icon,
-  TruckIcon,
-} from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -49,6 +36,20 @@ import {
   saveListingFulfilmentAction,
   saveListingOffersAction,
 } from "@/app/actions/listings"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  Add01Icon,
+  ArrowLeft02Icon,
+  Camera01Icon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  InformationCircleIcon,
+  PackageIcon,
+  ScissorsIcon,
+  Tick02Icon,
+  TrashIcon,
+  TruckIcon,
+} from "@hugeicons/core-free-icons"
 
 export type WizardCategory = {
   id: string
@@ -74,7 +75,7 @@ export type ListingWizardData = {
 
 const STEPS = [
   { key: "basics", label: "Basics", icon: ScissorsIcon },
-  { key: "photos", label: "Photos", icon: CameraIcon },
+  { key: "photos", label: "Photos", icon: Camera01Icon },
   { key: "offers", label: "Packages & add-ons", icon: PackageIcon },
   { key: "fulfilment", label: "Delivery & publish", icon: TruckIcon },
 ] as const
@@ -527,7 +528,7 @@ export function ListingWizard({
 
           {selectedCategory ? (
             <div className="flex items-start gap-2.5 rounded-md border border-border bg-surface-2 p-3 text-small text-muted-foreground">
-              <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <HugeiconsIcon icon={InformationCircleIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <p>
                 Customers ordering this service will provide:{" "}
                 <span className="font-medium text-foreground">
@@ -572,7 +573,7 @@ export function ListingWizard({
             disabled={uploading || saving || media.length >= MAX_PHOTOS}
             className="pressable flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 p-4 text-center hover:bg-surface-hover disabled:opacity-60"
           >
-            <PlusIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={Add01Icon} className="size-6 text-muted-foreground" aria-hidden="true" />
             <span className="text-small font-medium text-foreground">
               {uploading ? "Uploading…" : "Add photos"}
             </span>
@@ -583,7 +584,7 @@ export function ListingWizard({
 
           {media.length === 0 ? (
             <p className="flex items-center gap-1.5 text-small text-muted-foreground" role="status">
-              <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              <HugeiconsIcon icon={InformationCircleIcon} className="size-3.5 shrink-0" aria-hidden="true" />
               At least one photo is required before the service goes live.
             </p>
           ) : null}
@@ -609,7 +610,7 @@ export function ListingWizard({
                   aria-label={`Remove photo ${index + 1}`}
                   className="pressable absolute right-1.5 top-1.5 flex size-11 items-center justify-center rounded-full bg-surface/95 text-muted-foreground shadow-sm hover:text-destructive"
                 >
-                  <Trash2Icon className="size-4" aria-hidden="true" />
+                  <HugeiconsIcon icon={TrashIcon} className="size-4" aria-hidden="true" />
                 </button>
                 <div className="flex items-center justify-between">
                   <button
@@ -619,7 +620,7 @@ export function ListingWizard({
                     aria-label={`Move photo ${index + 1} earlier`}
                     className="pressable flex size-11 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground disabled:opacity-40"
                   >
-                    <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                    <HugeiconsIcon icon={ChevronLeftIcon} className="size-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -628,7 +629,7 @@ export function ListingWizard({
                     aria-label={`Move photo ${index + 1} later`}
                     className="pressable flex size-11 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground disabled:opacity-40"
                   >
-                    <ChevronRightIcon className="size-4" aria-hidden="true" />
+                    <HugeiconsIcon icon={ChevronRightIcon} className="size-4" aria-hidden="true" />
                   </button>
                 </div>
               </li>
@@ -669,7 +670,7 @@ export function ListingWizard({
                   ])
                 }
               >
-                <PlusIcon className="size-4" aria-hidden="true" /> Add
+                <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" /> Add
               </Button>
             </div>
 
@@ -708,7 +709,7 @@ export function ListingWizard({
                       aria-label={`Remove package ${i + 1}`}
                       className="pressable flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-destructive"
                     >
-                      <Trash2Icon className="size-4" aria-hidden="true" />
+                      <HugeiconsIcon icon={TrashIcon} className="size-4" aria-hidden="true" />
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -775,7 +776,7 @@ export function ListingWizard({
                 disabled={saving || addons.length >= 8}
                 onClick={() => setAddons((prev) => [...prev, { name: "", price: "" }])}
               >
-                <PlusIcon className="size-4" aria-hidden="true" /> Add
+                <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" /> Add
               </Button>
             </div>
 
@@ -824,7 +825,7 @@ export function ListingWizard({
                     aria-label={`Remove add-on ${i + 1}`}
                     className="pressable flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-destructive"
                   >
-                    <Trash2Icon className="size-4" aria-hidden="true" />
+                    <HugeiconsIcon icon={TrashIcon} className="size-4" aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -947,7 +948,7 @@ export function ListingWizard({
           ) : null}
 
           <Button size="lg" loading={saving} disabled={saving} onClick={() => void finish()}>
-            <CheckIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Tick02Icon} className="size-4" aria-hidden="true" />
             {publish ? (initial.active ? "Save changes" : "Publish service") : "Save as draft"}
           </Button>
         </div>
@@ -962,7 +963,7 @@ export function ListingWizard({
           onClick={() => go(step - 1)}
           disabled={saving}
         >
-          <ArrowLeftIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" />
           Back
         </Button>
       ) : null}

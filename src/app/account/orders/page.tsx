@@ -1,7 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ShoppingBagIcon } from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -9,6 +7,8 @@ import { db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 import { requireUser } from "@/lib/rbac"
 import { ORDER_STATUS_STYLES, orderStatusBadge } from "@/lib/order-status"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ShoppingBag01Icon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "My orders" }
 
@@ -48,7 +48,7 @@ export default async function OrdersPage() {
       {orders.length === 0 ? (
         <div className="flex flex-col items-center gap-5 rounded-lg border border-dashed border-border bg-surface px-6 py-16 text-center">
           <span className="flex size-16 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
-            <ShoppingBagIcon className="size-7" aria-hidden="true" />
+            <HugeiconsIcon icon={ShoppingBag01Icon} className="size-7" aria-hidden="true" />
           </span>
           <div className="flex flex-col gap-1">
             <p className="font-display text-h3">No orders yet</p>

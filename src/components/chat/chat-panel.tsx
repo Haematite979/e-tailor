@@ -17,7 +17,6 @@
  *   logged in DECISIONS)
  */
 import * as React from "react"
-import { CheckIcon, CheckCheckIcon, ImageIcon, Loader2Icon, SendIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -32,6 +31,8 @@ import { Lightbox, type LightboxImage } from "@/components/storefront/lightbox"
 import { Button } from "@/components/ui/button"
 import { useLiveEvents, setActiveConversation, type ClientLiveEvent } from "@/lib/live-client"
 import { cn } from "@/lib/utils"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, Image01Icon, LoaderCircleIcon, Sent02Icon, Tick02Icon, TickDouble02Icon } from "@hugeicons/core-free-icons"
 
 export type ChatPanelProps = {
   conversationId: string
@@ -346,7 +347,7 @@ export function ChatPanel({
         {hasMore && (
           <div className="pb-2 text-center">
             <Button variant="ghost" size="sm" onClick={loadOlder} disabled={loadingOlder} className="h-9">
-              {loadingOlder && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
+              {loadingOlder && <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden />}
               Load older messages
             </Button>
           </div>
@@ -406,9 +407,9 @@ export function ChatPanel({
                   {timeLabel(m.createdAt)}
                   {mine &&
                     (pending ? null : m.readAt ? (
-                      <CheckCheckIcon className="size-3.5" aria-label="Read" />
+                      <HugeiconsIcon icon={TickDouble02Icon} className="size-3.5" aria-label="Read" />
                     ) : (
-                      <CheckIcon className="size-3.5" aria-label="Sent" />
+                      <HugeiconsIcon icon={Tick02Icon} className="size-3.5" aria-label="Sent" />
                     ))}
                 </p>
               </div>
@@ -453,7 +454,7 @@ export function ChatPanel({
               onClick={() => setWarning(null)}
               className="pressable -m-1 rounded-md p-1 text-muted-foreground"
             >
-              <XIcon className="size-4" aria-hidden />
+              <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden />
             </button>
           </div>
         </div>
@@ -473,7 +474,7 @@ export function ChatPanel({
                   onClick={() => setPendingUploads((list) => list.filter((x) => x.url !== p.url))}
                   className="pressable absolute -right-1.5 -top-1.5 rounded-full bg-foreground p-0.5 text-background"
                 >
-                  <XIcon className="size-3.5" aria-hidden />
+                  <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" aria-hidden />
                 </button>
               </div>
             ))}
@@ -497,9 +498,9 @@ export function ChatPanel({
             onClick={() => fileInputRef.current?.click()}
           >
             {uploadingCount > 0 ? (
-              <Loader2Icon className="size-5 animate-spin" aria-hidden />
+              <HugeiconsIcon icon={LoaderCircleIcon} className="size-5 animate-spin" aria-hidden />
             ) : (
-              <ImageIcon className="size-5" aria-hidden />
+              <HugeiconsIcon icon={Image01Icon} className="size-5" aria-hidden />
             )}
           </Button>
           <textarea
@@ -524,7 +525,7 @@ export function ChatPanel({
             disabled={sending || uploadingCount > 0 || (text.trim().length === 0 && pendingUploads.length === 0)}
             onClick={() => void send()}
           >
-            <SendIcon className="size-5" aria-hidden />
+            <HugeiconsIcon icon={Sent02Icon} className="size-5" aria-hidden />
           </Button>
         </div>
       </div>

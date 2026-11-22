@@ -1,8 +1,8 @@
 "use client"
 
 import { useTheme } from "next-themes"
-import { MoonIcon, SunIcon } from "lucide-react"
-
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons"
 /**
  * Theme toggle. Both icons are rendered and swapped with CSS based on the
  * active `[data-theme]`, so there is no hydration mismatch and no layout
@@ -19,8 +19,8 @@ export function ThemeToggle() {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       className="pressable inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
     >
-      <SunIcon className="size-5 dark:hidden" aria-hidden="true" />
-      <MoonIcon className="hidden size-5 dark:block" aria-hidden="true" />
+      <HugeiconsIcon icon={Sun03Icon} className="size-5 dark:hidden" aria-hidden="true" />
+      <HugeiconsIcon icon={Moon02Icon} className="hidden size-5 dark:block" aria-hidden="true" />
     </button>
   )
 }

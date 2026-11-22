@@ -1,14 +1,14 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ChevronRightIcon, RulerIcon } from "lucide-react"
-
 import { TailorCard } from "@/components/tailor-card"
 import { Button } from "@/components/ui/button"
 import { measurementLabel } from "@/lib/catalog"
 import { db } from "@/lib/db"
 import { searchTailors } from "@/lib/search"
 import { PageScatter } from "@/components/doodles"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ChevronRightIcon, RulerIcon } from "@hugeicons/core-free-icons"
 
 /** Category browse pages are cached and revalidated with the catalogue. */
 export const revalidate = 300
@@ -79,13 +79,13 @@ export default async function CategoryPage({
               Home
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li>
             <Link href="/search" className="underline-offset-4 hover:underline">
               Categories
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li aria-current="page" className="text-foreground">
             {category.name}
           </li>
@@ -109,7 +109,7 @@ export default async function CategoryPage({
         </div>
         {fields.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
-            <RulerIcon className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <HugeiconsIcon icon={RulerIcon} className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <span className="font-medium text-foreground">What we&apos;ll measure:</span>
             {fields.map((field) => measurementLabel(field)).map((label, i) => (
               <span key={label} className="flex items-center gap-2">

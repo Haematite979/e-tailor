@@ -12,13 +12,14 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Loader2Icon, PackageCheckIcon, PlayIcon, ScissorsIcon, PartyPopperIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { markDeliveredAction, orderStepAction } from "@/app/actions/order-tailor"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { LoaderCircleIcon, PackageCheckIcon, PartyPopperIcon, PlayIcon, ScissorsIcon } from "@hugeicons/core-free-icons"
 
 async function run(
   router: ReturnType<typeof useRouter>,
@@ -69,7 +70,7 @@ export function StepButton({
         }
       }}
     >
-      {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
+      {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : <HugeiconsIcon icon={Icon} className="size-4" aria-hidden="true" />}
       {label}
     </Button>
   )
@@ -136,9 +137,9 @@ export function DeliverPanel({
       )}
       <Button type="submit" disabled={busy} aria-busy={busy}>
         {busy ? (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+          <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <PackageCheckIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={PackageCheckIcon} className="size-4" aria-hidden="true" />
         )}
         {requiresCode ? "Verify code & mark delivered" : "Mark delivered"}
       </Button>

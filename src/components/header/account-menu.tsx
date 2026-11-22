@@ -2,8 +2,6 @@
 
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { CheckIcon, LogOutIcon, MessageSquareIcon, NotebookPenIcon, ScissorsIcon, ShieldIcon, StarIcon, UserIcon } from "lucide-react"
-
 import { switchRoleAction } from "@/app/actions/auth"
 import {
   DropdownMenu,
@@ -16,6 +14,17 @@ import {
 import { formatPhoneForDisplay } from "@/lib/phone"
 import type { SessionUser } from "@/lib/rbac"
 import type { Role } from "@/lib/types"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  LogOutIcon,
+  MessageSquareIcon,
+  Notebook02Icon,
+  ScissorsIcon,
+  Shield01Icon,
+  StarIcon,
+  Tick02Icon,
+  UserIcon,
+} from "@hugeicons/core-free-icons"
 
 const ROLE_LABELS: Record<Role, string> = {
   CUSTOMER: "Customer",
@@ -89,7 +98,7 @@ export function AccountMenu({
                   <button type="submit" className="w-full cursor-pointer">
                     Switch to {ROLE_LABELS[role]}
                     {activeRole === role ? (
-                      <CheckIcon className="ml-auto size-4 text-success" aria-hidden="true" />
+                      <HugeiconsIcon icon={Tick02Icon} className="ml-auto size-4 text-success" aria-hidden="true" />
                     ) : null}
                   </button>
                 </DropdownMenuItem>
@@ -101,43 +110,43 @@ export function AccountMenu({
 
         <DropdownMenuItem asChild>
           <Link href="/account">
-            <UserIcon aria-hidden="true" /> My account
+            <HugeiconsIcon icon={UserIcon} aria-hidden="true" /> My account
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={activeRole === "TAILOR" ? "/studio/messages" : "/messages"}>
-            <MessageSquareIcon aria-hidden="true" /> Messages
+            <HugeiconsIcon icon={MessageSquareIcon} aria-hidden="true" /> Messages
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/requests">
-            <NotebookPenIcon aria-hidden="true" /> My briefs
+            <HugeiconsIcon icon={Notebook02Icon} aria-hidden="true" /> My briefs
           </Link>
         </DropdownMenuItem>
         {isTailor ? (
           <>
             <DropdownMenuItem asChild>
               <Link href="/studio">
-                <ScissorsIcon aria-hidden="true" /> My studio
+                <HugeiconsIcon icon={ScissorsIcon} aria-hidden="true" /> My studio
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/studio/reviews">
-                <StarIcon aria-hidden="true" /> My reviews
+                <HugeiconsIcon icon={StarIcon} aria-hidden="true" /> My reviews
               </Link>
             </DropdownMenuItem>
           </>
         ) : (
           <DropdownMenuItem asChild>
             <Link href="/studio/onboarding">
-              <ScissorsIcon aria-hidden="true" /> Become a tailor
+              <HugeiconsIcon icon={ScissorsIcon} aria-hidden="true" /> Become a tailor
             </Link>
           </DropdownMenuItem>
         )}
         {isAdmin ? (
           <DropdownMenuItem asChild>
             <Link href="/admin">
-              <ShieldIcon aria-hidden="true" /> Admin console
+              <HugeiconsIcon icon={Shield01Icon} aria-hidden="true" /> Admin console
             </Link>
           </DropdownMenuItem>
         ) : null}
@@ -158,7 +167,7 @@ export function AccountMenu({
           }}
           className="cursor-pointer"
         >
-          <LogOutIcon aria-hidden="true" /> Sign out
+          <HugeiconsIcon icon={LogOutIcon} aria-hidden="true" /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -7,7 +7,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { MapPinIcon, PencilIcon, PhoneIcon, PlusIcon, StarIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -19,6 +18,8 @@ import { HoldConfirmButton } from "@/components/hold-confirm-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Add01Icon, Call02Icon, Location01Icon, PencilEdit01Icon, StarIcon } from "@hugeicons/core-free-icons"
 
 export type AddressView = {
   id: string
@@ -63,7 +64,7 @@ export function AddressBook({ addresses }: { addresses: AddressView[] }) {
             : `${addresses.length} address${addresses.length === 1 ? "" : "es"}${addresses.some((a) => a.isDefault) ? " · one default" : ""}`}
         </p>
         <Button onClick={() => setEditing({ id: null, line1: "", city: "", state: "", phone: "", lat: null, lng: null, isDefault: addresses.length === 0 })}>
-          <PlusIcon className="size-4" aria-hidden="true" /> Add address
+          <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" /> Add address
         </Button>
       </div>
 
@@ -96,7 +97,7 @@ export function AddressBook({ addresses }: { addresses: AddressView[] }) {
                     </p>
                     {a.phone ? (
                       <p className="tnum flex items-center gap-1.5 text-small text-muted-foreground">
-                        <PhoneIcon className="size-3.5" aria-hidden="true" />
+                        <HugeiconsIcon icon={Call02Icon} className="size-3.5" aria-hidden="true" />
                         {a.phone}
                       </p>
                     ) : null}
@@ -106,14 +107,14 @@ export function AddressBook({ addresses }: { addresses: AddressView[] }) {
 
                 {a.lat !== null && a.lng !== null ? (
                   <p className="tnum flex items-center gap-1.5 text-small text-muted-foreground">
-                    <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                    <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
                     Pin {a.lat.toFixed(4)}, {a.lng.toFixed(4)}
                   </p>
                 ) : null}
 
                 <div className="mt-auto flex flex-wrap items-center gap-2">
                   <Button variant="secondary" onClick={() => setEditing({ ...a, id: a.id })}>
-                    <PencilIcon className="size-4" aria-hidden="true" /> Edit
+                    <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden="true" /> Edit
                   </Button>
                   {!a.isDefault ? (
                     <Button
@@ -121,7 +122,7 @@ export function AddressBook({ addresses }: { addresses: AddressView[] }) {
                       onClick={() => void makeDefault(a.id)}
                       aria-label={`Make ${a.line1} the default address`}
                     >
-                      <StarIcon className="size-4" aria-hidden="true" /> Make default
+                      <HugeiconsIcon icon={StarIcon} className="size-4" aria-hidden="true" /> Make default
                     </Button>
                   ) : null}
                   <HoldConfirmButton

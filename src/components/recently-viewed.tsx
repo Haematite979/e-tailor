@@ -3,9 +3,9 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { HistoryIcon, StoreIcon } from "lucide-react"
-
 import { getRecent, pushRecent, type RecentEntry } from "@/lib/recently-viewed"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { HistoryIcon, Store01Icon } from "@hugeicons/core-free-icons"
 
 /**
  * Records a storefront/service visit into "recently viewed" (spec 3.3).
@@ -40,7 +40,7 @@ export function RecentlyViewedStrip() {
           id="recent-heading"
           className="mb-4 flex items-center gap-2 font-display text-h2 font-semibold text-foreground"
         >
-          <HistoryIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+          <HugeiconsIcon icon={HistoryIcon} className="size-5 text-muted-foreground" aria-hidden="true" />
           Recently viewed
         </h2>
         <ul className="flex snap-x gap-4 overflow-x-auto pb-1">
@@ -61,7 +61,7 @@ export function RecentlyViewedStrip() {
                 </span>
                 <span className="flex items-start gap-1.5 p-3 text-small font-medium text-foreground">
                   {e.kind === "tailor" && (
-                    <StoreIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <HugeiconsIcon icon={Store01Icon} className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   )}
                   <span className="line-clamp-2">{e.title}</span>
                 </span>

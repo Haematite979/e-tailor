@@ -10,7 +10,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { InfoIcon, PencilIcon, PlusIcon, RulerIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -38,6 +37,8 @@ import {
   profileFieldKeys,
   type MeasurementUnit,
 } from "@/lib/measurements"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Add01Icon, InformationCircleIcon, PencilEdit01Icon, RulerIcon } from "@hugeicons/core-free-icons"
 
 /** Display order: head down, then torso, then lower body. */
 const PROFILE_FIELDS = [
@@ -103,7 +104,7 @@ export function MeasurementProfiles({
             : `${profiles.length} profile${profiles.length === 1 ? "" : "s"} · snapshots are frozen into each order, so edits never change past orders.`}
         </p>
         <Button onClick={startCreate}>
-          <PlusIcon className="size-4" aria-hidden="true" /> Add profile
+          <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" /> Add profile
         </Button>
       </div>
 
@@ -136,7 +137,7 @@ export function MeasurementProfiles({
                   </div>
                   <div className="flex items-center gap-2">
                     <Button variant="secondary" onClick={() => startEdit(p)}>
-                      <PencilIcon className="size-4" aria-hidden="true" /> Edit
+                      <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden="true" /> Edit
                     </Button>
                     <HoldConfirmButton
                       label="Delete"
@@ -398,7 +399,7 @@ function HowToMeasureGuide() {
     <Dialog>
       <DialogTrigger asChild>
         <Button variant="ghost">
-          <RulerIcon className="size-4" aria-hidden="true" /> How to measure
+          <HugeiconsIcon icon={RulerIcon} className="size-4" aria-hidden="true" /> How to measure
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
@@ -421,7 +422,7 @@ function HowToMeasureGuide() {
             )
             .map((key) => (
               <li key={key} className="flex gap-2.5">
-                <InfoIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={InformationCircleIcon} className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span>
                   <strong className="font-medium">{measurementInfo(key).label}:</strong>{" "}
                   {measurementInfo(key).hint}

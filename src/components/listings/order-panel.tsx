@@ -15,7 +15,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, InfoIcon, ShieldCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { addToCartAction } from "@/app/actions/cart"
@@ -33,6 +32,8 @@ import { formatMoney, formatTurnaround } from "@/lib/format"
 import { useCartCount } from "@/lib/cart-store"
 import type { FabricSource } from "@/lib/types"
 import type { ServiceAddon, ServicePackage } from "@/lib/listings"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { InformationCircleIcon, ShieldCheckIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 
 type Choice = { packageId: string | null; addonIds: string[] }
 
@@ -159,7 +160,7 @@ export function OrderPanel({
                     </span>
                     {selected ? (
                       <span className="flex size-5 items-center justify-center rounded-full bg-accent text-accent-contrast">
-                        <CheckIcon className="size-3" aria-hidden="true" />
+                        <HugeiconsIcon icon={Tick02Icon} className="size-3" aria-hidden="true" />
                       </span>
                     ) : null}
                   </span>
@@ -276,7 +277,7 @@ export function OrderPanel({
 
         <div className="hidden flex-col gap-2 lg:flex">
           <Button size="lg" disabled={adding !== null} onClick={() => void add(true)}>
-            <ShieldCheckIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={ShieldCheckIcon} className="size-4" aria-hidden="true" />
             {adding === "now" ? "Adding…" : "Order now — held in escrow"}
           </Button>
           <Button variant="secondary" disabled={adding !== null} onClick={() => void add(false)}>
@@ -287,13 +288,13 @@ export function OrderPanel({
             onClick={() => setDialogOpen(true)}
             className="flex min-h-11 items-center gap-2 self-start text-small font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <InfoIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={InformationCircleIcon} className="size-4" aria-hidden="true" />
             How ordering works
           </button>
         </div>
 
         <p className="hidden items-start gap-2 text-small text-muted-foreground lg:flex">
-          <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+          <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
           Your money is held safely until you approve the finished work.
         </p>
       </section>
@@ -351,7 +352,7 @@ export function OrderPanel({
             ))}
           </ol>
           <p className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-small text-foreground">
-            <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+            <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
             Your money is held safely until you approve. If something goes
             wrong, a dispute freezes the funds while an admin reviews it.
           </p>

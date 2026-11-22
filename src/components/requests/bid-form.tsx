@@ -7,7 +7,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Loader2Icon, SendIcon, Undo2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { submitBidAction, withdrawBidAction } from "@/app/actions/requests"
@@ -16,6 +15,8 @@ import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { parseMoneyToMinor, formatMoney } from "@/lib/format"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { LoaderCircleIcon, Sent02Icon, Undo03Icon } from "@hugeicons/core-free-icons"
 
 export function BidForm({
   requestId,
@@ -103,7 +104,7 @@ export function BidForm({
         />
       </Field>
       <Button type="submit" disabled={busy} aria-busy={busy} className="self-start">
-        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : <SendIcon className="size-4" aria-hidden="true" />}
+        {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : <HugeiconsIcon icon={Sent02Icon} className="size-4" aria-hidden="true" />}
         {initial ? "Update my bid" : "Send my bid"}
       </Button>
     </form>
@@ -138,7 +139,7 @@ export function WithdrawBidButton({ requestId }: { requestId: string }) {
   if (!armed) {
     return (
       <Button size="sm" variant="ghost" onClick={() => setArmed(true)}>
-        <Undo2Icon className="size-4" aria-hidden="true" /> Withdraw bid
+        <HugeiconsIcon icon={Undo03Icon} className="size-4" aria-hidden="true" /> Withdraw bid
       </Button>
     )
   }
@@ -146,7 +147,7 @@ export function WithdrawBidButton({ requestId }: { requestId: string }) {
   return (
     <div className="flex items-center gap-2" role="group" aria-label="Confirm withdraw">
       <Button size="sm" variant="destructive" disabled={busy} onClick={() => void withdraw()} aria-busy={busy}>
-        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+        {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : null}
         Withdraw it?
       </Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => setArmed(false)}>

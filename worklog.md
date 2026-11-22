@@ -957,3 +957,20 @@ Stage Summary:
 - Deliverables: two-island header (status pill gone), UI-kit showcase gone from home (component deleted), footer CTA fixed, 2px dark-mode seam fixed, e2e build pipeline actually working again, 1451 build-artifact files untracked from the repo.
 - Key decision logged: D-114 (scaffolding artifacts off the marketing surface; underlap arithmetic corrected to measured 78px).
 - Next: push + Render auto-deploy; live verification.
+
+---
+Agent: Super Z (main agent)
+Task: "replace all the icons with icons from hugeicons.com" (D-115).
+
+Work Log:
+- Installed @hugeicons/react@1.1.10 + @hugeicons/core-free-icons@4.4.0 (MIT, 6105 icons). Verified the component contract first: paths bake stroke="currentColor" + strokeWidth 1.5 and no fill attr, props extend SVGProps (className/aria pass through), width/height attrs lose to CSS size-* classes → the entire Tailwind styling surface (text-*, fill-*, size-*, animate-spin) survives a verbatim-prop migration.
+- Survey: 96 files importing lucide-react, ~90 distinct names, 334 JSX sites + icon-as-value references (account stats, wizard STEPS metadata, KIND_ICON, response-mode tuples, StepButton's ternary icon).
+- Mapping built by dumping actual SVG geometry of ~140 candidates (scripts/dump-hugeicon-geometry.cjs) and comparing to lucide shapes — name-similar is not shape-similar: ArrowRight01 is a fat chevron (lucide arrow = ArrowRight02), hugeicons Lock is circular (→ LockKeyhole), Timer→StopWatch, Download→Download04, Loader2→LoaderCircle (270° open arc so animate-spin reads), Undo2→Undo03, AlertTriangle→Alert01, X→Cancel01, Check→Tick02. 13 icons surfaced only via multiline imports on the second pass (CalendarClock, HandCoins, Truck, PiggyBank, Landmark, Trophy, Camera, Package, MessageCircleWarning, CalendarDays, Download, Lock, MoreHorizontalIcon).
+- Codemod scripts/migrate-to-hugeicons.mjs: rewrites imports (merged, sorted), replaces JSX tags `<XIcon …>` → `<HugeiconsIcon icon={Mapped} …>` verbatim-props. First run caught 13 unmapped names (restored from backup, extended MAP, re-ran). tsc then exposed the 15 non-JSX reference sites — fixed by hand (value renames + wrapping renders in HugeiconsIcon); wizards' STEPS icons turned out to be metadata-only (label-only progress nav).
+- lucide-react removed from deps (bun remove; zero references remain in src/).
+- Process notes: the first production build OOMed — the D-114 e2e server was still holding 1.3GB; kill by PID then clean build. Storefront screenshots 404ed on a made-up slug — e2e seed slugs are amaka-stitches / bespoke-ankara-midi-dress. Reviews are behind a storefront tab (default is services) — click before probing. Dev-OTP signin label is "6-digit code" (input[inputmode=numeric][maxlength=6]).
+- Gates: tsc 0 errors (src/), eslint clean (whole src/), build green; verify-d115 DOM pass (header icons stroke=currentColor sw=1.5; OTP-persona screenshots across 11 surfaces); computed-style proof that fill-warning propagates (solid amber rating stars); D-114 probe re-run 8/8; VLM passes on home (light/dark/mobile), search, account, studio, earnings, requests, storefront reviews tab (solid vs outline stars, half-star pattern OK), service page — no broken/blank/doubled icons anywhere; studio's single outline star next to "4.8" is the original design, VLM false-positive.
+
+Stage Summary:
+- Deliverables: full HugeIcons migration (96 files, ~349 icon sites), dependency swap, codemod + geometry-dump + verification scripts, D-115 decision record.
+- Next: commit + push + Render auto-deploy, live icon spot-check.

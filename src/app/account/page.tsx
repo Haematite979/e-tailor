@@ -1,11 +1,22 @@
 import type { Metadata } from "next"
-import { BadgeCheckIcon, CalendarIcon, HeartIcon, MailIcon, MapPinIcon, NotebookPenIcon, PhoneIcon, RulerIcon, ShoppingBagIcon } from "lucide-react"
 import Link from "next/link"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/rbac"
 import { formatPhoneForDisplay } from "@/lib/phone"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  BadgeCheckIcon,
+  Calendar02Icon,
+  Call02Icon,
+  HeartIcon,
+  Location01Icon,
+  Mail01Icon,
+  Notebook02Icon,
+  RulerIcon,
+  ShoppingBag01Icon,
+} from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "My account" }
 
@@ -45,7 +56,7 @@ export default async function AccountPage() {
 
   const stats = [
     {
-      icon: ShoppingBagIcon,
+      icon: ShoppingBag01Icon,
       label: "Orders placed",
       value: String(user._count.ordersAsCustomer),
       href: "/account/orders",
@@ -63,13 +74,13 @@ export default async function AccountPage() {
       href: "/account/saved",
     },
     {
-      icon: NotebookPenIcon,
+      icon: Notebook02Icon,
       label: "Open briefs",
       value: String(user._count.customRequests),
       href: "/requests",
     },
     {
-      icon: MapPinIcon,
+      icon: Location01Icon,
       label: "Delivery addresses",
       value: String(user._count.addresses),
       href: "/account/addresses",
@@ -95,13 +106,13 @@ export default async function AccountPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <p className="flex items-center gap-2 text-body">
-            <PhoneIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={Call02Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="tabular-nums">
               {user.phone ? formatPhoneForDisplay(user.phone) : "No phone on file"}
             </span>
           </p>
           <p className="flex items-center gap-2 text-body">
-            <MailIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={Mail01Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {user.email ?? (
               <span className="text-muted-foreground">
                 No email yet — you can add one in settings (coming with Step 8)
@@ -109,7 +120,7 @@ export default async function AccountPage() {
             )}
           </p>
           <p className="flex items-center gap-2 text-body">
-            <BadgeCheckIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={BadgeCheckIcon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             Roles: {(user.roles as string[]).join(", ").toLowerCase()}
           </p>
         </CardContent>
@@ -119,7 +130,7 @@ export default async function AccountPage() {
         {stats.map((stat) => {
           const body = (
             <CardContent className="flex flex-col gap-1 p-5">
-              <stat.icon className="size-4 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={stat.icon} className="size-4 text-muted-foreground" aria-hidden="true" />
               <p className="text-h3 font-display tabular-nums">{stat.value}</p>
               <p className="text-small text-muted-foreground">{stat.label}</p>
             </CardContent>
@@ -135,7 +146,7 @@ export default async function AccountPage() {
       </div>
 
       <p className="flex items-center gap-2 text-small text-muted-foreground">
-        <CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
+        <HugeiconsIcon icon={Calendar02Icon} className="size-4 shrink-0" aria-hidden="true" />
         Member since {joined} · orders, measurements, addresses and saved
         tailors each have their own page now.
       </p>

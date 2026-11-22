@@ -17,8 +17,8 @@
  *   screen readers announce "n of 5"
  */
 import * as React from "react"
-import { StarIcon } from "lucide-react"
-
+import { HugeiconsIcon } from "@hugeicons/react"
+import { StarIcon } from "@hugeicons/core-free-icons"
 /** Read-only stars (storefront cards, review cards, summaries). */
 export function StarRating({
   value,
@@ -37,7 +37,7 @@ export function StarRating({
       aria-label={`${value.toFixed(1)} out of 5 stars`}
     >
       {Array.from({ length: 5 }).map((_, i) => (
-        <StarIcon
+        <HugeiconsIcon icon={StarIcon}
           key={i}
           aria-hidden="true"
           className={`${dim} ${i < Math.round(value) ? "fill-warning text-warning" : "text-border"}`}
@@ -88,7 +88,7 @@ export function StarRatingInput({
                 className="peer sr-only"
                 aria-label={`${n} star${n === 1 ? "" : "s"}`}
               />
-              <StarIcon
+              <HugeiconsIcon icon={StarIcon}
                 aria-hidden="true"
                 className={`${dim} ${
                   filled

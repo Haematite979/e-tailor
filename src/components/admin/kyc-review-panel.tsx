@@ -12,7 +12,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, FileTextIcon, ShieldCheckIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -28,6 +27,8 @@ import {
 import { Field } from "@/components/ui/field"
 import { KYC_REJECT_REASONS } from "@/lib/kyc"
 import { approveKycAction, rejectKycAction } from "@/app/actions/admin-kyc"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, File01Icon, ShieldCheckIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 
 export type KycContext = {
   applicant: string | null
@@ -112,7 +113,7 @@ export function KycReviewPanel({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-small">
-              <FileTextIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={File01Icon} className="size-4 text-muted-foreground" aria-hidden="true" />
               ID document
             </CardTitle>
           </CardHeader>
@@ -123,7 +124,7 @@ export function KycReviewPanel({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-small">
-              <CheckIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={Tick02Icon} className="size-4 text-muted-foreground" aria-hidden="true" />
               Selfie
             </CardTitle>
           </CardHeader>
@@ -153,11 +154,11 @@ export function KycReviewPanel({
       {/* Rulings */}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Button variant="secondary" onClick={() => setRejectOpen(true)} disabled={busy}>
-          <XIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           Reject
         </Button>
         <Button onClick={() => setConfirmOpen(true)} disabled={busy}>
-          <ShieldCheckIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={ShieldCheckIcon} className="size-4" aria-hidden="true" />
           Approve &amp; verify
         </Button>
       </div>
@@ -256,7 +257,7 @@ function DocFigure({ url, label }: { url: string; label: string }) {
       rel="noreferrer"
       className="pressable flex min-h-48 flex-col items-center justify-center gap-2 rounded-md border border-border bg-surface-2 p-6 text-center hover:bg-surface-hover"
     >
-      <FileTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
+      <HugeiconsIcon icon={File01Icon} className="size-8 text-muted-foreground" aria-hidden="true" />
       <span className="text-small font-medium text-foreground">Open PDF document</span>
       <span className="text-small text-muted-foreground">Link expires in 10 minutes</span>
     </a>

@@ -1,5 +1,3 @@
-import { ScaleIcon, ShieldCheckIcon } from "lucide-react"
-
 import { db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 import { orderEscrowHeldMinor } from "@/lib/ledger"
@@ -8,6 +6,8 @@ import { resolutionLabel } from "@/lib/disputes"
 import type { DisputeResolution } from "@/lib/types"
 import { Card, CardContent } from "@/components/ui/card"
 import { DisputeMessageForm } from "@/components/disputes/dispute-message-form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BalanceScaleIcon, ShieldCheckIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Dispute thread card (Step 14, spec 3.9) — shared by the customer order
@@ -153,7 +153,7 @@ export function DisputeCard({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex items-center gap-2 font-display text-h3">
-              <ScaleIcon className="size-5 text-warning" aria-hidden="true" />
+              <HugeiconsIcon icon={BalanceScaleIcon} className="size-5 text-warning" aria-hidden="true" />
               Dispute
             </h2>
             <span
@@ -175,7 +175,7 @@ export function DisputeCard({
             role="status"
             className="flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4"
           >
-            <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+            <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
             <div className="flex flex-col gap-0.5">
               <p className="font-medium capitalize text-foreground">
                 Ruling: {rulingSummary(dispute)}

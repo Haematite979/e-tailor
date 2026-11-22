@@ -1,7 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ChevronRightIcon, SearchXIcon } from "lucide-react"
-
 import { TailorCard } from "@/components/tailor-card"
 import { SearchBar } from "@/components/search/search-bar"
 import { LoadMore, SearchControls } from "@/components/search/search-controls"
@@ -12,6 +10,8 @@ import { getCurrentUser } from "@/lib/rbac"
 import { parseSearchQuery } from "@/lib/search-params"
 import { searchTailors } from "@/lib/search"
 import { PageScatter } from "@/components/doodles"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ChevronRightIcon, SearchXIcon } from "@hugeicons/core-free-icons"
 
 type RawParams = Record<string, string | string[] | undefined>
 
@@ -80,7 +80,7 @@ export default async function SearchPage({
               Home
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li aria-current="page" className="text-foreground">
             {q ? `Search: ${q}` : "Browse tailors"}
           </li>
@@ -128,7 +128,7 @@ function EmptyState({ q }: { q?: string }) {
   return (
     <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border bg-surface px-6 py-16 text-center">
       <span className="inline-flex size-14 items-center justify-center rounded-full bg-surface-2">
-        <SearchXIcon className="size-7 text-muted-foreground" aria-hidden="true" />
+        <HugeiconsIcon icon={SearchXIcon} className="size-7 text-muted-foreground" aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-h3 font-semibold text-foreground">

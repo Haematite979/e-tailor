@@ -10,8 +10,8 @@
  * validation); the server remains the authority (Section 13).
  */
 import * as React from "react"
-import { FileTextIcon, ImageIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
-
+import { HugeiconsIcon } from "@hugeicons/react"
+import { File01Icon, Image01Icon, LoaderCircleIcon, Refresh03Icon } from "@hugeicons/core-free-icons"
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 
 export function UploadSlot({
@@ -122,7 +122,7 @@ export function UploadSlot({
         />
         {busy ? (
           <>
-            <Loader2Icon className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
             <span className="text-small text-muted-foreground">Uploading…</span>
           </>
         ) : filled && !isPdf ? (
@@ -134,22 +134,22 @@ export function UploadSlot({
               className="max-h-28 rounded border border-border object-contain"
             />
             <span className="flex items-center gap-1.5 text-small text-muted-foreground">
-              <RefreshCwIcon className="size-3.5" aria-hidden="true" />
+              <HugeiconsIcon icon={Refresh03Icon} className="size-3.5" aria-hidden="true" />
               Replace
             </span>
           </>
         ) : filled && isPdf ? (
           <>
-            <FileTextIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={File01Icon} className="size-6 text-muted-foreground" aria-hidden="true" />
             <span className="text-small text-foreground">Document uploaded (PDF)</span>
             <span className="flex items-center gap-1.5 text-small text-muted-foreground">
-              <RefreshCwIcon className="size-3.5" aria-hidden="true" />
+              <HugeiconsIcon icon={Refresh03Icon} className="size-3.5" aria-hidden="true" />
               Replace
             </span>
           </>
         ) : (
           <>
-            <ImageIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={Image01Icon} className="size-6 text-muted-foreground" aria-hidden="true" />
             <span className="text-small text-foreground">Browse or drop a file</span>
             <span className="text-small text-muted-foreground">{hint}</span>
           </>

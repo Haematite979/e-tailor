@@ -11,19 +11,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import {
-  AlertTriangleIcon,
-  ArrowLeftIcon,
-  CameraIcon,
-  CheckIcon,
-  FileCheckIcon,
-  InfoIcon,
-  LockIcon,
-  MapPinIcon,
-  PlusIcon,
-  ScissorsIcon,
-  Trash2Icon,
-} from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -53,6 +40,20 @@ import {
   submitForReviewAction,
   updatePortfolioCaptionAction,
 } from "@/app/actions/onboarding"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  Add01Icon,
+  Alert01Icon,
+  ArrowLeft02Icon,
+  Camera01Icon,
+  FileCheckIcon,
+  InformationCircleIcon,
+  Location01Icon,
+  LockKeyholeIcon,
+  ScissorsIcon,
+  Tick02Icon,
+  TrashIcon,
+} from "@hugeicons/core-free-icons"
 
 type Category = { id: string; name: string; slug: string }
 type PortfolioItem = { id: string; image: string; caption: string }
@@ -76,11 +77,11 @@ export type WizardInitial = {
 
 const STEPS = [
   { key: "basics", label: "Shop identity", icon: ScissorsIcon },
-  { key: "location", label: "Location & hours", icon: MapPinIcon },
-  { key: "portfolio", label: "Portfolio", icon: CameraIcon },
+  { key: "location", label: "Location & hours", icon: Location01Icon },
+  { key: "portfolio", label: "Portfolio", icon: Camera01Icon },
   { key: "kyc", label: "ID verification", icon: FileCheckIcon },
-  { key: "bank", label: "Payout account", icon: LockIcon },
-  { key: "review", label: "Review & submit", icon: CheckIcon },
+  { key: "bank", label: "Payout account", icon: LockKeyholeIcon },
+  { key: "review", label: "Review & submit", icon: Tick02Icon },
 ] as const
 
 const DEFAULT_HOURS: WorkingHours = {
@@ -378,7 +379,7 @@ export function OnboardingWizard({
           role="alert"
           className="flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 p-4"
         >
-          <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+          <HugeiconsIcon icon={Alert01Icon} className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
           <div className="text-small">
             <p className="font-semibold text-foreground">
               Your last application was rejected
@@ -489,7 +490,7 @@ export function OnboardingWizard({
                         : "border-border bg-surface text-muted-foreground hover:bg-surface-hover"
                     }`}
                   >
-                    {on ? <CheckIcon className="mr-1.5 inline size-3.5" aria-hidden="true" /> : null}
+                    {on ? <HugeiconsIcon icon={Tick02Icon} className="mr-1.5 inline size-3.5" aria-hidden="true" /> : null}
                     {c.name}
                   </button>
                 )
@@ -642,7 +643,7 @@ export function OnboardingWizard({
             disabled={uploadingPortfolio || saving}
             className="pressable flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 p-4 text-center hover:bg-surface-hover disabled:opacity-60"
           >
-            <PlusIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={Add01Icon} className="size-6 text-muted-foreground" aria-hidden="true" />
             <span className="text-small font-medium text-foreground">
               {uploadingPortfolio ? "Uploading…" : "Add photos"}
             </span>
@@ -653,7 +654,7 @@ export function OnboardingWizard({
 
           {portfolio.length < MIN_PORTFOLIO ? (
             <p className="flex items-center gap-1.5 text-small text-muted-foreground" role="status">
-              <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              <HugeiconsIcon icon={InformationCircleIcon} className="size-3.5 shrink-0" aria-hidden="true" />
               Add at least {MIN_PORTFOLIO - portfolio.length} more{" "}
               {MIN_PORTFOLIO - portfolio.length === 1 ? "photo" : "photos"} before submitting.
             </p>
@@ -676,7 +677,7 @@ export function OnboardingWizard({
                   aria-label="Remove photo"
                   className="pressable absolute right-1.5 top-1.5 flex size-11 items-center justify-center rounded-full bg-surface/95 text-muted-foreground shadow-sm hover:text-destructive"
                 >
-                  <Trash2Icon className="size-4" aria-hidden="true" />
+                  <HugeiconsIcon icon={TrashIcon} className="size-4" aria-hidden="true" />
                 </button>
                 <input
                   type="text"
@@ -717,7 +718,7 @@ export function OnboardingWizard({
           className="form-step flex flex-col gap-5"
         >
           <div className="flex items-start gap-2.5 rounded-md border border-border bg-surface-2 p-3 text-small text-muted-foreground">
-            <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <HugeiconsIcon icon={LockKeyholeIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p>
               Documents are stored privately with expiring links. Only the
               admin reviewing your application can open them, and every view
@@ -779,7 +780,7 @@ export function OnboardingWizard({
           className="form-step flex flex-col gap-5"
         >
           <div className="flex items-start gap-2.5 rounded-md border border-border bg-surface-2 p-3 text-small text-muted-foreground">
-            <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <HugeiconsIcon icon={InformationCircleIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p>
               Escrow releases to this account after customers confirm
               delivery. We'll name-verify it with our payment provider before
@@ -989,7 +990,7 @@ export function OnboardingWizard({
           onClick={() => go(step - 1)}
           disabled={saving}
         >
-          <ArrowLeftIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" />
           Back
         </Button>
       ) : null}

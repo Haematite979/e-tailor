@@ -1,10 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { CircleAlertIcon, CreditCardIcon, Loader2Icon } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import { devSimulatePaymentAction } from "@/app/dev/pay/actions"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { AlertCircleIcon, CreditCardIcon, LoaderCircleIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Simulator buttons (dev-only page). Outcome "failed" exercises the
@@ -37,9 +37,9 @@ export function DevPayForm({ reference }: { reference: string }) {
           aria-label="Simulate a successful payment"
         >
           {pending === "success" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <CreditCardIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={CreditCardIcon} className="size-4" aria-hidden="true" />
           )}
           Pay {pending === "success" ? "…" : "(simulate success)"}
         </Button>
@@ -51,9 +51,9 @@ export function DevPayForm({ reference }: { reference: string }) {
           aria-label="Simulate a failed payment"
         >
           {pending === "failed" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <CircleAlertIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={AlertCircleIcon} className="size-4" aria-hidden="true" />
           )}
           Simulate failure
         </Button>

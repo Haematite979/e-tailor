@@ -1,6 +1,4 @@
 import type { Metadata } from "next"
-import { AlertTriangleIcon, ShieldCheckIcon, StarIcon } from "lucide-react"
-
 import { db } from "@/lib/db"
 import { hasRole, requireUser } from "@/lib/rbac"
 import { parsePerfState } from "@/lib/performance"
@@ -8,6 +6,8 @@ import { ReviewCard } from "@/components/reviews/review-card"
 import { ReplyForm } from "@/components/reviews/reply-form"
 import { ForbiddenCard } from "@/components/forbidden-card"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Alert01Icon, ShieldCheckIcon, StarIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Reviews" }
 
@@ -122,7 +122,7 @@ export default async function StudioReviewsPage() {
           className="flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 p-4"
           role="alert"
         >
-          <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+          <HugeiconsIcon icon={Alert01Icon} className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
           <div className="text-small">
             <p className="font-semibold text-foreground">Performance warning</p>
             <p className="text-muted-foreground">
@@ -148,7 +148,7 @@ export default async function StudioReviewsPage() {
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{m.label}</p>
               <p className="tnum flex items-center gap-1.5 font-display text-h3">
                 {m.label === "Rating" && tailor.ratingCount > 0 ? (
-                  <StarIcon className="size-4 shrink-0 fill-warning text-warning" aria-hidden="true" />
+                  <HugeiconsIcon icon={StarIcon} className="size-4 shrink-0 fill-warning text-warning" aria-hidden="true" />
                 ) : null}
                 {m.value}
               </p>
@@ -181,7 +181,7 @@ export default async function StudioReviewsPage() {
                 <div className="flex flex-col gap-3">
                   {review.tailorReply ? (
                     <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
+                      <HugeiconsIcon icon={ShieldCheckIcon} className="size-3.5" aria-hidden="true" />
                       Your public reply
                     </p>
                   ) : (

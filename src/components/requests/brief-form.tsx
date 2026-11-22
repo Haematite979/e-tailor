@@ -11,7 +11,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ImagePlusIcon, Loader2Icon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { createRequestAction, updateRequestAction } from "@/app/actions/requests"
@@ -27,6 +26,8 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { parseMoneyToMinor, formatMoney } from "@/lib/format"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, ImageAdd01Icon, LoaderCircleIcon } from "@hugeicons/core-free-icons"
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_MB = 8
@@ -284,9 +285,9 @@ export function BriefForm({
           onClick={() => inputRef.current?.click()}
         >
           {uploading ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <ImagePlusIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={ImageAdd01Icon} className="size-4" aria-hidden="true" />
           )}
           {photos.length >= MAX_PHOTOS
             ? "Photo limit reached"
@@ -307,7 +308,7 @@ export function BriefForm({
                   aria-label="Remove photo"
                   onClick={() => setPhotos((p) => p.filter((u) => u !== url))}
                 >
-                  <XIcon className="size-3" aria-hidden="true" />
+                  <HugeiconsIcon icon={Cancel01Icon} className="size-3" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -347,7 +348,7 @@ export function BriefForm({
           after the tailor accepts.
         </p>
         <Button type="submit" disabled={busy || uploading} aria-busy={busy} className="sm:self-end">
-          {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+          {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : null}
           {mode === "create" ? "Post the brief" : "Save changes"}
         </Button>
       </div>

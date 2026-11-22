@@ -13,11 +13,12 @@
  */
 import * as React from "react"
 import type { Map as LeafletMap, Marker } from "leaflet"
-import { SearchIcon } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Input } from "@/components/ui/input"
 import "leaflet/dist/leaflet.css"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Search01Icon } from "@hugeicons/core-free-icons"
 
 export type Pin = { lat: number; lng: number }
 
@@ -161,7 +162,7 @@ export function MapPicker({
     <div className="flex flex-col gap-3">
       <form onSubmit={search} className="flex gap-2">
         <div className="relative flex-1">
-          <SearchIcon
+          <HugeiconsIcon icon={Search01Icon}
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />

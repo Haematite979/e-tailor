@@ -1,8 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeftIcon, BanknoteIcon, FlaskConicalIcon } from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { db } from "@/lib/db"
@@ -11,6 +9,8 @@ import { formatMoney } from "@/lib/format"
 import { isDevPayouts } from "@/lib/payouts"
 
 import { DevPayoutForm } from "./form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowLeft02Icon, BanknoteIcon, FlaskConicalIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Dev payout simulator" }
 
@@ -64,13 +64,13 @@ export default async function DevPayoutPage() {
           href="/"
           className="inline-flex items-center gap-1.5 font-medium text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" /> Back to the marketplace
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-3.5" aria-hidden="true" /> Back to the marketplace
         </Link>
       </p>
 
       <div className="flex items-center gap-3">
         <span className="flex size-10 items-center justify-center rounded-md border border-border bg-surface-2">
-          <FlaskConicalIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+          <HugeiconsIcon icon={FlaskConicalIcon} className="size-5 text-muted-foreground" aria-hidden="true" />
         </span>
         <div>
           <h1 className="font-display text-h3">Payout simulator</h1>
@@ -104,7 +104,7 @@ export default async function DevPayoutPage() {
                 <li key={p.id} className="rounded-md border border-border bg-surface p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="flex items-center gap-2 font-medium">
-                      <BanknoteIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                      <HugeiconsIcon icon={BanknoteIcon} className="size-4 text-muted-foreground" aria-hidden="true" />
                       {formatMoney(p.amountMinor, p.currency)}
                       <span className="text-small font-normal text-muted-foreground">
                         → {p.tailor.businessName}

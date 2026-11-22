@@ -2,14 +2,14 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLineIcon, BanknoteIcon, Loader2Icon, PenLineIcon } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { HoldConfirmButton } from "@/components/hold-confirm-button"
 import { parseMoneyToMinor } from "@/lib/format"
 import { requestPayoutAction } from "@/app/actions/payouts"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowDownToLineIcon, BanknoteIcon, Edit02Icon, LoaderCircleIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Request a payout (spec 3.6: on-demand above minimum; spec Section 8:
@@ -133,9 +133,9 @@ export function RequestPayoutForm({
       ) : (
         <Button type="submit" disabled={pending} className="h-11 sm:w-fit sm:px-6">
           {pending ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <ArrowDownToLineIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={ArrowDownToLineIcon} className="size-4" aria-hidden="true" />
           )}
           {pending ? "Requesting…" : "Request payout"}
         </Button>
@@ -197,7 +197,7 @@ export function BankUpdateForm({
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1.5 text-small font-medium text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <PenLineIcon className="size-3.5" aria-hidden="true" />
+        <HugeiconsIcon icon={Edit02Icon} className="size-3.5" aria-hidden="true" />
         {done ? "Bank updated" : addLabel ? "Add bank" : "Change bank"}
       </button>
     )
@@ -260,9 +260,9 @@ export function BankUpdateForm({
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={pending} className="h-11">
           {pending ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <BanknoteIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={BanknoteIcon} className="size-4" aria-hidden="true" />
           )}
           {pending ? "Verifying…" : "Save bank"}
         </Button>

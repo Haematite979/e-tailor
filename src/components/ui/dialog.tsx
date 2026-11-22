@@ -2,9 +2,9 @@
 
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { XIcon } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon } from "@hugeicons/core-free-icons"
 
 /**
  * Dialog — Section 9 spec: Radix Dialog, centered origin, enter
@@ -85,7 +85,7 @@ function DialogContent({
             data-slot="dialog-close"
             className="pressable absolute top-4 right-4 flex size-11 items-center justify-center rounded-md text-muted-foreground hoverfine:bg-surface-hover hoverfine:text-foreground"
           >
-            <XIcon className="size-4" />
+            <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

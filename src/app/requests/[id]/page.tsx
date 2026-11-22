@@ -1,16 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import {
-  BadgeCheckIcon,
-  CalendarClockIcon,
-  HandCoinsIcon,
-  LockIcon,
-  RulerIcon,
-  ShoppingBagIcon,
-  StarIcon,
-} from "lucide-react"
-
 import { AwardBidButton, CloseRequestButton } from "@/components/requests/customer-actions"
 import { BriefForm } from "@/components/requests/brief-form"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +11,16 @@ import { db } from "@/lib/db"
 import { formatMoney, formatRating } from "@/lib/format"
 import { requireUser } from "@/lib/rbac"
 import type { FabricSourceChoice } from "@/lib/types"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  BadgeCheckIcon,
+  CalendarClockIcon,
+  HandCoinsIcon,
+  LockKeyholeIcon,
+  RulerIcon,
+  ShoppingBag01Icon,
+  StarIcon,
+} from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Brief" }
 
@@ -124,7 +124,7 @@ export default async function BriefDetailPage({ params }: { params: Promise<{ id
           </div>
           <Button asChild size="sm">
             <Link href={`/account/orders/${brief.order.id}`}>
-              <ShoppingBagIcon className="size-4" aria-hidden="true" /> Go to the order
+              <HugeiconsIcon icon={ShoppingBag01Icon} className="size-4" aria-hidden="true" /> Go to the order
             </Link>
           </Button>
         </div>
@@ -177,13 +177,13 @@ export default async function BriefDetailPage({ params }: { params: Promise<{ id
           <div className="flex flex-wrap gap-2 text-small">
             {brief.budgetMinor != null ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-                <HandCoinsIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={HandCoinsIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 Budget around <strong className="tabular-nums">{formatMoney(brief.budgetMinor, brief.currency)}</strong>
               </span>
             ) : null}
             {brief.deadline ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-                <CalendarClockIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={CalendarClockIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 Needed by{" "}
                 <strong>
                   {new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric" }).format(
@@ -193,12 +193,12 @@ export default async function BriefDetailPage({ params }: { params: Promise<{ id
               </span>
             ) : null}
             <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-              <RulerIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={RulerIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
               {FABRIC_LABEL[(brief.fabricSource as FabricSourceChoice) ?? "EITHER"]}
             </span>
             {measurement ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1">
-                <LockIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={LockKeyholeIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 Measurements attached — only you see them until you award
               </span>
             ) : null}
@@ -319,11 +319,11 @@ export default async function BriefDetailPage({ params }: { params: Promise<{ id
                           </Link>
                           {bid.tailor.verifiedAt ? (
                             <Badge className="border-success/30 bg-success/10 text-success">
-                              <BadgeCheckIcon aria-hidden="true" /> Verified
+                              <HugeiconsIcon icon={BadgeCheckIcon} aria-hidden="true" /> Verified
                             </Badge>
                           ) : null}
                           <span className="flex items-center gap-1 text-small text-muted-foreground">
-                            <StarIcon className="size-3.5 text-warning" aria-hidden="true" />
+                            <HugeiconsIcon icon={StarIcon} className="size-3.5 text-warning" aria-hidden="true" />
                             {bid.tailor.ratingCount > 0
                               ? `${formatRating(bid.tailor.ratingAvg)} (${bid.tailor.ratingCount})`
                               : "New studio"}

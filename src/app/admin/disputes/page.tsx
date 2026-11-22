@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ScaleIcon } from "lucide-react"
 import type { Prisma } from "@prisma/client"
 
 import { Badge } from "@/components/ui/badge"
@@ -11,6 +10,8 @@ import { formatMoney } from "@/lib/format"
 import { orderEscrowHeldMinor } from "@/lib/ledger"
 import { resolutionLabel } from "@/lib/disputes"
 import type { DisputeResolution } from "@/lib/types"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BalanceScaleIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Disputes console" }
 
@@ -96,7 +97,7 @@ export default async function AdminDisputesPage({
           </p>
         </div>
         <Badge variant="outline" className="gap-1.5">
-          <ScaleIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={BalanceScaleIcon} className="size-3.5" aria-hidden="true" />
           Ledger-truth amounts
         </Badge>
       </header>
@@ -126,7 +127,7 @@ export default async function AdminDisputesPage({
       {withHeld.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <ScaleIcon className="size-10 text-muted-foreground" aria-hidden="true" />
+            <HugeiconsIcon icon={BalanceScaleIcon} className="size-10 text-muted-foreground" aria-hidden="true" />
             <p className="text-body text-muted-foreground">
               {filter === "RESOLVED"
                 ? "No resolved cases yet."

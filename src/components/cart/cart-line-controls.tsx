@@ -8,12 +8,13 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { removeCartItemAction, updateCartQtyAction } from "@/app/actions/cart"
 import { useCartCount } from "@/lib/cart-store"
 import { MAX_ITEM_QTY } from "@/lib/cart-shared"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Add01Icon, MinusIcon, TrashIcon } from "@hugeicons/core-free-icons"
 
 export function CartLineControls({
   itemId,
@@ -87,7 +88,7 @@ export function CartLineControls({
           aria-label={localQty <= 1 ? "Remove item" : "Decrease quantity"}
           className="pressable flex size-11 items-center justify-center rounded-l-md text-foreground hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
         >
-          {localQty <= 1 ? <Trash2Icon className="size-4" aria-hidden="true" /> : <MinusIcon className="size-4" aria-hidden="true" />}
+          {localQty <= 1 ? <HugeiconsIcon icon={TrashIcon} className="size-4" aria-hidden="true" /> : <HugeiconsIcon icon={MinusIcon} className="size-4" aria-hidden="true" />}
         </button>
         <span aria-live="polite" className="tnum min-w-8 text-center text-body font-medium text-foreground">
           {localQty}
@@ -99,7 +100,7 @@ export function CartLineControls({
           aria-label="Increase quantity"
           className="pressable flex size-11 items-center justify-center rounded-r-md text-foreground hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
         >
-          <PlusIcon className="size-4" aria-hidden="true" />
+          <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -110,7 +111,7 @@ export function CartLineControls({
         className="pressable flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-danger/10 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         aria-label={`Remove ${localQty === 1 ? "item" : "items"} from cart`}
       >
-        <Trash2Icon className="size-4" aria-hidden="true" />
+        <HugeiconsIcon icon={TrashIcon} className="size-4" aria-hidden="true" />
       </button>
     </div>
   )

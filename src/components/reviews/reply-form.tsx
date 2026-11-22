@@ -8,13 +8,14 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { replyToReviewAction } from "@/app/actions/reviews"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { LoaderCircleIcon } from "@hugeicons/core-free-icons"
 
 export function ReplyForm({
   reviewId,
@@ -72,7 +73,7 @@ export function ReplyForm({
         />
       </Field>
       <Button type="submit" size="sm" disabled={busy} aria-busy={busy} className="self-start">
-        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+        {busy ? <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" /> : null}
         {isEdit ? "Update reply" : "Post reply"}
       </Button>
     </form>

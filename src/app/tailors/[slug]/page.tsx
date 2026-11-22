@@ -1,14 +1,5 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import {
-  BadgeCheckIcon,
-  ClockIcon,
-  MapPinIcon,
-  ScissorsIcon,
-  StarIcon,
-  TimerIcon,
-} from "lucide-react"
-
 import { ListingCard } from "@/components/listings/listing-card"
 import { PageScatter } from "@/components/doodles"
 import { RecordView } from "@/components/recently-viewed"
@@ -20,6 +11,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatRating } from "@/lib/format"
 import { getStorefront } from "@/lib/listings"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BadgeCheckIcon, Clock01Icon, Location01Icon, ScissorsIcon, StarIcon, StopWatchIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Tailor storefront (Step 6, spec Sections 2/3.3): bio, portfolio,
@@ -131,14 +124,14 @@ export default async function StorefrontPage({
               {store.businessName}
               {store.verified ? (
                 <span className="inline-flex items-center gap-1 rounded-full border-success/30 bg-success/10 px-2.5 py-1 text-small font-semibold text-success">
-                  <BadgeCheckIcon className="size-4" aria-hidden="true" /> Verified
+                  <HugeiconsIcon icon={BadgeCheckIcon} className="size-4" aria-hidden="true" /> Verified
                 </span>
               ) : null}
             </h1>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-muted-foreground">
               {store.ratingCount > 0 ? (
                 <span className="tnum flex items-center gap-1 font-medium text-foreground">
-                  <StarIcon className="size-4 fill-warning text-warning" aria-hidden="true" />
+                  <HugeiconsIcon icon={StarIcon} className="size-4 fill-warning text-warning" aria-hidden="true" />
                   {formatRating(store.ratingAvg)}
                   <span className="font-normal text-muted-foreground">
                     ({store.ratingCount})
@@ -149,20 +142,20 @@ export default async function StorefrontPage({
               )}
               {store.responseMinutesAvg != null ? (
                 <span className="flex items-center gap-1">
-                  <TimerIcon className="size-3.5" aria-hidden="true" />
+                  <HugeiconsIcon icon={StopWatchIcon} className="size-3.5" aria-hidden="true" />
                   Replies in ~{store.responseMinutesAvg} min
                 </span>
               ) : null}
               {store.onTimeRate != null ? (
                 <span className="flex items-center gap-1">
-                  <ScissorsIcon className="size-3.5" aria-hidden="true" />
+                  <HugeiconsIcon icon={ScissorsIcon} className="size-3.5" aria-hidden="true" />
                   {Math.round(store.onTimeRate * 100)}% on time
                 </span>
               ) : null}
             </p>
             {store.address ? (
               <p className="flex items-center gap-1 text-small text-muted-foreground">
-                <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
                 {store.address}
                 {store.serviceRadiusKm ? ` · serves ${store.serviceRadiusKm}km around` : ""}
               </p>
@@ -283,7 +276,7 @@ export default async function StorefrontPage({
             <div className="rounded-lg border border-dashed border-border bg-surface-2 p-10 text-center">
               <p className="font-display text-h3">Reviews arrive with completed orders</p>
               <p className="mt-1 flex items-center justify-center gap-1.5 text-small text-muted-foreground">
-                <ClockIcon className="size-3.5" aria-hidden="true" />
+                <HugeiconsIcon icon={Clock01Icon} className="size-3.5" aria-hidden="true" />
                 Only customers with a completed order can review — that&apos;s
                 how ratings here stay honest.
               </p>

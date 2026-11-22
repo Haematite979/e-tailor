@@ -1,8 +1,8 @@
 "use client"
 
-import { PrinterIcon } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { PrinterIcon } from "@hugeicons/core-free-icons"
 
 /**
  * "Print receipt" (Step 13, spec 3.6). Toggles `print-receipt` on <body>,
@@ -28,7 +28,7 @@ export function PrintReceiptButton({ label = "Print receipt" }: { label?: string
 
   return (
     <Button type="button" variant="secondary" className="h-11" data-print-hide onClick={print}>
-      <PrinterIcon className="size-4" aria-hidden="true" />
+      <HugeiconsIcon icon={PrinterIcon} className="size-4" aria-hidden="true" />
       {label}
     </Button>
   )

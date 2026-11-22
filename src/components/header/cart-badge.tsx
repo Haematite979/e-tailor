@@ -7,9 +7,9 @@
  */
 import * as React from "react"
 import Link from "next/link"
-import { ShoppingBagIcon } from "lucide-react"
-
 import { useCartCount } from "@/lib/cart-store"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ShoppingBag01Icon } from "@hugeicons/core-free-icons"
 
 export function CartBadge({ initialCount }: { initialCount: number }) {
   const count = useCartCount((s) => s.count)
@@ -45,7 +45,7 @@ export function CartBadge({ initialCount }: { initialCount: number }) {
       aria-label={label}
       className="pressable relative flex size-11 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
     >
-      <ShoppingBagIcon className="size-5" aria-hidden="true" />
+      <HugeiconsIcon icon={ShoppingBag01Icon} className="size-5" aria-hidden="true" />
       {count > 0 ? (
         <span
           ref={badgeRef}

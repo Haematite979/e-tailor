@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ChevronRightIcon, HeartIcon, ScissorsIcon, StoreIcon } from "lucide-react"
 import Image from "next/image"
 
 import { SaveButton } from "@/components/save-button"
@@ -9,6 +8,8 @@ import { db } from "@/lib/db"
 import { formatMoney, formatTurnaround } from "@/lib/format"
 import { fromPriceMinor } from "@/lib/listings"
 import { requireUser } from "@/lib/rbac"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ChevronRightIcon, HeartIcon, ScissorsIcon, Store01Icon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Saved tailors & services" }
 
@@ -63,13 +64,13 @@ export default async function SavedPage() {
               Home
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li>
             <Link href="/account" className="underline-offset-4 hover:underline">
               Account
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li aria-current="page" className="text-foreground">
             Saved
           </li>
@@ -93,7 +94,7 @@ export default async function SavedPage() {
               id="saved-tailors-heading"
               className="mb-4 flex items-center gap-2 font-display text-h2 font-semibold text-foreground"
             >
-              <StoreIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={Store01Icon} className="size-5 text-muted-foreground" aria-hidden="true" />
               Tailors
               <span className="tnum text-small font-normal text-muted-foreground">
                 ({savedTailors.length})
@@ -146,7 +147,7 @@ export default async function SavedPage() {
               id="saved-services-heading"
               className="mb-4 flex items-center gap-2 font-display text-h2 font-semibold text-foreground"
             >
-              <ScissorsIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={ScissorsIcon} className="size-5 text-muted-foreground" aria-hidden="true" />
               Services
               <span className="tnum text-small font-normal text-muted-foreground">
                 ({savedListings.length})
@@ -215,7 +216,7 @@ function EmptySaved() {
   return (
     <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border bg-surface px-6 py-16 text-center">
       <span className="inline-flex size-14 items-center justify-center rounded-full bg-surface-2">
-        <HeartIcon className="size-7 text-muted-foreground" aria-hidden="true" />
+        <HugeiconsIcon icon={HeartIcon} className="size-7 text-muted-foreground" aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-h3 font-semibold text-foreground">Nothing saved yet</h2>

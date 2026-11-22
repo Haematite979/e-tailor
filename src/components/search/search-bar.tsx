@@ -2,11 +2,11 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { SearchIcon, StoreIcon, ScissorsIcon, TagIcon, ArrowRightIcon } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowRight02Icon, ScissorsIcon, Search01Icon, Store01Icon, Tag01Icon } from "@hugeicons/core-free-icons"
 
 type Suggestion = {
   kind: "tailor" | "service" | "category"
@@ -16,9 +16,9 @@ type Suggestion = {
 }
 
 const KIND_ICON = {
-  tailor: StoreIcon,
+  tailor: Store01Icon,
   service: ScissorsIcon,
-  category: TagIcon,
+  category: Tag01Icon,
 } as const
 
 /**
@@ -153,7 +153,7 @@ export function SearchBar({
         }}
       >
         <div className="relative flex-1">
-          <SearchIcon
+          <HugeiconsIcon icon={Search01Icon}
             className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
@@ -221,7 +221,7 @@ export function SearchBar({
                     active === i ? "bg-surface-2" : "bg-transparent",
                   )}
                 >
-                  <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <HugeiconsIcon icon={Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-foreground">{s.label}</span>
                     <span className="block truncate text-muted-foreground">{s.detail}</span>
@@ -242,7 +242,7 @@ export function SearchBar({
                   active === rowCount - 1 ? "bg-surface-2 text-foreground" : "text-accent-text",
                 )}
               >
-                <ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" />
+                <HugeiconsIcon icon={ArrowRight02Icon} className="size-4 shrink-0" aria-hidden="true" />
                 See all results for “{value.trim()}”
               </button>
             </li>

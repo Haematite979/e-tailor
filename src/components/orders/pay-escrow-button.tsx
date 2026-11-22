@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { Loader2Icon, ShieldCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { initiateEscrowPaymentAction } from "@/app/actions/payments"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { LoaderCircleIcon, ShieldCheckIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Pay-into-escrow CTA on the order page (Step 9). The server action
@@ -30,9 +31,9 @@ export function PayEscrowButton({ orderId }: { orderId: string }) {
   return (
     <Button size="lg" className="h-12" onClick={pay} disabled={pending} aria-busy={pending}>
       {pending ? (
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+        <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
       ) : (
-        <ShieldCheckIcon className="size-4" aria-hidden="true" />
+        <HugeiconsIcon icon={ShieldCheckIcon} className="size-4" aria-hidden="true" />
       )}
       {pending ? "Starting payment…" : "Pay into escrow"}
     </Button>

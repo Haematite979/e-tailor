@@ -3,8 +3,6 @@
 import * as React from "react"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { CheckIcon, LogOutIcon, MessageSquareIcon, ScissorsIcon, ShieldIcon, ShoppingBagIcon, StarIcon, UserIcon } from "lucide-react"
-
 import { switchRoleAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -21,6 +19,17 @@ import type { SessionUser } from "@/lib/rbac"
 import type { Role } from "@/lib/types"
 
 import { ROLE_LABELS } from "@/components/header/account-menu"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  LogOutIcon,
+  MessageSquareIcon,
+  ScissorsIcon,
+  Shield01Icon,
+  ShoppingBag01Icon,
+  StarIcon,
+  Tick02Icon,
+  UserIcon,
+} from "@hugeicons/core-free-icons"
 
 const NAV_LINKS = [
   { href: "/#tailors", label: "Browse tailors" },
@@ -90,7 +99,7 @@ export function MobileMenu({
             onClick={close}
             className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
           >
-            <ShoppingBagIcon className="size-4" aria-hidden="true" /> Cart
+            <HugeiconsIcon icon={ShoppingBag01Icon} className="size-4" aria-hidden="true" /> Cart
           </Link>
 
           <div className="mt-3 flex flex-col gap-1 border-t border-border pt-4">
@@ -112,7 +121,7 @@ export function MobileMenu({
                         >
                           Switch to {ROLE_LABELS[role]}
                           {activeRole === role ? (
-                            <CheckIcon className="ml-auto size-4 text-success" aria-hidden="true" />
+                            <HugeiconsIcon icon={Tick02Icon} className="ml-auto size-4 text-success" aria-hidden="true" />
                           ) : null}
                         </button>
                       </form>
@@ -123,14 +132,14 @@ export function MobileMenu({
                   onClick={close}
                   className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                 >
-                  <UserIcon className="size-4" aria-hidden="true" /> My account
+                  <HugeiconsIcon icon={UserIcon} className="size-4" aria-hidden="true" /> My account
                 </Link>
                 <Link
                   href={activeRole === "TAILOR" ? "/studio/messages" : "/messages"}
                   onClick={close}
                   className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                 >
-                  <MessageSquareIcon className="size-4" aria-hidden="true" /> Messages
+                  <HugeiconsIcon icon={MessageSquareIcon} className="size-4" aria-hidden="true" /> Messages
                 </Link>
                 {isTailor ? (
                   <>
@@ -139,14 +148,14 @@ export function MobileMenu({
                       onClick={close}
                       className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                     >
-                      <ScissorsIcon className="size-4" aria-hidden="true" /> My studio
+                      <HugeiconsIcon icon={ScissorsIcon} className="size-4" aria-hidden="true" /> My studio
                     </Link>
                     <Link
                       href="/studio/reviews"
                       onClick={close}
                       className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                     >
-                      <StarIcon className="size-4" aria-hidden="true" /> My reviews
+                      <HugeiconsIcon icon={StarIcon} className="size-4" aria-hidden="true" /> My reviews
                     </Link>
                   </>
                 ) : (
@@ -155,7 +164,7 @@ export function MobileMenu({
                     onClick={close}
                     className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                   >
-                    <ScissorsIcon className="size-4" aria-hidden="true" /> Become a tailor
+                    <HugeiconsIcon icon={ScissorsIcon} className="size-4" aria-hidden="true" /> Become a tailor
                   </Link>
                 )}
                 {isAdmin ? (
@@ -164,7 +173,7 @@ export function MobileMenu({
                     onClick={close}
                     className="flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-foreground hover:bg-surface-hover"
                   >
-                    <ShieldIcon className="size-4" aria-hidden="true" /> Admin console
+                    <HugeiconsIcon icon={Shield01Icon} className="size-4" aria-hidden="true" /> Admin console
                   </Link>
                 ) : null}
                 <Button
@@ -179,7 +188,7 @@ export function MobileMenu({
                     })
                   }}
                 >
-                  <LogOutIcon aria-hidden="true" /> Sign out
+                  <HugeiconsIcon icon={LogOutIcon} aria-hidden="true" /> Sign out
                 </Button>
                 {/* Theme lives here on mobile — the header toggle hides
                     below sm to make room for Messages + bell (Step 11). */}

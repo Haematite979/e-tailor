@@ -1,10 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { CircleAlertIcon, Loader2Icon, Undo2Icon } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import { devSimulatePayoutAction } from "@/app/dev/payout/actions"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { AlertCircleIcon, LoaderCircleIcon, Undo03Icon } from "@hugeicons/core-free-icons"
 
 /**
  * Simulator buttons (dev-only page). "failed" exercises the
@@ -39,9 +39,9 @@ export function DevPayoutForm({ reference }: { reference: string }) {
           aria-label="Simulate a successful bank transfer"
         >
           {pending === "success" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <CircleAlertIcon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={AlertCircleIcon} className="size-4" aria-hidden="true" />
           )}
           {pending === "success" ? "Settling…" : "Settle (simulate success)"}
         </Button>
@@ -53,9 +53,9 @@ export function DevPayoutForm({ reference }: { reference: string }) {
           aria-label="Simulate a failed bank transfer"
         >
           {pending === "failed" ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Undo2Icon className="size-4" aria-hidden="true" />
+            <HugeiconsIcon icon={Undo03Icon} className="size-4" aria-hidden="true" />
           )}
           {pending === "failed" ? "Failing…" : "Simulate failure"}
         </Button>

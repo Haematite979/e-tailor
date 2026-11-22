@@ -1,10 +1,10 @@
 import Image from "next/image"
 import Link from "next/link"
-import { ClockIcon } from "lucide-react"
-
 import { InteractiveCard } from "@/components/ui/card"
 import { formatMoney, formatTurnaround } from "@/lib/format"
 import type { StorefrontListing } from "@/lib/listings"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Clock01Icon } from "@hugeicons/core-free-icons"
 
 /**
  * Photo-first service card for storefronts and category grids (Section 9):
@@ -65,7 +65,7 @@ export function ListingCard({
           </span>
         </p>
         <p className="flex items-center gap-1 text-small text-muted-foreground">
-          <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <HugeiconsIcon icon={Clock01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
           {listing.revisionsIncluded} revision{listing.revisionsIncluded === 1 ? "" : "s"} included
         </p>
       </div>

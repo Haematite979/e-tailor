@@ -2,18 +2,6 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import {
-  BadgeCheckIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  MapPinIcon,
-  RulerIcon,
-  ShieldCheckIcon,
-  StarIcon,
-  TimerIcon,
-  TruckIcon,
-} from "lucide-react"
-
 import { ListingCard } from "@/components/listings/listing-card"
 import { OrderPanel } from "@/components/listings/order-panel"
 import { InquiryButton } from "@/components/chat/inquiry-button"
@@ -23,6 +11,18 @@ import { Gallery } from "@/components/storefront/gallery"
 import { fulfilmentLabel, measurementInfo } from "@/lib/catalog"
 import { formatMoney, formatRating, formatTurnaround } from "@/lib/format"
 import { getServiceBySlug } from "@/lib/listings"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  BadgeCheckIcon,
+  ChevronRightIcon,
+  Clock01Icon,
+  Location01Icon,
+  RulerIcon,
+  ShieldCheckIcon,
+  StarIcon,
+  StopWatchIcon,
+  TruckIcon,
+} from "@hugeicons/core-free-icons"
 
 /**
  * Service listing detail (Step 6, spec Sections 2/3.2): price, turnaround,
@@ -134,7 +134,7 @@ export default async function ServicePage({
               Home
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li>
             <Link
               href={`/tailors/${service.tailor.slug}`}
@@ -143,7 +143,7 @@ export default async function ServicePage({
               {service.tailor.businessName}
             </Link>
           </li>
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={ChevronRightIcon} className="size-3.5" aria-hidden="true" />
           <li aria-current="page" className="text-foreground">
             {service.title}
           </li>
@@ -175,7 +175,7 @@ export default async function ServicePage({
               </span>
               {service.tailor.verified ? (
                 <span className="inline-flex items-center gap-1 rounded-full border-success/30 bg-success/10 px-2.5 py-1 text-small font-semibold text-success">
-                  <BadgeCheckIcon className="size-3.5" aria-hidden="true" /> Verified tailor
+                  <HugeiconsIcon icon={BadgeCheckIcon} className="size-3.5" aria-hidden="true" /> Verified tailor
                 </span>
               ) : null}
             </div>
@@ -192,13 +192,13 @@ export default async function ServicePage({
               </Link>
               {service.tailor.ratingCount > 0 ? (
                 <span className="tnum flex items-center gap-1">
-                  <StarIcon className="size-3.5 fill-warning text-warning" aria-hidden="true" />
+                  <HugeiconsIcon icon={StarIcon} className="size-3.5 fill-warning text-warning" aria-hidden="true" />
                   {formatRating(service.tailor.ratingAvg)} ({service.tailor.ratingCount})
                 </span>
               ) : null}
               {service.tailor.responseMinutesAvg != null ? (
                 <span className="flex items-center gap-1">
-                  <TimerIcon className="size-3.5" aria-hidden="true" />
+                  <HugeiconsIcon icon={StopWatchIcon} className="size-3.5" aria-hidden="true" />
                   Replies in ~{service.tailor.responseMinutesAvg} min
                 </span>
               ) : null}
@@ -216,7 +216,7 @@ export default async function ServicePage({
           >
             <div className="flex flex-col gap-1">
               <p className="flex items-center gap-1.5 text-small text-muted-foreground">
-                <ClockIcon className="size-3.5" aria-hidden="true" /> Turnaround
+                <HugeiconsIcon icon={Clock01Icon} className="size-3.5" aria-hidden="true" /> Turnaround
               </p>
               <p className="tnum text-small font-medium text-foreground">
                 {formatTurnaround(service.turnaroundDays)}
@@ -224,7 +224,7 @@ export default async function ServicePage({
             </div>
             <div className="flex flex-col gap-1">
               <p className="flex items-center gap-1.5 text-small text-muted-foreground">
-                <ShieldCheckIcon className="size-3.5" aria-hidden="true" /> Revisions
+                <HugeiconsIcon icon={ShieldCheckIcon} className="size-3.5" aria-hidden="true" /> Revisions
               </p>
               <p className="tnum text-small font-medium text-foreground">
                 {service.revisionsIncluded} included
@@ -232,7 +232,7 @@ export default async function ServicePage({
             </div>
             <div className="flex flex-col gap-1">
               <p className="flex items-center gap-1.5 text-small text-muted-foreground">
-                <TruckIcon className="size-3.5" aria-hidden="true" /> Fulfilment
+                <HugeiconsIcon icon={TruckIcon} className="size-3.5" aria-hidden="true" /> Fulfilment
               </p>
               <p className="text-small font-medium text-foreground">
                 {service.fulfilment.map(fulfilmentLabel).join(" · ")}
@@ -247,7 +247,7 @@ export default async function ServicePage({
               className="rounded-lg border border-border bg-surface p-4"
             >
               <h2 className="flex items-center gap-2 font-display text-h3">
-                <RulerIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                <HugeiconsIcon icon={RulerIcon} className="size-4 text-muted-foreground" aria-hidden="true" />
                 Measurements at checkout
               </h2>
               <p className="mt-1 text-small text-muted-foreground">
@@ -272,7 +272,7 @@ export default async function ServicePage({
             aria-label="Payment protection"
             className="flex items-start gap-3 rounded-lg border border-success/40 bg-success/10 p-4"
           >
-            <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+            <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
             <div className="text-small">
               <p className="font-semibold text-foreground">Escrow-protected order</p>
               <p className="text-muted-foreground">
@@ -360,12 +360,12 @@ export default async function ServicePage({
               <p className="flex items-center gap-1.5 font-medium text-foreground">
                 {service.tailor.businessName}
                 {service.tailor.verified ? (
-                  <BadgeCheckIcon className="size-4 shrink-0 text-info" aria-hidden="true" />
+                  <HugeiconsIcon icon={BadgeCheckIcon} className="size-4 shrink-0 text-info" aria-hidden="true" />
                 ) : null}
               </p>
               {service.tailor.address ? (
                 <p className="flex items-center gap-1 truncate text-small text-muted-foreground">
-                  <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
                   {service.tailor.address}
                 </p>
               ) : null}

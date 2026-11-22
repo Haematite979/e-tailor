@@ -13,7 +13,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { EyeIcon, Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -25,6 +24,8 @@ import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { HoldConfirmButton } from "@/components/hold-confirm-button"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { EyeIcon, LoaderCircleIcon } from "@hugeicons/core-free-icons"
 
 type Resolution = "FULL_REFUND" | "PARTIAL_REFUND" | "REDO" | "RELEASE"
 
@@ -171,9 +172,9 @@ export function RulingPanel({
             onClick={() => void startReview()}
           >
             {busy ? (
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              <HugeiconsIcon icon={LoaderCircleIcon} className="size-4 animate-spin" aria-hidden="true" />
             ) : (
-              <EyeIcon className="size-4" aria-hidden="true" />
+              <HugeiconsIcon icon={EyeIcon} className="size-4" aria-hidden="true" />
             )}
             Mark as under review
           </Button>

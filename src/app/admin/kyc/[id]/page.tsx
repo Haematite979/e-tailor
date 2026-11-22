@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeftIcon } from "lucide-react"
-
 import { KycReviewPanel } from "@/components/admin/kyc-review-panel"
 import { db } from "@/lib/db"
 import { bankName } from "@/lib/banks"
 
 import { signKycUrl } from "@/lib/storage"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "KYC review" }
 
@@ -64,7 +64,7 @@ export default async function AdminKycReviewPage({
           className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
           aria-label="Back to the queue"
         >
-          <ArrowLeftIcon className="size-5" aria-hidden="true" />
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-5" aria-hidden="true" />
         </Link>
         <div>
           <h1 className="font-display text-h2">{submission.tailor.businessName}</h1>

@@ -2,11 +2,12 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { HeartIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { toggleFavorite } from "@/app/actions/favorites"
 import { cn } from "@/lib/utils"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { HeartIcon } from "@hugeicons/core-free-icons"
 
 /**
  * Save / favourite button — Section 9/11 spec: instant feedback with a
@@ -109,7 +110,7 @@ export function SaveButton({
       )}
       {...props}
     >
-      <HeartIcon
+      <HugeiconsIcon icon={HeartIcon}
         aria-hidden="true"
         className={cn(
           "size-5 transition-[fill,color] duration-150 ease-out",

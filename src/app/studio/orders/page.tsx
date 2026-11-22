@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { InboxIcon } from "lucide-react"
 import type { OrderStatus } from "@prisma/client"
 
 import { db } from "@/lib/db"
@@ -15,6 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { InboxIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Orders — studio" }
 
@@ -120,7 +121,7 @@ export default async function StudioOrdersPage({
 
       {orders.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-surface p-12 text-center">
-          <InboxIcon className="size-8 text-muted-foreground" aria-hidden="true" />
+          <HugeiconsIcon icon={InboxIcon} className="size-8 text-muted-foreground" aria-hidden="true" />
           <p className="font-medium text-foreground">Nothing here yet</p>
           <p className="max-w-sm text-small text-muted-foreground">
             New requests land in this inbox. Customers find you through search

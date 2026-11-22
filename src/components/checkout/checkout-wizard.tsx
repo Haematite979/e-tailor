@@ -12,16 +12,6 @@
  */
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import {
-  ArrowLeftIcon,
-  BadgeCheckIcon,
-  CheckIcon,
-  MapPinIcon,
-  PlusIcon,
-  ShieldCheckIcon,
-  TagIcon,
-  TruckIcon,
-} from "lucide-react"
 import { toast } from "sonner"
 
 import { previewCouponAction } from "@/app/actions/coupons"
@@ -39,6 +29,17 @@ import { useCartCount } from "@/lib/cart-store"
 import { formatMoney } from "@/lib/format"
 import { cmToDisplay, displayToCm, type MeasurementUnit } from "@/lib/measurements"
 import type { FulfilmentMethod } from "@/lib/types"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  Add01Icon,
+  ArrowLeft02Icon,
+  BadgeCheckIcon,
+  Location01Icon,
+  ShieldCheckIcon,
+  Tag01Icon,
+  Tick02Icon,
+  TruckIcon,
+} from "@hugeicons/core-free-icons"
 
 export type CheckoutProfile = {
   id: string
@@ -341,7 +342,7 @@ export function CheckoutWizard({
                       : "border-border bg-surface text-muted-foreground"
                 }`}
               >
-                {state === "done" ? <CheckIcon className="size-3.5" aria-hidden="true" /> : i + 1}
+                {state === "done" ? <HugeiconsIcon icon={Tick02Icon} className="size-3.5" aria-hidden="true" /> : i + 1}
               </span>
               <span
                 className={`text-small ${state === "todo" ? "text-muted-foreground" : "font-medium text-foreground"}`}
@@ -553,7 +554,7 @@ export function CheckoutWizard({
                       if (validateMeasurements()) goStep(1)
                     }}
                   >
-                    Continue <ArrowLeftIcon className="size-4 rotate-180" aria-hidden="true" />
+                    Continue <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4 rotate-180" aria-hidden="true" />
                   </Button>
                 </div>
               </CardContent>
@@ -592,7 +593,7 @@ export function CheckoutWizard({
                     >
                       <span className="flex size-5 items-center justify-center rounded-full border border-border bg-surface text-foreground">
                         {draft.fulfilment === o.value ? (
-                          <CheckIcon className="size-3" aria-hidden="true" />
+                          <HugeiconsIcon icon={Tick02Icon} className="size-3" aria-hidden="true" />
                         ) : null}
                       </span>
                       <span className="flex flex-col gap-0.5">
@@ -600,7 +601,7 @@ export function CheckoutWizard({
                         <span className="text-small text-muted-foreground">{o.description}</span>
                         {o.value !== "TAILOR_DELIVERY" && group.tailor.address ? (
                           <span className="flex items-center gap-1.5 text-small text-muted-foreground">
-                            <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                            <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden="true" />
                             {group.tailor.address}
                           </span>
                         ) : null}
@@ -619,7 +620,7 @@ export function CheckoutWizard({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-small font-medium text-foreground">Delivery address</p>
                       <Button variant="secondary" onClick={() => setAddingAddress((v) => !v)}>
-                        <PlusIcon className="size-4" aria-hidden="true" />
+                        <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" />
                         {addingAddress ? "Close" : "Add new"}
                       </Button>
                     </div>
@@ -663,7 +664,7 @@ export function CheckoutWizard({
                         >
                           <span className="flex size-5 items-center justify-center rounded-full border border-border bg-surface text-foreground">
                             {draft.addressId === a.id ? (
-                              <CheckIcon className="size-3" aria-hidden="true" />
+                              <HugeiconsIcon icon={Tick02Icon} className="size-3" aria-hidden="true" />
                             ) : null}
                           </span>
                           <span className="flex flex-col">
@@ -684,7 +685,7 @@ export function CheckoutWizard({
                     ) : null}
 
                     <p className="flex items-start gap-2 text-small text-muted-foreground">
-                      <TruckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <HugeiconsIcon icon={TruckIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       Delivery fee is confirmed by the tailor when accepting —
                       nothing is charged until you pay into escrow.
                     </p>
@@ -693,7 +694,7 @@ export function CheckoutWizard({
 
                 <div className="hidden items-center justify-between gap-2 lg:flex">
                   <Button variant="ghost" onClick={() => goStep(0)}>
-                    <ArrowLeftIcon className="size-4" aria-hidden="true" /> Back
+                    <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" /> Back
                   </Button>
                   <Button
                     size="lg"
@@ -701,7 +702,7 @@ export function CheckoutWizard({
                       if (validateFulfilment()) goStep(2)
                     }}
                   >
-                    Continue <ArrowLeftIcon className="size-4 rotate-180" aria-hidden="true" />
+                    Continue <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4 rotate-180" aria-hidden="true" />
                   </Button>
                 </div>
               </CardContent>
@@ -808,7 +809,7 @@ export function CheckoutWizard({
                   {draft.coupon ? (
                     <p className="flex items-baseline justify-between gap-3 text-small">
                       <span className="flex items-center gap-1">
-                        <TagIcon className="size-3.5 text-success" aria-hidden="true" />
+                        <HugeiconsIcon icon={Tag01Icon} className="size-3.5 text-success" aria-hidden="true" />
                         <span className="font-medium text-foreground">{draft.coupon.code}</span>
                         <span className="text-muted-foreground">({draft.coupon.description})</span>
                         <button
@@ -876,7 +877,7 @@ export function CheckoutWizard({
                 </div>
 
                 <p className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-small text-foreground">
-                  <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+                  <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                   You pay into escrow once {group.tailor.businessName} accepts.
                   The money is released only after you confirm the finished
                   work.
@@ -884,10 +885,10 @@ export function CheckoutWizard({
 
                 <div className="hidden items-center justify-between gap-2 lg:flex">
                   <Button variant="ghost" onClick={() => goStep(1)} disabled={submitting}>
-                    <ArrowLeftIcon className="size-4" aria-hidden="true" /> Back
+                    <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" /> Back
                   </Button>
                   <Button size="lg" onClick={() => void placeOrder()} disabled={submitting}>
-                    <ShieldCheckIcon className="size-4" aria-hidden="true" />
+                    <HugeiconsIcon icon={ShieldCheckIcon} className="size-4" aria-hidden="true" />
                     {submitting ? "Placing order…" : "Place order"}
                   </Button>
                 </div>
@@ -899,7 +900,7 @@ export function CheckoutWizard({
 
       {/* Trust strip */}
       <p className="hidden items-center gap-2 text-small text-muted-foreground lg:flex">
-        <BadgeCheckIcon className="size-4 shrink-0 text-success" aria-hidden="true" />
+        <HugeiconsIcon icon={BadgeCheckIcon} className="size-4 shrink-0 text-success" aria-hidden="true" />
         Escrow-protected checkout · measurements frozen into the order ·
         cancel free before the tailor accepts.
       </p>

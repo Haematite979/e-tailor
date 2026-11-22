@@ -1,13 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import {
-  ArrowLeftIcon,
-  BadgeCheckIcon,
-  MapPinIcon,
-  ShieldCheckIcon,
-} from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -38,6 +31,8 @@ import { DISPUTE_OPENABLE_STATUSES } from "@/lib/disputes"
 import { deliveryCode } from "@/lib/delivery-code"
 import { signChatUrl, signMilestoneUrl } from "@/lib/storage"
 import { requireUser } from "@/lib/rbac"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowLeft02Icon, BadgeCheckIcon, Location01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Order" }
 
@@ -224,7 +219,7 @@ export default async function OrderDetailPage({
           href="/account/orders"
           className="flex items-center gap-1.5 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" /> All orders
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-3.5" aria-hidden="true" /> All orders
         </Link>
       </p>
 
@@ -233,7 +228,7 @@ export default async function OrderDetailPage({
           role="status"
           className="rise flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4"
         >
-          <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+          <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
           <div className="flex flex-col gap-0.5">
             <p className="font-medium text-foreground">
               Order placed — sent to {order.tailor.businessName}.
@@ -251,7 +246,7 @@ export default async function OrderDetailPage({
           role="status"
           className="rise flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4"
         >
-          <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+          <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
           <div className="flex flex-col gap-0.5">
             <p className="font-medium text-foreground">
               Payment received — {formatMoney(order.totalMinor, order.currency)} is held in escrow.
@@ -404,13 +399,13 @@ export default async function OrderDetailPage({
               <p className="text-small text-foreground">{fulfilmentLabel(order.fulfilment)}</p>
               {order.fulfilment !== "TAILOR_DELIVERY" && order.tailor.address ? (
                 <p className="flex items-start gap-2 text-small text-muted-foreground">
-                  <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <HugeiconsIcon icon={Location01Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   {order.tailor.address}
                 </p>
               ) : null}
               {order.deliveryAddress ? (
                 <p className="flex items-start gap-2 text-small text-muted-foreground">
-                  <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <HugeiconsIcon icon={Location01Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   {order.deliveryAddress.line1}, {order.deliveryAddress.city},{" "}
                   {order.deliveryAddress.state}
                 </p>
@@ -757,7 +752,7 @@ export default async function OrderDetailPage({
       <Card className="border-success/40">
         <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
           <h2 className="flex items-center gap-2 font-display text-h3">
-            <BadgeCheckIcon className="size-5 text-success" aria-hidden="true" />
+            <HugeiconsIcon icon={BadgeCheckIcon} className="size-5 text-success" aria-hidden="true" />
             What happens next
           </h2>
           <ol className="flex flex-col gap-2 text-small text-foreground">

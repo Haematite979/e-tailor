@@ -1,8 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeftIcon, FlaskConicalIcon, ShieldCheckIcon } from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { db } from "@/lib/db"
@@ -10,6 +8,8 @@ import { formatMoney } from "@/lib/format"
 import { isDevPayments } from "@/lib/payments"
 
 import { DevPayForm } from "./form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowLeft02Icon, FlaskConicalIcon, ShieldCheckIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Dev payment simulator" }
 
@@ -51,14 +51,14 @@ export default async function DevPayPage({
           href="/account/orders"
           className="flex items-center gap-1.5 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" /> Back to orders
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-3.5" aria-hidden="true" /> Back to orders
         </Link>
       </p>
 
       <Card className="border-2 border-dashed border-warning/50">
         <CardContent className="flex flex-col gap-4 p-6">
           <div className="flex items-center gap-2">
-            <FlaskConicalIcon className="size-5 text-warning" aria-hidden="true" />
+            <HugeiconsIcon icon={FlaskConicalIcon} className="size-5 text-warning" aria-hidden="true" />
             <h1 className="font-display text-h3">Development simulator</h1>
             <Badge className="bg-warning/15 text-warning">DEV ONLY</Badge>
           </div>
@@ -104,7 +104,7 @@ export default async function DevPayPage({
               )}
 
               <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
+                <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
                 Funds are held by the platform in escrow — the tailor is paid only
                 after you confirm delivery.
               </p>

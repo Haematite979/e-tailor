@@ -1,8 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeftIcon, CoinsIcon, UserIcon } from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { db } from "@/lib/db"
@@ -11,6 +9,8 @@ import { orderEscrowHeldMinor } from "@/lib/ledger"
 import { resolveCommissionBpsTx } from "@/lib/payments"
 import { DisputeCard, loadDisputeForOrder } from "@/components/disputes/dispute-card"
 import { RulingPanel } from "@/components/admin/disputes/ruling-panel"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowLeft02Icon, Coins01Icon, UserIcon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Dispute case" }
 
@@ -81,7 +81,7 @@ export default async function AdminDisputeDetailPage({
           href="/admin/disputes"
           className="flex items-center gap-1.5 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" /> All disputes
+          <HugeiconsIcon icon={ArrowLeft02Icon} className="size-3.5" aria-hidden="true" /> All disputes
         </Link>
       </p>
 
@@ -106,7 +106,7 @@ export default async function AdminDisputeDetailPage({
           </p>
         </div>
         <Badge variant="outline" className="gap-1.5">
-          <CoinsIcon className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon icon={Coins01Icon} className="size-3.5" aria-hidden="true" />
           Escrow held: {formatMoney(heldMinor, row.order.currency)}
         </Badge>
       </header>
@@ -116,7 +116,7 @@ export default async function AdminDisputeDetailPage({
         <Card>
           <CardContent className="flex flex-col gap-3 p-4 sm:p-6">
             <h2 className="flex items-center gap-2 font-display text-h3">
-              <UserIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+              <HugeiconsIcon icon={UserIcon} className="size-5 text-muted-foreground" aria-hidden="true" />
               The two sides
             </h2>
             <div className="flex flex-col gap-3">

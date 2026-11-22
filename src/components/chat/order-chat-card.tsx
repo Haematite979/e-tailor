@@ -10,12 +10,13 @@
  */
 import * as React from "react"
 import { useTransition } from "react"
-import { MessageSquareIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { startOrderChatAction, type ChatMessageDTO } from "@/app/actions/chat"
 import { ChatPanel } from "@/components/chat/chat-panel"
 import { Button } from "@/components/ui/button"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { MessageSquareIcon } from "@hugeicons/core-free-icons"
 
 export function OrderChatCard({
   orderId,
@@ -57,12 +58,12 @@ export function OrderChatCard({
   if (!started) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-        <MessageSquareIcon className="size-8 text-muted-foreground" aria-hidden />
+        <HugeiconsIcon icon={MessageSquareIcon} className="size-8 text-muted-foreground" aria-hidden />
         <p className="text-small text-muted-foreground">
           Questions about this order? Chat keeps everything — photos, decisions, timelines — in one place.
         </p>
         <Button onClick={start} disabled={pending} aria-busy={pending}>
-          <MessageSquareIcon className="size-4" aria-hidden />
+          <HugeiconsIcon icon={MessageSquareIcon} className="size-4" aria-hidden />
           Start the order chat
         </Button>
       </div>

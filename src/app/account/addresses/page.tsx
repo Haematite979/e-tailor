@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { MapPinIcon } from "lucide-react"
-
 import { AddressBook } from "@/components/account/address-book"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/rbac"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Location01Icon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Addresses" }
 
@@ -48,7 +48,7 @@ export default async function AddressesPage() {
         }))}
       />
       <p className="flex items-center gap-2 text-small text-muted-foreground">
-        <MapPinIcon className="size-4 shrink-0" aria-hidden="true" />
+        <HugeiconsIcon icon={Location01Icon} className="size-4 shrink-0" aria-hidden="true" />
         Pins use OpenStreetMap — no account needed. Need a measurement
         profile too?{" "}
         <Link

@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { ClockIcon, InboxIcon, NotebookPenIcon } from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { db } from "@/lib/db"
 import { formatMoney } from "@/lib/format"
 import { requireUser } from "@/lib/rbac"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Clock01Icon, InboxIcon, Notebook02Icon } from "@hugeicons/core-free-icons"
 
 export const metadata: Metadata = { title: "Request board" }
 
@@ -99,7 +99,7 @@ export default async function RequestBoardPage() {
 
       {boardLocked ? (
         <div className="flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 p-4" role="status">
-          <ClockIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+          <HugeiconsIcon icon={Clock01Icon} className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
           <div className="text-small">
             <p className="font-semibold text-foreground">Bids are locked until your studio is active</p>
             <p className="text-muted-foreground">
@@ -118,7 +118,7 @@ export default async function RequestBoardPage() {
         {board.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
             <span className="flex size-14 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
-              <InboxIcon className="size-6" aria-hidden="true" />
+              <HugeiconsIcon icon={InboxIcon} className="size-6" aria-hidden="true" />
             </span>
             <div className="flex flex-col gap-1">
               <p className="font-display text-h4">Nothing open in your categories right now</p>
@@ -197,7 +197,7 @@ export default async function RequestBoardPage() {
                       </div>
                       {bid.status === "ACCEPTED" ? (
                         <Badge className="border-accent/40 bg-accent/10 text-accent-text">
-                          <NotebookPenIcon aria-hidden="true" /> Check the order
+                          <HugeiconsIcon icon={Notebook02Icon} aria-hidden="true" /> Check the order
                         </Badge>
                       ) : null}
                     </CardContent>

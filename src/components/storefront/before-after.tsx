@@ -8,8 +8,8 @@
  * Exposed as a slider widget (role="slider") with Home/End support.
  */
 import * as React from "react"
-import { ChevronsLeftRightIcon } from "lucide-react"
-
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ChevronsLeftRightIcon } from "@hugeicons/core-free-icons"
 export function BeforeAfter({
   before,
   after,
@@ -111,7 +111,7 @@ export function BeforeAfter({
         className="pressable absolute top-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-md"
         style={{ left: `${pos}%`, transformOrigin: "center" }}
       >
-        <ChevronsLeftRightIcon className="size-4" />
+        <HugeiconsIcon icon={ChevronsLeftRightIcon} className="size-4" />
       </div>
 
       {/* Keyboard/screen-reader control — invisible overlay slider */}

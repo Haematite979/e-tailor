@@ -11,7 +11,6 @@
  */
 import Link from "next/link"
 import { useCallback, useState } from "react"
-import { BellIcon, CheckIcon, MessageSquareIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -23,6 +22,8 @@ import { useLiveEvents, getActiveConversation, type ClientLiveEvent } from "@/li
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BellIcon, MessageSquareIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 
 function timeAgo(iso: string): string {
   const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
@@ -132,7 +133,7 @@ export function LiveBadges({
         aria-label={`Messages${unreadMessages > 0 ? ` — ${unreadMessages} unread` : ""}`}
         className="pressable relative flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-foreground"
       >
-        <MessageSquareIcon className="size-5" aria-hidden />
+        <HugeiconsIcon icon={MessageSquareIcon} className="size-5" aria-hidden />
         {unreadMessages > 0 && (
           <span
             aria-hidden
@@ -151,7 +152,7 @@ export function LiveBadges({
           aria-label={`Notifications${unreadNotifications > 0 ? ` — ${unreadNotifications} unread` : ""}`}
           className="pressable relative flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <BellIcon className="size-5" aria-hidden />
+          <HugeiconsIcon icon={BellIcon} className="size-5" aria-hidden />
           {unreadNotifications > 0 && (
             <span
               aria-hidden
@@ -169,7 +170,7 @@ export function LiveBadges({
             <p className="text-small font-semibold">Notifications</p>
             {unreadNotifications > 0 && (
               <Button variant="ghost" size="sm" onClick={markAllRead} className="h-8 gap-1 px-2">
-                <CheckIcon className="size-4" aria-hidden />
+                <HugeiconsIcon icon={Tick02Icon} className="size-4" aria-hidden />
                 Mark all read
               </Button>
             )}

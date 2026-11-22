@@ -3,7 +3,6 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { signIn } from "next-auth/react"
-import { ArrowLeftIcon, InfoIcon, ShieldCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -11,6 +10,8 @@ import { SigninDoodles } from "@/components/doodles"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { normalizeNgPhone, formatPhoneForDisplay } from "@/lib/phone"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowLeft02Icon, InformationCircleIcon, ShieldCheckIcon } from "@hugeicons/core-free-icons"
 
 type DemoAccount = { label: string; phone: string }
 
@@ -181,7 +182,7 @@ export function SignInForm({
           {demoAccounts ? (
             <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border bg-surface-2 p-3">
               <p className="flex items-center gap-1.5 text-small text-muted-foreground">
-                <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <HugeiconsIcon icon={InformationCircleIcon} className="size-3.5 shrink-0" aria-hidden="true" />
                 Dev build — try a seeded account:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -241,7 +242,7 @@ export function SignInForm({
               className="pressable self-start rounded-md border border-dashed border-warning/50 bg-surface-2 px-3 py-2 text-left text-small"
             >
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <HugeiconsIcon icon={InformationCircleIcon} className="size-3.5 shrink-0" aria-hidden="true" />
                 Dev build — SMS is off. Code:{" "}
                 <span className="font-semibold tabular-nums text-foreground">{devCode}</span>
               </span>
@@ -264,7 +265,7 @@ export function SignInForm({
               }}
               disabled={verifying}
             >
-              <ArrowLeftIcon className="size-4" aria-hidden="true" />
+              <HugeiconsIcon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" />
               Back
             </Button>
             {resendIn > 0 ? (
@@ -287,7 +288,7 @@ export function SignInForm({
       )}
 
       <p className="flex items-start justify-center gap-1.5 text-center text-small text-muted-foreground">
-        <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
+        <HugeiconsIcon icon={ShieldCheckIcon} className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
         New here? Your account is created automatically — you only pay when you
         place an order.
       </p>

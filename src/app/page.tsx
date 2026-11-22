@@ -1,17 +1,13 @@
 import { Suspense } from "react"
 import Link from "next/link"
-import {
-  BadgeCheckIcon,
-  ClockIcon,
-  ShieldCheckIcon,
-} from "lucide-react"
-
 import { SearchBar } from "@/components/search/search-bar"
 import { RecentlyViewedStrip } from "@/components/recently-viewed"
 import { HeroDoodles, StitchDivider, EthnicDivider } from "@/components/doodles"
 import { TailorCard } from "@/components/tailor-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getCategoriesWithCounts, getTopTailors } from "@/lib/queries"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { BadgeCheckIcon, Clock01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons"
 
 export default function Home() {
   const siteUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000"
@@ -63,7 +59,7 @@ function Hero() {
       <StitchDivider className="absolute inset-x-0 bottom-3" />
       <div className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center gap-6 px-4 py-16 text-center sm:px-6 sm:py-24">
         <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-4 py-1.5 text-small font-medium text-muted-foreground">
-          <ShieldCheckIcon className="size-4 text-success" aria-hidden="true" />
+          <HugeiconsIcon icon={ShieldCheckIcon} className="size-4 text-success" aria-hidden="true" />
           Escrow-protected tailoring marketplace
         </p>
         <h1 className="max-w-3xl font-display text-display font-semibold text-foreground">
@@ -76,15 +72,15 @@ function Hero() {
         <SearchBar />
         <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-small text-muted-foreground">
           <li className="flex items-center gap-1.5">
-            <BadgeCheckIcon className="size-4 text-info" aria-hidden="true" />
+            <HugeiconsIcon icon={BadgeCheckIcon} className="size-4 text-info" aria-hidden="true" />
             Verified tailors
           </li>
           <li className="flex items-center gap-1.5">
-            <ShieldCheckIcon className="size-4 text-success" aria-hidden="true" />
+            <HugeiconsIcon icon={ShieldCheckIcon} className="size-4 text-success" aria-hidden="true" />
             Money held safely until you approve
           </li>
           <li className="flex items-center gap-1.5">
-            <ClockIcon className="size-4 text-warning" aria-hidden="true" />
+            <HugeiconsIcon icon={Clock01Icon} className="size-4 text-warning" aria-hidden="true" />
             Track every step
           </li>
         </ul>

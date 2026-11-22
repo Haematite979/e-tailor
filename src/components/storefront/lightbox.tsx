@@ -11,14 +11,14 @@
  * and returned on close.
  */
 import * as React from "react"
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react"
-
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Cancel01Icon, ChevronLeftIcon, ChevronRightIcon } from "@hugeicons/core-free-icons"
 
 export type LightboxImage = { url: string; alt: string }
 
@@ -122,7 +122,7 @@ export function Lightbox({
             aria-label="Close photo viewer"
             className="pressable absolute -top-2 right-0 flex size-11 -translate-y-full items-center justify-center rounded-full bg-surface/95 text-foreground shadow-md sm:-top-3 sm:right-0"
           >
-            <XIcon className="size-5" aria-hidden="true" />
+            <HugeiconsIcon icon={Cancel01Icon} className="size-5" aria-hidden="true" />
           </button>
 
           {images.length > 1 ? (
@@ -133,7 +133,7 @@ export function Lightbox({
                 aria-label="Previous photo"
                 className="pressable absolute left-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/95 text-foreground shadow-md"
               >
-                <ChevronLeftIcon className="size-5" aria-hidden="true" />
+                <HugeiconsIcon icon={ChevronLeftIcon} className="size-5" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -141,7 +141,7 @@ export function Lightbox({
                 aria-label="Next photo"
                 className="pressable absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/95 text-foreground shadow-md"
               >
-                <ChevronRightIcon className="size-5" aria-hidden="true" />
+                <HugeiconsIcon icon={ChevronRightIcon} className="size-5" aria-hidden="true" />
               </button>
               <p className="tnum absolute -bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-surface/90 px-3 py-1 text-small text-foreground shadow-sm">
                 {current + 1} / {images.length}
