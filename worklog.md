@@ -924,3 +924,19 @@ Stage Summary:
 - Deliverables: floating-pill navbar reskin (site-header, logo.tsx LogoGlyph, account-menu avatar, globals.css float-shadow token, home hero underlap + scroll-mt), screenshot + geometry probe scripts.
 - Key decision logged: D-113 (island language borrowed, density kept — a marketplace header is honestly busier than a portfolio chip; measured geometry over VLM perception).
 - Next: push to GitHub + Render when the user rotates the PAT (repo push currently blocked); live site will pick it up on deploy.
+
+---
+Agent: Super Z (main agent)
+Task: PAT re-supplied → push the pending stack (ops scripts + D-113 navbar) to GitHub.
+
+Work Log:
+- Full PAT did not survive the session restart (chat-only credential, by security design — never written to disk); user supplied a fresh one.
+- Staged scripts/push-pending.sh: env-only token handling (ephemeral credential helper; token never in argv, .git/config, or files), pre-flight whoami + repo push-permission check, standing pre-push sweep, post-push remote-HEAD verification.
+- First run died at the sweep: git grep exits 1 on "no match" and grep -v on empty input likewise — fatal under set -euo pipefail. Restructured to accumulate hits in a variable; sweep then clean.
+- Swept the 2 pending commits before push: 14 files (ops scripts, navbar components, docs), no .env/.db/.pem/credential files, no token patterns in any pending commit content.
+- Pushed bce961e..4874d09 main → main. The environment's UUID auto-commit (4874d09, scripts/push-pending.sh snapshot) rode along — verified post-push: committed script contains no literal token (reads $GITHUB_PAT from env only), full-rev-list scan for the new token prefix clean, remote HEAD == local HEAD.
+- This follow-up commit ships the pipefail-fixed script + this log entry.
+
+Stage Summary:
+- Deliverables: remote in sync (ops scripts + D-113 floating-pill navbar on GitHub → Render auto-deploy), reusable hardened push script.
+- Security: new PAT pasted in chat once — rotate after use per standing practice; Supabase DB password rotation still open from the D-112 rollout.

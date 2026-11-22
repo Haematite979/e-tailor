@@ -27,11 +27,15 @@ echo "== 3. Pre-push sweep (standing security check) =="
 if git diff --name-only origin/main..HEAD | grep -E '^\.env|\.db$|\.db-journal$|\.pem$|credential'; then
   echo "FATAL: sensitive file staged in pending commits" >&2; exit 1
 fi
+HITS=""
 for c in $(git rev-list origin/main..HEAD); do
-  git grep -l -E 'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|gho_[A-Za-z0-9]{20,}|ghs_[A-Za-z0-9]{20,}' "$c" -- 2>/dev/null
-done | sort -u | while read -r f; do
-  [ -n "$f" ] && { echo "FATAL: token pattern found in $f" >&2; exit 1; }
+  HITS="$HITS$(git grep -l -E 'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|gho_[A-Za-z0-9]{20,}|ghs_[A-Za-z0-9]{20,}' "$c" -- 2>/dev/null || true)"
 done
+if [ -n "$HITS" ]; then
+  echo "FATAL: token pattern found in pending commits:" >&2
+  printf '%s\n' "$HITS" | sort -u >&2
+  exit 1
+fi
 echo "Sweep clean. Pending commits:"
 git log --oneline origin/main..HEAD
 
