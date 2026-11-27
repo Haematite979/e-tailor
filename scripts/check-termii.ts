@@ -68,15 +68,19 @@ async function main() {
       console.error("live mode needs TERMII_API_KEY (and ideally TERMII_SENDER_ID) in the env")
       process.exit(1)
     }
+    // bun auto-loads .env (OTP_DEV_MODE=true locally) — the live probe is
+    // deliberately the REAL provider, so force the selection here.
+    process.env.SMS_PROVIDER = "termii"
+    process.env.OTP_DEV_MODE = "false"
     const phone = normalizeNgPhone(toArg ?? "")
     if (!phone) {
       console.error("live mode needs a Nigerian mobile: --to=08012345678")
       process.exit(1)
     }
     console.log(`sending one real test SMS to ${phone} via Termii…`)
-    const send = getSmsProvider().sendMessage
-    if (!send) throw new Error("provider has no sendMessage")
-    await send(phone, "Fitisha test message — D-116 provider probe.")
+    const provider = getSmsProvider()
+    if (!provider.sendMessage) throw new Error("provider has no sendMessage")
+    await provider.sendMessage(phone, "Fitisha test message — D-116 provider probe.")
     console.log("done. Check the phone, and the log line above for message_id + balance.")
     return
   }
